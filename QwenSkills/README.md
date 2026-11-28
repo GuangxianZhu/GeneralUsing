@@ -54,7 +54,7 @@ skills/_drafts/ Qwen 起草的新技能，审核后才生效
 | `term-lock` | 术语锁定翻译：术语换成 `[[T01]]` 占位符，翻完检查再还原，术语一个字不变 |
 | `log-errors` | 从大日志里切报错：同类合并计数，只给最新几段，有长度上限 |
 | `notes-search` | 本地笔记全文检索（SQLite FTS5，标准库自带），索引存在 `data/notes.db` |
-| `code-reading` | 读大项目：全貌、搜索（可跳过注释）、定义大纲、按函数读、谁调用谁、调用链；支持 C/C++/Python/JS 等，能读 Shift-JIS |
+| `code-reading` | 读大项目：全貌、搜索（可跳过注释）、定义大纲、按函数读、谁调用谁、调用链、交之前核对答案里的行号；支持 C/C++/Python/JS 等，能读 Shift-JIS |
 | `sequence-diagram` | 时序图：Mermaid 写法、语法检查（行号 + 改法、拼错提醒）、纯 Python 渲染成 SVG / HTML |
 | `skill-writer` | 写技能的规范，Qwen 起草新技能前看 |
 

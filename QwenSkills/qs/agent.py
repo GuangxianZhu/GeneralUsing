@@ -88,7 +88,7 @@ def _compact(messages, keep_tail=8):
     n = 0
     for m in messages[1:-keep_tail]:
         if m.get("role") == "tool" and m.get("tool_name") != "load_skill" and len(m.get("content", "")) > 500:
-            m["content"] = m["content"][:300] + "\n…（较早的结果，后面省略）"
+            m["content"] = m["content"][:300] + "\n…（较早的结果，上下文不够被压缩了，后面的原文你已经看不到。要引用里面的行号或细节，就重新读一遍）"
             n += 1
         if m.get("role") == "assistant" and len(m.get("content", "")) > 800:
             m["content"] = m["content"][:400] + "…"
@@ -131,7 +131,8 @@ def run(job, task, chat=None, console=None, model="?"):
         if calls:
             amsg["tool_calls"] = calls
         messages.append(amsg)
-        if resp.get("prompt_tokens", 0) > 0.75 * int(cfg["num_ctx"]) and _compact(messages):
+        compacted = resp.get("prompt_tokens", 0) > 0.75 * int(cfg["num_ctx"]) and _compact(messages)
+        if compacted:
             con.line("\n（上下文用了 %d / %d，已压缩较早的工具结果）" % (resp["prompt_tokens"], cfg["num_ctx"]))
         if not calls:
             nudges += 1
@@ -149,6 +150,10 @@ def run(job, task, chat=None, console=None, model="?"):
             text = tools.call(job, name, args)
             con.line("[结果] " + (text if len(text) < 1200 else text[:1200] + "\n…"))
             messages.append({"role": "tool", "tool_name": name, "content": text})
+        if compacted:
+            messages.append({"role": "user", "content": "（系统）上下文快满了，较早的工具结果已经被压缩，原文看不到了。"
+                             "已经查到的结论，现在就写进工作区的 notes.md（带 文件:行号）；以后写答案只用 notes.md 里记下的，"
+                             "或者重新读过的内容，不要凭记忆写行号。"})
         with open(job.file("messages.json"), "w", encoding="utf-8") as f:
             json.dump(messages, f, ensure_ascii=False, indent=1)
         if job.state["finished"]:

@@ -5,6 +5,7 @@
   code_search.py 项目文件夹 "ALM_\\w+OVER" --glob "*.h,*.c" --context 1
   code_search.py 项目文件夹 "valve_open" --code-only --word     只要代码里的、整词匹配
   code_search.py 项目文件夹 "流量" --files-only                  只列哪些文件有
+  code_search.py 项目文件夹 "穿模" --all                         连 .md .txt .json 也搜（默认只搜代码文件）
 """
 import argparse
 import os
@@ -26,6 +27,7 @@ def main():
     ap.add_argument("--word", action="store_true", help="整词匹配")
     ap.add_argument("--ignore-case", "-i", action="store_true")
     ap.add_argument("--files-only", action="store_true", help="只列出有命中的文件和次数")
+    ap.add_argument("--all", action="store_true", help="连 .md .txt .json 这些文本文件也搜（默认只搜代码）")
     a = ap.parse_args()
     pat = a.pattern if not a.word else r"(?<![\w])(?:%s)(?![\w])" % a.pattern
     try:
@@ -35,7 +37,7 @@ def main():
     globs = [g.strip() for g in a.glob.split(",")] if a.glob else None
     root = os.path.abspath(a.dir)
     hits, per_file, shown = 0, [], []
-    for p in cl.walk(root, cl.SOURCE, globs=globs):
+    for p in cl.walk(root, cl.SOURCE if a.all else cl.CODE, globs=globs):
         text, _ = cl.read(p)
         if text is None:
             continue

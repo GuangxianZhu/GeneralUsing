@@ -160,6 +160,11 @@ def main():
         check("refs --chain 找到调用链并提醒 main 有两处", "main → system_init → tank_init → pump_prepare → pump_start" in r and "2 处定义" in r, r)
         r = run("code-reading", "scripts/outline.py", ["demo_ctrl/src/alarm/alarm_def.h"])
         check("outline 读 Shift-JIS 头文件的宏", "0x2103" in r and "cp932" in r, r)
+        w("cite.md", "入口 `system_init`（src/system.c:7），然后 `tank_init`（src/tank/tank.c:12）。\n"
+                     "`pump_prepare`（src/tank/tank.c:18）调 `pump_start`（src/tank/tank.c:40）。\n"
+                     "`valve_open` 定义在 valve.c（:4）。\n")
+        r = run("code-reading", "scripts/cite_check.py", ["cite.md", "--root", "demo_ctrl", "--only-bad"])
+        check("cite_check 只抓出写错的那一处行号", "5 处引用：1 处可疑" in r and "tank.c:40" in r and "运行失败" in r, r)
         r = run("code-reading", "scripts/code_search.py", ["demo_ctrl", "valve_open", "--word", "--code-only"])
         check("code_search --code-only 跳过注释和字符串", "命中 6 处" in r and "comm.c" not in r, r)
 
