@@ -11,7 +11,7 @@ where git >nul 2>nul
 if errorlevel 1 goto :no_git
 git rev-parse --is-inside-work-tree >nul 2>nul
 if errorlevel 1 goto :no_git
-git pull --ff-only origin main
+git pull --ff-only --autostash origin main
 if errorlevel 1 echo       Update skipped: pull failed or there are local changes. Using the current version.
 goto :env
 

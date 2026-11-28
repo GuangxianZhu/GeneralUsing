@@ -46,6 +46,11 @@ def main():
         r = tools.call(job, "record_lesson", {"skill": "csv-analysis", "problem": "读 GBK 文件报 UnicodeDecodeError", "fix": "加 --encoding gbk"})
         r2 = tools.call(job, "record_lesson", {"skill": "csv-analysis", "problem": "读 GBK 文件报 UnicodeDecodeError", "fix": "加 --encoding gbk"})
         check("record_lesson 记录并去重", "记下了" in r and "已经有了" in r2, (r, r2))
+        csvdir = os.path.join(cfg["skills_dir"], "csv-analysis")
+        check("待审经验写进 LESSONS.pending.md，不动 LESSONS.md（git pull 不会被挡住）",
+              os.path.exists(os.path.join(csvdir, "LESSONS.pending.md")) and
+              open(os.path.join(base["skills_dir"], "csv-analysis", "LESSONS.md"), encoding="utf-8").read() ==
+              open(os.path.join(csvdir, "LESSONS.md"), encoding="utf-8").read())
         tools.call(job, "write_file", {"name": "ok.py", "content": "print(1)\n"})
         r = tools.call(job, "save_example", {"skill": "csv-analysis", "file": "ok.py", "title": "打印 1"})
         check("save_example 进待审区", "_pending" in r, r)
@@ -71,6 +76,14 @@ def main():
         found = sk.scan(cfg["skills_dir"])[0]
         conf, pend = found["csv-analysis"].lessons()
         check("审核：经验转为已确认", len(conf) == 1 and not pend and conf[0].startswith("问题："), (conf, pend))
+        check("审核后待审文件清掉了", not os.path.exists(os.path.join(csvdir, "LESSONS.pending.md")))
+        # 旧格式：待审写在 LESSONS.md 里，也要读得出来，下次写的时候搬走
+        legacy = os.path.join(cfg["skills_dir"], "log-errors", "LESSONS.md")
+        open(legacy, "w", encoding="utf-8").write("# 经验\n\n## 已确认\n\n- 旧的已确认\n\n## 待审\n\n- 旧的待审\n")
+        ls = sk.scan(cfg["skills_dir"])[0]["log-errors"]
+        check("旧格式的待审能读出来", ls.lessons() == (["旧的已确认"], ["旧的待审"]), ls.lessons())
+        sk.add_lesson(ls, "新问题一句话", "新改法一句话")
+        check("旧格式下次写的时候搬进 pending 文件", "待审" not in open(legacy, encoding="utf-8").read() and len(ls.lessons()[1]) == 2, ls.lessons())
         check("审核：例子收进 examples", "examples/ok.py" in found["csv-analysis"].files("examples"))
         check("审核：草稿收进技能库", "excel-report" in found)
 

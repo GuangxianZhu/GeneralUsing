@@ -120,7 +120,10 @@ def _run(job, script, args):
     head = "运行成功（退出码 0）。" if ok else "运行失败（退出码 %d）。先看最后几行报错。" % p.returncode
     body = ""
     if p.stdout.strip():
-        body += "\n[输出]\n" + _cut(p.stdout)
+        body += "\n[输出]\n" + _cut(p.stdout, 5000)
+        if len(p.stdout) > 5000:
+            body += ("\n（输出太长，中间一段被省略了，省略的部分你没看到。要用到那部分就缩小范围重跑："
+                     "show.py 用 --lines 分段读，code_search.py 加 --glob 或 --max）")
     if p.stderr.strip():
         body += "\n[报错]\n" + _cut(p.stderr, 3000)
     return ok, head + (body or "\n（没有输出）")

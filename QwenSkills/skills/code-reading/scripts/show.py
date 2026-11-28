@@ -14,17 +14,27 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _codelib as cl  # noqa: E402
 
 
+BUDGET = 3500   # 一次最多输出这么多字：再多会被工具循环从中间截掉，模型就看不全了
+
+
 def dump(p, text, lo, hi, cap, root):
     lines = text.split("\n")
     lo, hi = max(1, lo), min(len(lines), hi)
-    cut = hi - lo + 1 > cap
-    if cut:
+    want_hi = hi
+    if hi - lo + 1 > cap:
         hi = lo + cap - 1
-    print("## %s 第 %d-%d 行（共 %d 行）" % (cl.rel(p, root), lo, hi, len(lines)))
+    out, used, last = [], 0, lo - 1
     for k in range(lo, hi + 1):
-        print("%6d| %s" % (k, lines[k - 1].rstrip()))
-    if cut:
-        print("…（超过 %d 行，后面没显示。接着读用 --lines %d-%d）" % (cap, hi + 1, hi + cap))
+        row = "%6d| %s" % (k, lines[k - 1].rstrip())
+        if used + len(row) > BUDGET and out:
+            break
+        out.append(row)
+        used += len(row) + 1
+        last = k
+    print("## %s 第 %d-%d 行（共 %d 行）" % (cl.rel(p, root), lo, last, len(lines)))
+    print("\n".join(out))
+    if last < want_hi:
+        print("…（一次只显示到第 %d 行。接着读：--lines %d-%d）" % (last, last + 1, want_hi))
 
 
 def main():

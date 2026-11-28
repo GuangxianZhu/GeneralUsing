@@ -6,7 +6,8 @@
         SKILL.md      头部 name / description / keywords，正文写步骤和坑
         scripts/      现成脚本，模型用 run_skill_script 直接运行，不用读
         examples/     验证过的例子，模型照着改
-        LESSONS.md    经验：「已确认」和「待审」两节，待审的由 record_lesson 自动追加
+        LESSONS.md    已确认的经验（提交到仓库）
+        LESSONS.pending.md  待审的经验，record_lesson 自动追加，只在本机（.gitignore 里）
 以下划线开头的文件夹（比如 _drafts）不算技能。
 """
 import datetime
@@ -41,10 +42,30 @@ class Skill:
 
     @property
     def lessons_path(self):
-        return os.path.join(self.path, "LESSONS.md")
+        return os.path.join(self.path, "LESSONS.md")          # 已确认的经验，跟着仓库走
+
+    @property
+    def pending_path(self):
+        return os.path.join(self.path, "LESSONS.pending.md")  # 待审的经验，只在本机（不提交，git pull 不会被它挡住）
 
     def lessons(self):
-        return parse_lessons(self.lessons_path)
+        conf, old_pend = parse_lessons(self.lessons_path)    # 旧版把待审也写在 LESSONS.md 里，照样读出来
+        _, pend = parse_lessons(self.pending_path)
+        return conf, old_pend + [x for x in pend if x not in old_pend]
+
+    def write_lessons(self, conf, pend):
+        _, old_pend = parse_lessons(self.lessons_path)
+        cur_conf = parse_lessons(self.lessons_path)[0]
+        if conf != cur_conf or old_pend:                     # 只在已确认的变了（或要搬走旧的待审）时才动 LESSONS.md
+            with open(self.lessons_path, "w", encoding="utf-8", newline="\n") as f:
+                f.write("# 经验\n\n## 已确认\n\n")
+                f.writelines("- %s\n" % x for x in conf)
+        if pend:
+            with open(self.pending_path, "w", encoding="utf-8", newline="\n") as f:
+                f.write("# 待审经验（只在本机，审核后搬进 LESSONS.md）\n\n## 待审\n\n")
+                f.writelines("- %s\n" % x for x in pend)
+        elif os.path.exists(self.pending_path):
+            os.remove(self.pending_path)
 
 
 def parse_skill_md(path):
@@ -155,7 +176,7 @@ def add_lesson(skill, problem, fix, source=""):
         return False
     tag = datetime.date.today().isoformat() + ("，" + source if source else "")
     pend.append("[%s] %s" % (tag, line))
-    write_lessons(skill.lessons_path, conf, pend)
+    skill.write_lessons(conf, pend)
     return True
 
 

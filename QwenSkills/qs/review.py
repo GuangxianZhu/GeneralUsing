@@ -59,7 +59,7 @@ def interactive(cfg):
             if a == "e":
                 text = input("  新写法：").strip() or text
             conf.append(text)
-        sk.write_lessons(s.lessons_path, conf, pend)
+        s.write_lessons(conf, pend)
     for s, path in examples:
         print("[例子 · %s] %s  %s" % (s.name, os.path.basename(path), _title(path)))
         a = _ask("  y 收进 examples / n 删掉 / s 跳过 / q 退出：", ("y", "n", "s", "q"))

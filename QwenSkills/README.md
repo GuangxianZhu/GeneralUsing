@@ -37,7 +37,8 @@ skills/<名字>/
   scripts/      现成脚本，支持 --help。模型直接运行，不用读源码
   examples/     验证过的例子，模型照着改
   reference/    可选：参考资料
-  LESSONS.md    经验：「已确认」和「待审」两节
+  LESSONS.md    已确认的经验（提交到仓库）
+  LESSONS.pending.md  Qwen 新记的待审经验，只在本机，不提交（所以 git pull 不会被挡住）
 skills/_drafts/ Qwen 起草的新技能，审核后才生效
 ```
 
