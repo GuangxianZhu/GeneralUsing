@@ -168,6 +168,32 @@ def main():
         r = run("code-reading", "scripts/code_search.py", ["demo_ctrl", "valve_open", "--word", "--code-only"])
         check("code_search --code-only 跳过注释和字符串", "命中 6 处" in r and "comm.c" not in r, r)
 
+        # Excel：用评测题里的 xlsx
+        for f in ("alarms.xlsx", "signals.xlsx"):
+            shutil.copyfile(os.path.join(evals.EVALS, "excel-big", "x2_lookup", "fixtures", f), os.path.join(job4.work, f))
+        r = run("excel-big", "scripts/xlsx_info.py", ["alarms.xlsx"])
+        check("xlsx_info 认出隐藏表、合并单元格、表头在第 3 行", "隐藏" in r and "A1:E1" in r and "表头猜测：第 3 行" in r, r)
+        r = run("excel-big", "scripts/xlsx_query.py", ["alarms.xlsx", "--sheet", "警報一覧", "--group", "等級", "--count"])
+        check("xlsx_query 分组计数", "| 重故障 | 51 |" in r, r)
+        r = run("excel-big", "scripts/xlsx_lookup.py", ["--left", "alarms.xlsx:警報一覧", "--right", "signals.xlsx", "--left-key", "関連信号",
+                                                         "--right-key", "信号名", "--take", "号機B", "--loose"])
+        check("xlsx_lookup --loose 全部对上", "对上 300 行，没对上 0 行" in r, r)
+        w("bad.xls", "x")
+        r = run("excel-big", "scripts/xlsx_info.py", ["bad.xls"])
+        check(".xls 给出明白的提示", "另存为" in r, r)
+
+        # csv_join --asof 和 log_merge 时区
+        for f in ("orders.csv", "price_history.csv"):
+            shutil.copyfile(os.path.join(evals.EVALS, "csv-analysis", "c4_join_price", "fixtures", f), os.path.join(job4.work, f))
+        run("csv-analysis", "scripts/csv_join.py", ["orders.csv", "price_history.csv", "--on", "品番", "--asof", "订单日期", "生效日",
+                                                    "--take", "单价", "--calc", "金额=数量*单价", "--out", "j.csv"])
+        r = run("csv-analysis", "scripts/csv_query.py", ["j.csv", "--where", "订单日期~2026-11", "--group", "品番", "--sum", "金额"])
+        check("csv_join --asof 按生效日取价", "| C300 | 135775.00 |" in r and "| A100 | 45360.00 |" in r, r)
+        for f in ("controller.log", "pc.log"):
+            shutil.copyfile(os.path.join(evals.EVALS, "log-errors", "l4_two_logs_tz", "fixtures", f), os.path.join(job4.work, f))
+        r = run("log-errors", "scripts/log_merge.py", ["controller.log", "pc.log", "--around", "PumpTimeout", "--before", "10", "--max", "1"])
+        check("log_merge 自动换算时区并统计", "33 次  pc.log：CMD START_FILL" in r and "4 次  （之前" in r, r)
+
         # 评测运行器：假模型照参考答案作答，应该满分、报告和经验合并都正常
         import json as _j
         ev = evals.discover("c2_filter_count")[0]

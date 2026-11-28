@@ -1,0 +1,1 @@
+qwenblender 是一个 Python 项目（Blender 建模工具）。它的零件库 blender/qblib.py 里，有哪些公开函数（名字不以下划线开头）会直接或间接（经过别的函数）用到布尔运算函数 _boolean？我要知道改 _boolean 会影响哪些函数。写进 answer.json：{"functions": ["函数名", ...]}。

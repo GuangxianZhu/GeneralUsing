@@ -19,6 +19,7 @@ EVALS = os.path.join(config.ROOT, "evals")
 
 
 def discover(select=""):
+    """select：题目 ID 里包含的关键词；"hard" 表示只要 meta.json 里标了 hard 的难题。"""
     out = []
     if not os.path.isdir(EVALS):
         return out
@@ -28,11 +29,22 @@ def discover(select=""):
             continue
         for name in sorted(os.listdir(d)):
             p = os.path.join(d, name)
-            if os.path.isfile(os.path.join(p, "task.txt")):
-                eid = "%s/%s" % (skill, name)
-                if not select or select in eid:
-                    out.append({"id": eid, "skill": skill, "path": p,
-                                "task": open(os.path.join(p, "task.txt"), encoding="utf-8").read().strip()})
+            if not os.path.isfile(os.path.join(p, "task.txt")):
+                continue
+            eid = "%s/%s" % (skill, name)
+            meta = {}
+            mp = os.path.join(p, "meta.json")
+            if os.path.exists(mp):
+                try:
+                    meta = json.load(open(mp, encoding="utf-8"))
+                except ValueError:
+                    pass
+            if select == "hard" and not meta.get("hard"):
+                continue
+            if select and select != "hard" and select not in eid:
+                continue
+            out.append({"id": eid, "skill": skill, "path": p, "meta": meta,
+                        "task": open(os.path.join(p, "task.txt"), encoding="utf-8").read().strip()})
     return out
 
 
@@ -130,6 +142,9 @@ def run(cfg, select="", modes=(True,), console=None):
     for use in modes:
         for i, ev in enumerate(evs, 1):
             tag = "skills" if use else "plain"
+            if not use and ev["meta"].get("plain") is False:
+                print("\n跳过 %s（不用技能时不考：%s）" % (ev["id"], ev["meta"].get("why", "")))
+                continue
             print("\n\n######## [%s %d/%d] %s ########\n%s" % ("用技能" if use else "不用技能", i, len(evs), ev["id"], ev["task"]))
             job = tools.Job(os.path.join(root, tag, ev["id"].replace("/", "__")), c2, use)
             prepare(ev, job.work, tmp_skills)
@@ -185,7 +200,9 @@ def _report(path, rows, model, modes, merged):
         if not rs:
             continue
         avg = sum(r["score"] for r in rs) / len(rs)
-        L.append("## %s：平均 %.0f 分（%d 题）" % ("用技能" if use else "不用技能", avg * 100, len(rs)))
+        L.append("## %s：平均 %.0f 分（%d 题），总用时 %d 秒，总轮数 %d，满分 %d 题" % (
+            "用技能" if use else "不用技能", avg * 100, len(rs), sum(r["seconds"] or 0 for r in rs),
+            sum(r["rounds"] or 0 for r in rs), sum(1 for r in rs if r["score"] == 1)))
         L.append("")
         L.append("| 题目 | 得分 | 轮数 | 用时(秒) | 出错 | 加载的技能 | 选对技能 |")
         L.append("|---|---|---|---|---|---|---|")
@@ -197,13 +214,22 @@ def _report(path, rows, model, modes, merged):
     if len(modes) == 2:
         L.append("## 逐题对比（不用技能 → 用技能）")
         L.append("")
+        L.append("只算两边都考了的题。")
+        L.append("")
+        L.append("| 题目 | 得分 | 用时(秒) | 轮数 |")
+        L.append("|---|---|---|---|")
         by = {}
         for r in rows:
             by.setdefault(r["id"], {})[r["mode"]] = r
-        for eid, d in by.items():
-            a, b = d.get("plain"), d.get("skills")
-            if a and b:
-                L.append("- %s：%.0f → %.0f" % (eid, a["score"] * 100, b["score"] * 100))
+        both = [(d["plain"], d["skills"]) for d in by.values() if "plain" in d and "skills" in d]
+        for a, b in both:
+            L.append("| %s | %.0f → %.0f | %s → %s | %s → %s |" % (a["id"], a["score"] * 100, b["score"] * 100,
+                     a["seconds"], b["seconds"], a["rounds"], b["rounds"]))
+        if both:
+            L.append("| **合计** | %.0f → %.0f | %d → %d | %d → %d |" % (
+                sum(a["score"] for a, _ in both) / len(both) * 100, sum(b["score"] for _, b in both) / len(both) * 100,
+                sum(a["seconds"] or 0 for a, _ in both), sum(b["seconds"] or 0 for _, b in both),
+                sum(a["rounds"] or 0 for a, _ in both), sum(b["rounds"] or 0 for _, b in both)))
         L.append("")
     L.append("## 扣分明细")
     L.append("")

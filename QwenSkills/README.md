@@ -48,12 +48,13 @@ skills/_drafts/ Qwen 起草的新技能，审核后才生效
 
 | 技能 | 用途 |
 |---|---|
-| `csv-analysis` | CSV 统计、筛选、分组汇总 |
+| `csv-analysis` | CSV 统计、筛选、分组汇总、两表关联（可按生效日取当时的值） |
 | `html-single-page` | 单文件网页，带检查脚本 |
 | `windows-bat` | 一键启动 bat（先 git pull），带检查脚本 |
 | `term-lock` | 术语锁定翻译：术语换成 `[[T01]]` 占位符，翻完检查再还原，术语一个字不变 |
-| `log-errors` | 从大日志里切报错：同类合并计数，只给最新几段，有长度上限 |
+| `log-errors` | 从大日志里切报错：同类合并计数，只给最新几段；几个日志按时间合并（自动换算时区） |
 | `notes-search` | 本地笔记全文检索（SQLite FTS5，标准库自带），索引存在 `data/notes.db` |
+| `excel-big` | 读 Excel：不装库、不开 Excel，流式读大文件；看结构、跨表搜索、筛选汇总、跨文件对照（像 VLOOKUP，能忽略大小写空格） |
 | `code-reading` | 读大项目：全貌、搜索（可跳过注释）、定义大纲、按函数读、谁调用谁、调用链、交之前核对答案里的行号；支持 C/C++/Python/JS 等，能读 Shift-JIS |
 | `sequence-diagram` | 时序图：Mermaid 写法、语法检查（行号 + 改法、拼错提醒）、纯 Python 渲染成 SVG / HTML |
 | `skill-writer` | 写技能的规范，Qwen 起草新技能前看 |
@@ -69,7 +70,7 @@ skills/_drafts/ Qwen 起草的新技能，审核后才生效
 | `check.py` | 判分脚本，看工作区里的结果文件，逐项给 PASS / FAIL |
 | `solution/` | 参考答案，只用来确认判分脚本判得对 |
 
-现在 23 道题：读代码 3、csv 3、日志 3、笔记 3、术语翻译 3、时序图 3、网页 2、bat 2、起草技能 1。题目故意埋了坑：GBK / Shift-JIS 编码、千分位、笔记里没有的内容（考它会不会编）、I2C 上拉 4.7k 和 RS-485 终端 120Ω 放在一起混淆、写坏的时序图；读代码题的项目里有 legacy 旧头文件、tests 里的第二个 main、只在日志字符串里出现的函数名。
+现在 31 道题，其中 6 道难题（`python -m qs eval hard` 或菜单里输入 hard）：读真项目 QwenBlender 的深层调用、带行号核对的代码说明、订单按生效日取价、两个日志跨时区对时、笔记多跳拼帧、Excel 跨文件对照。
 
 菜单「评测」或者 `python -m qs eval --both` 跑完出报告 `jobs/eval_时间.md`：每题得分、轮数、出错次数、有没有选对技能、扣分明细，两种都跑时还有逐题对比。评测时 Qwen 记的经验会放进真技能库的待审区。
 

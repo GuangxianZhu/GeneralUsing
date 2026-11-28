@@ -1,0 +1,1 @@
+qwenblender 是一个 Python 项目（Blender 建模工具）。它构建模型后的检查报告里有「悬空」这一项：什么情况下一个零件会被判为悬空？判断用的距离阈值是多少毫米？能不能豁免、怎么豁免？它算「必须修的问题」还是「警告」？把说明写进 answer.md，每个结论后面带 文件:行号；再写 answer.json：{"threshold_mm": 数字, "is_warning": true 或 false, "allow_key": "豁免用的属性名"}。

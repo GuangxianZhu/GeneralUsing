@@ -76,6 +76,9 @@ def eval_menu(cfg):
     skills_with = sorted({e["skill"] for e in evs})
     print("题库：%d 道题，覆盖 %s" % (len(evs), "、".join(skills_with)))
     sel = input("只跑某个技能的题就输入关键词（比如 csv），直接回车跑全部：").strip()
+    hard = [e for e in evs if e["meta"].get("hard")]
+    if hard:
+        print("难题 %d 道：%s（只跑难题就输入关键词 hard）" % (len(hard), "、".join(e["id"] for e in hard)))
     print("1. 用技能跑    2. 不用技能跑    3. 两种都跑（对比，时间翻倍）")
     m = input("选：").strip()
     modes = {"1": (True,), "2": (False,), "3": (False, True)}.get(m)

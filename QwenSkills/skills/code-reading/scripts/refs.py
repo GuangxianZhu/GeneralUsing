@@ -4,6 +4,7 @@
   refs.py 项目文件夹 valve_open                    定义 + 所有引用（只算代码，不算注释和字符串），按所在函数分组
   refs.py 项目文件夹 valve_open --callers          只列调用它的函数
   refs.py 项目文件夹 tank_fill --callees           它调用了项目里的哪些函数
+  refs.py 项目文件夹 _boolean --callers-deep       直接或间接（一层层往上）用到它的所有函数，改它会影响谁
   refs.py 项目文件夹 --chain main pump_start       从 main 到 pump_start 的调用链（最短的几条）
 """
 import argparse
@@ -51,12 +52,45 @@ def main():
     ap.add_argument("name", nargs="?")
     ap.add_argument("--callers", action="store_true")
     ap.add_argument("--callees", action="store_true")
+    ap.add_argument("--callers-deep", action="store_true", help="直接和间接调用者（往上追到底）")
     ap.add_argument("--chain", nargs=2, metavar=("FROM", "TO"))
     ap.add_argument("--glob", help="只看这些文件，逗号隔开")
     ap.add_argument("--max", type=int, default=60)
     a = ap.parse_args()
     root = os.path.abspath(a.dir)
     globs = [g.strip() for g in a.glob.split(",")] if a.glob else None
+
+    if a.callers_deep:
+        defs, calls = cl.build_graph(root, globs)
+        if a.name not in defs:
+            sys.exit("项目里没找到函数 %s 的定义（只算项目里自己定义的函数）。" % a.name)
+        rev = collections.defaultdict(set)
+        for (p, name, start), lst in calls.items():
+            for callee, line in lst:
+                if callee != name:
+                    rev[callee].add(name)
+        level, seen, frontier, k = {}, set(), {a.name}, 0
+        while frontier:
+            k += 1
+            nxt = set()
+            for f in frontier:
+                for c in rev.get(f, ()):
+                    if c not in seen and c != a.name:
+                        seen.add(c)
+                        level[c] = k
+                        nxt.add(c)
+            frontier = nxt
+        if not seen:
+            print("没有函数调用 %s（可能是通过函数指针、回调或者在别的项目里调用）。" % a.name)
+            return
+        print("直接或间接用到 %s 的函数共 %d 个（第 1 层 = 直接调用）：" % (a.name, len(seen)))
+        for n in sorted(seen, key=lambda x: (level[x], x)):
+            p, d = defs[n][0]
+            via = sorted(x for x in seen | {a.name} if n in rev.get(x, ()) and (x == a.name or level.get(x) == level[n] - 1))
+            print("- 第 %d 层  %s（%s:%d）%s" % (level[n], n, cl.rel(p, root), d["start"], "  经由 " + "、".join(via[:4]) if level[n] > 1 else ""))
+        pub = sorted(n for n in seen if not n.split("::")[-1].startswith("_"))
+        print("\n其中公开的（名字不以下划线开头）%d 个：%s" % (len(pub), "、".join(pub)))
+        return
 
     if a.chain or a.callees:
         defs, calls = cl.build_graph(root, globs)

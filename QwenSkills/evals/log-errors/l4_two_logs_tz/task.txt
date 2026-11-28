@@ -1,0 +1,1 @@
+controller.log 是控制器的日志（时间是日本时间），pc.log 是上位 PC 发指令的记录（时间是 UTC，末尾带 Z）。每次控制器报 PumpTimeout 之前 10 秒内，PC 最后发的是什么指令？统计一下：PumpTimeout 一共几次？之前 10 秒内最常见的指令是哪个、跟它有关的有几次？之前 10 秒内没有任何指令的有几次？写进 answer.json：{"timeouts": 次数, "command": "指令名", "command_count": 次数, "no_command": 次数}。
