@@ -76,7 +76,7 @@ mark.cur { outline: 2px solid var(--accent); }
 #welcome { max-width: 620px; margin: 60px auto; padding: 0 20px; }
 #drop { border: 2px dashed var(--line); border-radius: 14px; padding: 36px 20px; text-align: center; margin: 18px 0; }
 #drop.over { border-color: var(--accent); background: var(--sel); }
-#drop label { display: inline-block; margin-top: 10px; padding: 8px 18px; border-radius: 8px; background: var(--accent); color: #fff; cursor: pointer; }
+#drop label { display: inline-block; margin: 10px 4px 0; padding: 8px 18px; border-radius: 8px; background: var(--accent); color: #fff; cursor: pointer; }
 #status { color: var(--sub); font-size: 13px; min-height: 1.5em; white-space: pre-wrap; }
 #status.bad { color: #dc2626; }
 .muted { color: var(--sub); font-size: 13px; }
@@ -116,10 +116,11 @@ mark.cur { outline: 2px solid var(--accent); }
     <div id="view">
       <div id="welcome">
         <h2>Claude 对话离线查看器</h2>
-        <p class="muted">选择从 Claude 导出的 zip（或解压后的 conversations.json）。数据只在这台电脑的浏览器里读取，不会上传。导入一次后会缓存，下次打开直接显示。</p>
+        <p class="muted">导出的数据是好几个 zip（conversations-000.zip、projects-000.zip 等）。把它们放进同一个文件夹，选这个文件夹就行；也可以多选 zip。数据只在这台电脑的浏览器里读取，不会上传。导入一次后会缓存，下次打开直接显示。</p>
         <div id="drop">
-          把文件拖到这里<br>
-          <label>选择文件<input id="file" type="file" accept=".zip,.json" multiple hidden></label>
+          把文件或文件夹拖到这里<br>
+          <label>选择文件夹<input id="dir" type="file" webkitdirectory multiple hidden></label>
+          <label>选择文件<input id="file" type="file" accept=".zip,.json,.jsonl" multiple hidden></label>
         </div>
         <div id="status"></div>
       </div>
@@ -422,6 +423,8 @@ mark.cur { outline: 2px solid var(--accent); }
     if (id === 'mem') {
       title = '记忆';
       html = DATA.memories.length ? DATA.memories.map((t) => '<div class="msg assistant"><div class="body">' + md(t) + '</div></div>').join('') : '<p class="muted">导出数据里没有记忆</p>';
+      const unk = DATA.unknown || [];
+      if (unk.length) html += '<details class="blk"><summary>没认出来、已跳过的文件（' + unk.length + '）</summary><div><pre>' + esc(unk.join('\n')) + '</pre></div></details>';
     } else if (id.startsWith('p:')) {
       const p = DATA.projects.find((x) => 'p:' + x.id === id);
       if (!p) return;
@@ -514,18 +517,20 @@ mark.cur { outline: 2px solid var(--accent); }
 
   // ---------- 导入 ----------
   async function importFiles(files) {
-    files = Array.from(files || []);
-    if (!files.length) return;
+    files = Array.from(files || []).filter((f) => /\.(zip|json|jsonl|ndjson)$/i.test(f.name));
+    if (!files.length) { setStatus('没有找到 zip / json 文件', true); return; }
+    files.sort((a, b) => (/conversation/i.test(a.name) ? 0 : 1) - (/conversation/i.test(b.name) ? 0 : 1));
     showWelcome();
     try {
       for (const f of files) {
-        const d = await ClaudeExport.parseFile(f, f.name, (msg) => setStatus(msg + ' …'));
+        const d = await ClaudeExport.parseFile(f, f.webkitRelativePath || f.name, (msg) => setStatus(msg + ' …'));
         ClaudeExport.merge(DATA, d);
       }
       searchCache.clear();
       setStatus('写入缓存 …');
       const ok = await dbPut(DATA);
       if (!ok) alert('数据读好了，但这个浏览器没法缓存，下次打开需要重新选文件。');
+      if (!DATA.conversations.length) { setStatus('没读到对话。没认出来的文件：\n' + (DATA.unknown || []).join('\n'), true); return; }
       start();
     } catch (e) {
       console.error(e);
@@ -545,14 +550,34 @@ mark.cur { outline: 2px solid var(--accent); }
   }
 
   $('file').onchange = (e) => importFiles(e.target.files);
+  $('dir').onchange = (e) => importFiles(e.target.files);
   const drop = $('drop');
   ['dragenter', 'dragover'].forEach((ev) => document.addEventListener(ev, (e) => { e.preventDefault(); drop && drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach((ev) => document.addEventListener(ev, (e) => { e.preventDefault(); drop && drop.classList.remove('over'); }));
-  document.addEventListener('drop', (e) => importFiles(e.dataTransfer.files));
+  // 拖进来的可能是文件夹：递归取出里面的文件
+  async function droppedFiles(dt) {
+    const items = Array.from(dt.items || []).map((it) => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+    if (!items.length) return Array.from(dt.files || []);
+    const out = [];
+    async function walk(entry) {
+      if (entry.isFile) { out.push(await new Promise((res, rej) => entry.file(res, rej))); return; }
+      if (entry.isDirectory) {
+        const reader = entry.createReader();
+        let batch;
+        do {
+          batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+          for (const e of batch) await walk(e);
+        } while (batch.length);
+      }
+    }
+    for (const e of items) await walk(e);
+    return out;
+  }
+  document.addEventListener('drop', async (e) => importFiles(await droppedFiles(e.dataTransfer)));
 
   $('addBtn').onclick = () => {
     const inp = document.createElement('input');
-    inp.type = 'file'; inp.accept = '.zip,.json'; inp.multiple = true;
+    inp.type = 'file'; inp.accept = '.zip,.json,.jsonl'; inp.multiple = true;
     inp.onchange = () => importFiles(inp.files);
     inp.click();
   };

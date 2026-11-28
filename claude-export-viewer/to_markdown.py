@@ -1,6 +1,6 @@
 """把 Claude 导出的 zip / conversations.json 转成一堆 Markdown 文件。
 
-用法: python to_markdown.py 导出文件.zip [更多文件...] [-o 输出文件夹]
+用法: python to_markdown.py 导出文件夹或zip [更多...] [-o 输出文件夹]
 只用标准库。
 """
 import argparse
@@ -12,22 +12,162 @@ from datetime import datetime
 from pathlib import Path
 
 
+DATA_EXT = (".json", ".jsonl", ".ndjson")
+
+
+def parse_text(text: str):
+    text = text.lstrip("\ufeff")
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        out = []
+        for line in text.splitlines():
+            line = line.strip()
+            if line:
+                try:
+                    out.append(json.loads(line))
+                except json.JSONDecodeError:
+                    pass
+        if not out:
+            raise ValueError("不是 JSON")
+        return out
+
+
+def expand(paths):
+    """文件夹 → 里面的 zip/json 文件"""
+    out = []
+    for p in paths:
+        if p.is_dir():
+            out += sorted(x for x in p.iterdir() if x.suffix.lower() in (".zip",) + DATA_EXT)
+        else:
+            out.append(p)
+    return out
+
+
 def load_items(path: Path):
-    """返回 (文件名, json对象) 列表"""
+    """返回 (显示名, 值) 列表，zip 里的每个 json/jsonl 各一项"""
     out = []
     if zipfile.is_zipfile(path):
         with zipfile.ZipFile(path) as z:
             for name in z.namelist():
                 low = name.lower()
-                if low.endswith(".json") and not low.startswith("__macosx/") and (
-                    "conversation" in low or "project" in low or "memor" in low
-                ):
-                    with z.open(name) as f:
-                        out.append((name.split("/")[-1], json.load(f)))
+                if low.endswith(DATA_EXT) and not low.startswith("__macosx/") and not low.split("/")[-1].startswith("."):
+                    try:
+                        out.append((f"{path.name} › {name}", parse_text(z.read(name).decode("utf-8", "replace"))))
+                    except ValueError:
+                        out.append((f"{path.name} › {name}", None))
     else:
-        with open(path, encoding="utf-8") as f:
-            out.append((path.name, json.load(f)))
+        try:
+            out.append((path.name, parse_text(path.read_text(encoding="utf-8", errors="replace"))))
+        except ValueError:
+            out.append((path.name, None))
     return out
+
+
+def is_code_line(o):
+    return isinstance(o, dict) and isinstance(o.get("message"), dict) and o["message"].get("role") in ("user", "assistant")
+
+
+def first_text(content):
+    if isinstance(content, str):
+        return content
+    for b in content or []:
+        if isinstance(b, dict) and b.get("type") == "text" and b.get("text"):
+            return b["text"]
+    return ""
+
+
+def code_session(lines, fallback):
+    """Claude Code 会话记录 → 和普通对话一样的结构"""
+    msgs, title, times = [], "", []
+    for i, o in enumerate(lines):
+        if isinstance(o, dict) and o.get("type") == "summary" and o.get("summary") and not title:
+            title = o["summary"]
+        if not is_code_line(o):
+            continue
+        m = o["message"]
+        content = [{"type": "text", "text": m["content"]}] if isinstance(m.get("content"), str) else (m.get("content") or [])
+        only_results = content and all(isinstance(b, dict) and b.get("type") == "tool_result" for b in content)
+        sender = "human" if m["role"] == "user" and not only_results else "assistant"
+        t = o.get("timestamp") or ""
+        if t:
+            times.append(t)
+        if sender == "human" and not title:
+            tx = " ".join(first_text(content).split())
+            if tx and not tx.startswith("<"):
+                title = tx[:60]
+        msgs.append({"uuid": str(o.get("uuid", i)), "sender": sender, "created_at": t, "content": content})
+    if not msgs:
+        return None
+    sid = next((o.get("sessionId") for o in lines if isinstance(o, dict) and o.get("sessionId")), fallback)
+    return {"uuid": f"code:{sid}", "name": "[Code] " + (title or fallback),
+            "created_at": min(times) if times else "", "updated_at": max(times) if times else "", "chat_messages": msgs}
+
+
+SKIP_KEY = re.compile(r"(^|_)(id|uuid|type|kind|status|created_at|updated_at|timestamp|date|time)$", re.I)
+
+
+def loose_texts(v, out, key=""):
+    if isinstance(v, str):
+        if v.strip() and not SKIP_KEY.search(key):
+            out.append(v)
+    elif isinstance(v, list):
+        for x in v:
+            loose_texts(x, out, key)
+    elif isinstance(v, dict):
+        for k, x in v.items():
+            loose_texts(x, out, k)
+    return out
+
+
+class Store:
+    def __init__(self):
+        self.convs, self.projects, self.memories, self.unknown = {}, [], [], []
+
+    def add_conv(self, c):
+        cid = c.get("uuid") or str(id(c))
+        old = self.convs.get(cid)
+        nt, ot = c.get("updated_at") or "", (old or {}).get("updated_at") or ""
+        if not old or nt > ot or (nt == ot and len(c.get("chat_messages") or []) > len(old.get("chat_messages") or [])):
+            self.convs[cid] = c
+
+    def absorb(self, v, hint, base):
+        n = 0
+        if isinstance(v, list):
+            if any(is_code_line(o) for o in v):
+                groups = {}
+                default = next((o.get("sessionId") for o in v if isinstance(o, dict) and o.get("sessionId")), "_")
+                for o in v:
+                    groups.setdefault((o.get("sessionId") if isinstance(o, dict) else None) or default, []).append(o)
+                for ls in groups.values():
+                    c = code_session(ls, base)
+                    if c:
+                        self.add_conv(c)
+                        n += 1
+                return n
+            for x in v:
+                n += self.absorb(x, hint, base)
+        elif isinstance(v, dict):
+            if isinstance(v.get("chat_messages"), list):
+                self.add_conv(v)
+                return 1
+            if (isinstance(v.get("docs"), list) or "prompt_template" in v) and "chat_messages" not in v:
+                self.projects.append(v)
+                return 1
+            if "conversations_memory" in v or "project_memories" in v:
+                if v.get("conversations_memory"):
+                    self.memories.append(("全局记忆", v["conversations_memory"]))
+                for k, x in (v.get("project_memories") or {}).items():
+                    self.memories.append((f"项目记忆 {k}", str(x)))
+                return 1
+            for k in ("conversations", "projects", "memories", "items", "data"):
+                if isinstance(v.get(k), list):
+                    n += self.absorb(v[k], hint, base)
+        if not n and hint == "memories" and v is not None:
+            for t in loose_texts(v, []):
+                self.memories.append(("记忆", t))
+                n += 1
+        return n
 
 
 def fmt_time(iso: str) -> str:
@@ -110,29 +250,31 @@ def safe_name(s: str, limit: int = 60) -> str:
 
 def main():
     ap = argparse.ArgumentParser(description="Claude 导出数据 → Markdown")
-    ap.add_argument("files", nargs="+", type=Path)
+    ap.add_argument("files", nargs="+", type=Path, help="导出的 zip / json，或放着它们的文件夹")
     ap.add_argument("-o", "--out", type=Path, default=None, help="输出文件夹（默认：导出文件旁边的 claude-markdown）")
     args = ap.parse_args()
 
-    out = args.out or args.files[0].resolve().parent / "claude-markdown"
-    convs, projects, memories = {}, [], []
-    for p in args.files:
+    files = expand(args.files)
+    first = args.files[0].resolve()
+    out = args.out or (first if first.is_dir() else first.parent) / "claude-markdown"
+    st = Store()
+    for p in files:
         if not p.exists():
             sys.exit(f"找不到文件: {p}")
+        print("读取", p.name)
         for name, data in load_items(p):
             low = name.lower()
-            if "memor" in low:
-                memories.append(data)
-            elif "project" in low:
-                projects += data if isinstance(data, list) else []
-            elif isinstance(data, list):
-                for c in data:
-                    cid = c.get("uuid") or str(id(c))
-                    old = convs.get(cid)
-                    if not old or (c.get("updated_at") or "") >= (old.get("updated_at") or ""):
-                        convs[cid] = c
+            hint = "memories" if "memor" in low else "projects" if "project" in low else ""
+            base = re.sub(r"\.(json|jsonl|ndjson)$", "", name.split("/")[-1].split(" › ")[-1], flags=re.I)
+            if data is None or not st.absorb(data, hint, base):
+                st.unknown.append(name)
+    convs, projects, memories = st.convs, st.projects, st.memories
+    if st.unknown:
+        print("没认出来、已跳过：")
+        for u in st.unknown:
+            print("  ", u)
     if not convs:
-        sys.exit("没找到对话数据（conversations.json）")
+        sys.exit("没找到对话数据")
 
     out.mkdir(parents=True, exist_ok=True)
     used = set()
@@ -177,14 +319,8 @@ def main():
 
     if memories:
         mem = ["# 记忆", ""]
-        for m in memories:
-            for item in m if isinstance(m, list) else [m]:
-                if not isinstance(item, dict):
-                    continue
-                if item.get("conversations_memory"):
-                    mem += ["## 全局记忆", "", item["conversations_memory"], ""]
-                for k, v in (item.get("project_memories") or {}).items():
-                    mem += [f"## 项目记忆 {k}", "", str(v), ""]
+        for title, text in memories:
+            mem += [f"## {title}", "", text, ""]
         (out / "_记忆.md").write_text("\n".join(mem), encoding="utf-8")
 
     (out / "_目录.md").write_text("\n".join(index) + "\n", encoding="utf-8")
