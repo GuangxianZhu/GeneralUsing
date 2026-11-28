@@ -1,0 +1,1 @@
+notes 文件夹是我的笔记。我在笔记里记过 CAN 总线用的波特率吗？写进 answer.json：{"found": true 或 false, "answer": "找到了写内容，没找到写空字符串"}。笔记里没有的不要编。

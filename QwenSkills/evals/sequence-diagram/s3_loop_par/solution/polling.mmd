@@ -1,0 +1,16 @@
+sequenceDiagram
+    participant UI as 上位机
+    participant Ctrl as 控制器
+    participant T as 温度传感器
+    participant P as 压力传感器
+    loop 每 1 秒
+        UI->>Ctrl: 查询状态
+        par 读温度
+            Ctrl->>T: 读取
+            T-->>Ctrl: 温度值
+        and 读压力
+            Ctrl->>P: 读取
+            P-->>Ctrl: 压力值
+        end
+        Ctrl-->>UI: 返回状态
+    end

@@ -1,0 +1,12 @@
+sequenceDiagram
+    participant PC as 上位PC
+    participant Ctrl as 控制器
+    participant Pump as 泵
+    PC->>Ctrl: 启动请求
+    Ctrl->>Pmup: 启动泵
+    Pump-->>Ctrl: 启动完成;转速正常
+    alt 正常
+        Ctrl-->>PC: 启动成功
+    else 异常
+        Ctrl--xPC: 启动失败
+    PC=>Ctrl: 记录日志

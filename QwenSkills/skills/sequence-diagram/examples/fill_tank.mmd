@@ -1,0 +1,25 @@
+sequenceDiagram
+    autonumber
+    actor Op as 操作员
+    participant UI as 上位机
+    participant Ctrl as 下位控制器
+    participant Valve as 补液阀
+    participant LS as 液位传感器
+
+    Op->>UI: 点击「开始补液」
+    UI->>+Ctrl: 补液指令(目标液位 80%)
+    Ctrl->>Ctrl: 检查联锁条件
+    alt 联锁条件满足
+        Ctrl->>Valve: 开阀
+        loop 每 100 ms
+            Ctrl->>LS: 读液位
+            LS-->>Ctrl: 当前液位
+        end
+        Note over Ctrl,LS: 液位到 80% 或超时 60 s 就退出循环
+        Ctrl->>Valve: 关阀
+        Ctrl-->>UI: 补液完成
+    else 联锁不满足
+        Ctrl--xUI: 拒绝：联锁未解除
+    end
+    deactivate Ctrl
+    UI-->>Op: 显示结果

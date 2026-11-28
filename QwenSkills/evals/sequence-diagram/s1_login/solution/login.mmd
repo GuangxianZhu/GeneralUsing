@@ -1,0 +1,16 @@
+sequenceDiagram
+    actor U as 用户
+    participant B as 浏览器
+    participant S as 服务器
+    participant DB as 数据库
+    U->>B: 输入账号密码
+    B->>S: 发送账号密码
+    S->>DB: 查询用户
+    DB-->>S: 查询结果
+    alt 密码正确
+        S-->>B: 登录成功
+        B-->>U: 显示首页
+    else 密码错误
+        S-->>B: 返回错误
+        B-->>U: 显示错误提示
+    end

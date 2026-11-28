@@ -1,0 +1,1 @@
+给 tool.py 做 Windows 一键启动：start.bat 负责全部逻辑（先 git pull 更新 main 分支，再用 python 运行 tool.py，最后暂停不让窗口关掉）；再写一个 启动.bat，里面只调用 start.bat。

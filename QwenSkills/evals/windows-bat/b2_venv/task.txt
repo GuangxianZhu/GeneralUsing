@@ -1,0 +1,1 @@
+这个文件夹是一个 Python 程序（用 python -m app 运行），依赖写在 requirements.txt。写一个 start.bat：先 git pull 更新 main；没有 .venv 就新建虚拟环境；用 .venv 里的 python 装 requirements.txt；再用 .venv 里的 python 运行 -m app；最后暂停。

@@ -1,0 +1,1 @@
+The PLC checks the interlock before filling the upflow tank. If the flow meter reading drops below the setpoint, the interlock stops the pump. Older PLCs used relay logic instead.

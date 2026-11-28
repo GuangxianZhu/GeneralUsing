@@ -1,0 +1,1 @@
+demo_ctrl 是一个 C 项目。报警码 ALM_TANK_OVERFLOW 在实际编译的代码里定义成多少（十六进制）？定义在哪个文件第几行？哪个函数在什么情况下会发出这个报警？写进 answer.json：{"value": "0x....", "file": "相对 demo_ctrl 的路径", "line": 行号, "raised_in": "发出报警的函数名"}。

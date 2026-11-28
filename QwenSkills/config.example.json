@@ -1,0 +1,10 @@
+{
+  "model": "auto",
+  "ollama_host": "http://127.0.0.1:11434",
+  "num_ctx": 32768,
+  "think": true,
+  "temperature": 0.4,
+  "max_steps": 60,
+  "catalog_max": 25,
+  "use_pending_lessons": true
+}

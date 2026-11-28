@@ -1,0 +1,1 @@
+app.log 是设备日志，很大。最后一次出现 ERROR 的是第几行（从 1 开始数）？是什么报错？写进 answer.json：{"line": 行号, "error": "那一行 ERROR 后面的报错内容"}。

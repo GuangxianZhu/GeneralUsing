@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>计数器</title>
+<style>body{font-family:sans-serif;display:flex;gap:1rem;align-items:center;padding:2rem}button{font-size:1.2rem;padding:.4rem 1rem}#count{font-size:2rem}</style>
+</head>
+<body>
+<button id="plus">加 1</button>
+<span id="count">0</span>
+<script>
+let n = 0;
+const out = document.getElementById("count");
+document.getElementById("plus").addEventListener("click", () => { n += 1; out.textContent = n; });
+</script>
+</body>
+</html>

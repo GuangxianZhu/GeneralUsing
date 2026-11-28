@@ -1,0 +1,1 @@
+demo_ctrl 是一个 C 项目。程序（src/main.c 的 main）启动后，经过哪些函数一路调用到 pump_start？按调用顺序写进 answer.json：{"chain": ["main", ..., "pump_start"], "pump_id": "传给 pump_start 的参数（宏名或数值）"}。

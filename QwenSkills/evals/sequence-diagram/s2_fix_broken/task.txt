@@ -1,0 +1,1 @@
+broken.mmd 是一个写坏了的时序图（Mermaid），渲染不出来，而且有一处参与者名字拼错了。把它修好：流程和文字内容保持不变，存回 broken.mmd，再渲染出 broken.svg。

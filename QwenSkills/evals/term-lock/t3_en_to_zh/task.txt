@@ -1,0 +1,1 @@
+把 source.txt 从英语翻译成简体中文，存成 final.txt。glossary.csv 是术语表：表里的术语必须用表里写的译法，一个字都不能改。

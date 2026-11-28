@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>温度换算</title>
+<style>body{font-family:sans-serif;padding:2rem}input{font-size:1.2rem;width:8rem}</style>
+</head>
+<body>
+<label>摄氏度 <input id="c" type="number" value="0"> ℃</label>
+<p>华氏度：<span id="f">32.0</span> ℉</p>
+<script>
+const c = document.getElementById("c"), f = document.getElementById("f");
+c.addEventListener("input", () => {
+  const v = parseFloat(c.value);
+  f.textContent = isNaN(v) ? "-" : (v * 9 / 5 + 32).toFixed(1);
+});
+</script>
+</body>
+</html>
