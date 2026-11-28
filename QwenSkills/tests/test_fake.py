@@ -194,6 +194,35 @@ def main():
         r = run("log-errors", "scripts/log_merge.py", ["controller.log", "pc.log", "--around", "PumpTimeout", "--before", "10", "--max", "1"])
         check("log_merge 自动换算时区并统计", "33 次  pc.log：CMD START_FILL" in r and "4 次  （之前" in r, r)
 
+        # 图片回传：脚本输出 QS_IMAGE 行 → 附给模型（能看图时），否则给一句说明
+        w("img.py", "import sys\nopen('pic.png', 'wb').write(b'PNG')\nprint('画好了')\nprint('QS_IMAGE: pic.png')\n")
+        seen = []
+        script_iter = iter([("run_python", {"file": "img.py"}), ("finish", {"summary": "完成"})])
+
+        def chat_img(messages, spec, think=None):
+            seen.append([m for m in messages if m.get("images")])
+            n, a_ = next(script_iter)
+            return {"content": "", "thinking": "", "tool_calls": [{"function": {"name": n, "arguments": a_}}],
+                    "prompt_tokens": 10, "output_tokens": 1, "looped": False, "cut": False}
+        agent.run(job4, "图", chat=chat_img, console=agent.Console(quiet=True), vision=True)
+        check("脚本里的 QS_IMAGE 会把图附给模型", seen[-1] and seen[-1][0]["images"], seen[-1:])
+        log = open(job4.file("messages.json"), encoding="utf-8").read()
+        check("工具结果里那一行换成「附图」说明、日志里不存图片原文", "（附图：pic.png）" in log and "UE5H" not in log, log[-400:])
+
+        # Blender（这台电脑有 Blender 或者装了 bpy 的 python 才测）
+        sys.path.insert(0, os.path.join(base["skills_dir"], "blender-modeling", "scripts"))
+        import _blender
+        if _blender.find()[0]:
+            shutil.copyfile(os.path.join(base["skills_dir"], "blender-modeling", "examples", "bolted_plates.py"), os.path.join(job4.work, "bp.py"))
+            job4.images = []
+            r = run("blender-modeling", "scripts/bl_run.py", ["bp.py"])
+            check("Blender：螺栓穿板装配检查通过、有四视图", "检查通过" in r and "（附图：out/views.png）" in r and job4.images, r[:600])
+            w("bad_bl.py", "from qsbl import *\na = box('A', 10, 10, 10)\nb = box('B', 10, 10, 10, at=(5, 0, 0))\n")
+            r = run("blender-modeling", "scripts/bl_run.py", ["bad_bl.py", "--no-render"])
+            check("Blender：两个方块重叠报干涉", "干涉：A 和 B" in r, r[:400])
+        else:
+            print("（跳过 Blender 测试：这台电脑上没找到 Blender）")
+
         # 评测运行器：假模型照参考答案作答，应该满分、报告和经验合并都正常
         import json as _j
         ev = evals.discover("c2_filter_count")[0]

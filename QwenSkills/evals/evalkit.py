@@ -65,6 +65,17 @@ class Check:
                            encoding="utf-8", errors="replace", timeout=60, env=env)
         return r.returncode, (r.stdout or "") + (r.stderr or "")
 
+    def blender_build(self, model):
+        """在 Blender 里跑工作区里的 model（不渲染），返回检查结果字典；没有 Blender 时返回 None。"""
+        sys.path.insert(0, os.path.join(self.skills, "blender-modeling", "scripts"))
+        import _blender
+        if _blender.find()[0] is None:
+            return None
+        import tempfile
+        out = tempfile.mkdtemp(prefix="qs_bl_")
+        res, _ = _blender.run(["build", os.path.join(self.ws, model), out, "--no-render"], timeout=300)
+        return res
+
     def done(self):
         passed = sum(1 for _, c, _ in self.items if c)
         for name, c, detail in self.items:

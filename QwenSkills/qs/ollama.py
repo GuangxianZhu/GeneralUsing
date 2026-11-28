@@ -36,6 +36,23 @@ def pick_model(cfg):
     return qwen[0]
 
 
+def capabilities(cfg, model):
+    """模型能力列表，比如 ["completion", "tools", "vision", "thinking"]。查不到就返回空列表。"""
+    try:
+        req = urllib.request.Request(cfg["ollama_host"] + "/api/show", data=json.dumps({"model": model}).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return json.loads(r.read().decode("utf-8")).get("capabilities", []) or []
+    except Exception:  # noqa
+        return []
+
+
+def image_b64(path):
+    import base64
+    with open(path, "rb") as f:
+        return base64.b64encode(f.read()).decode("ascii")
+
+
 def looping(text, block=160, window=4000, times=4):
     """结尾是不是在原地打转：最后 block 个字在最近 window 个字里重复出现 times 次以上。"""
     if len(text) < block * times:

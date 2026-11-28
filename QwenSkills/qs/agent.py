@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """工具循环：模型 → 调工具 → 结果喂回去 → …… 直到 finish。"""
 import json
+import os
 import re
 import sys
 import time
@@ -95,12 +96,21 @@ def _compact(messages, keep_tail=8):
     return n
 
 
-def run(job, task, chat=None, console=None, model="?"):
+def _strip_old_images(messages):
+    """只保留最后一组图（图很占上下文），旧的换成一句话。"""
+    idx = [i for i, m in enumerate(messages) if m.get("images")]
+    for i in idx[:-1]:
+        messages[i].pop("images", None)
+        messages[i]["content"] += "（图已经看过，移除了）"
+
+
+def run(job, task, chat=None, console=None, model="?", vision=False):
     """跑一个任务。chat(messages, tools) -> ollama.chat 的返回格式；不给就用真的 Ollama。"""
     con = console or Console()
     cfg = job.cfg
     if chat is None:
         model = ollama.pick_model(cfg)
+        vision = "vision" in ollama.capabilities(cfg, model)
         chat = lambda msgs, spec, think=None: ollama.chat(cfg, model, msgs, spec, on_delta=con.delta, think=think)  # noqa
     spec = tools.specs(job.use_skills)
     names = {f["function"]["name"] for f in spec}
@@ -150,12 +160,22 @@ def run(job, task, chat=None, console=None, model="?"):
             text = tools.call(job, name, args)
             con.line("[结果] " + (text if len(text) < 1200 else text[:1200] + "\n…"))
             messages.append({"role": "tool", "tool_name": name, "content": text})
+        if job.images:
+            names = "、".join(os.path.basename(p) for p in job.images)
+            if vision:
+                messages.append({"role": "user", "content": "（系统）上面工具产出的图：%s。看图核对形状和位置。" % names,
+                                 "images": [ollama.image_b64(p) for p in job.images[-4:]]})
+            else:
+                messages.append({"role": "user", "content": "（系统）工具产出了图 %s，但这个模型不能看图，只能根据文字报告判断。" % names})
+            job.images = []
+        _strip_old_images(messages)
         if compacted:
             messages.append({"role": "user", "content": "（系统）上下文快满了，较早的工具结果已经被压缩，原文看不到了。"
                              "已经查到的结论，现在就写进工作区的 notes.md（带 文件:行号）；以后写答案只用 notes.md 里记下的，"
                              "或者重新读过的内容，不要凭记忆写行号。"})
         with open(job.file("messages.json"), "w", encoding="utf-8") as f:
-            json.dump(messages, f, ensure_ascii=False, indent=1)
+            json.dump([dict(m, images=["…"] * len(m["images"])) if m.get("images") else m for m in messages],
+                      f, ensure_ascii=False, indent=1)
         if job.state["finished"]:
             break
     else:

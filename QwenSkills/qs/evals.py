@@ -99,6 +99,9 @@ def verify(select="", verbose=True):
     problems = []
     real_skills = config.load()["skills_dir"]
     for ev in discover(select):
+        if ev["meta"].get("needs") == "blender" and not _has_blender(real_skills):
+            say("跳过 %-34s 这台电脑上没找到 Blender" % ev["id"])
+            continue
         tmp = tempfile.mkdtemp(prefix="qs_eval_")
         try:
             sd = os.path.join(tmp, "skills")
@@ -118,6 +121,15 @@ def verify(select="", verbose=True):
                 if l.startswith("FAIL") or "Error" in l:
                     say("      参考答案：" + l)
     return problems
+
+
+def _has_blender(skills_dir):
+    sys.path.insert(0, os.path.join(skills_dir, "blender-modeling", "scripts"))
+    try:
+        import _blender
+        return _blender.find()[0] is not None
+    except ImportError:
+        return False
 
 
 def _ws(tmp, tag, ev, sd, sol):
@@ -142,6 +154,9 @@ def run(cfg, select="", modes=(True,), console=None):
     for use in modes:
         for i, ev in enumerate(evs, 1):
             tag = "skills" if use else "plain"
+            if ev["meta"].get("needs") == "blender" and not _has_blender(cfg["skills_dir"]):
+                print("\n跳过 %s（这台电脑上没找到 Blender）" % ev["id"])
+                continue
             if not use and ev["meta"].get("plain") is False:
                 print("\n跳过 %s（不用技能时不考：%s）" % (ev["id"], ev["meta"].get("why", "")))
                 continue

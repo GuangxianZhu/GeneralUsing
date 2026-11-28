@@ -27,7 +27,7 @@
 
 `自检.bat` 直接跑自检。命令行也行：`python -m qs run "任务"`、`python -m qs compare "任务"`。
 
-需要：Ollama（带 tools 能力的 qwen 模型），Python 3.10 以上（或 uv）。没有第三方依赖。
+需要：Ollama（带 tools 能力的 qwen 模型，有 vision 更好），Python 3.10 以上（或 uv）。没有第三方依赖。Blender 技能要装 Blender（自动在 Program Files、Steam、PATH 里找，找不到就在 config.json 写 `"blender": "路径"`）。
 
 ## 技能的结构
 
@@ -55,6 +55,7 @@ skills/_drafts/ Qwen 起草的新技能，审核后才生效
 | `log-errors` | 从大日志里切报错：同类合并计数，只给最新几段；几个日志按时间合并（自动换算时区） |
 | `notes-search` | 本地笔记全文检索（SQLite FTS5，标准库自带），索引存在 `data/notes.db` |
 | `excel-big` | 读 Excel：不装库、不开 Excel，流式读大文件；看结构、跨表搜索、筛选汇总、跨文件对照（像 VLOOKUP，能忽略大小写空格） |
+| `blender-modeling` | 用 Blender 建模：qsbl 小函数库（基本体、布尔、打孔、摆放）、后台运行并检查尺寸/破面/干涉/悬空、四视图回传给 Qwen 看、导出 glb；查本机 Blender 接口名 |
 | `code-reading` | 读大项目：全貌、搜索（可跳过注释）、定义大纲、按函数读、谁调用谁、调用链、交之前核对答案里的行号；支持 C/C++/Python/JS 等，能读 Shift-JIS |
 | `sequence-diagram` | 时序图：Mermaid 写法、语法检查（行号 + 改法、拼错提醒）、纯 Python 渲染成 SVG / HTML |
 | `skill-writer` | 写技能的规范，Qwen 起草新技能前看 |
@@ -70,7 +71,7 @@ skills/_drafts/ Qwen 起草的新技能，审核后才生效
 | `check.py` | 判分脚本，看工作区里的结果文件，逐项给 PASS / FAIL |
 | `solution/` | 参考答案，只用来确认判分脚本判得对 |
 
-现在 31 道题，其中 6 道难题（`python -m qs eval hard` 或菜单里输入 hard）：读真项目 QwenBlender 的深层调用、带行号核对的代码说明、订单按生效日取价、两个日志跨时区对时、笔记多跳拼帧、Excel 跨文件对照。
+现在 34 道题（其中 3 道要 Blender，没装就自动跳过），其中 7 道难题（`python -m qs eval hard` 或菜单里输入 hard）：读真项目 QwenBlender 的深层调用、带行号核对的代码说明、订单按生效日取价、两个日志跨时区对时、笔记多跳拼帧、Excel 跨文件对照、修在新版 Blender 里跑不起来的旧 bpy 脚本。
 
 菜单「评测」或者 `python -m qs eval --both` 跑完出报告 `jobs/eval_时间.md`：每题得分、轮数、出错次数、有没有选对技能、扣分明细，两种都跑时还有逐题对比。评测时 Qwen 记的经验会放进真技能库的待审区。
 
@@ -86,6 +87,10 @@ skills/_drafts/ Qwen 起草的新技能，审核后才生效
 | `save_example` / `draft_skill` | 存例子、起草新技能，都进待审区 |
 | `list_files` / `read_file` / `write_file` / `edit_file` / `run_python` | 工作区里的文件操作和运行，写 .py / .json 时当场查语法 |
 | `finish` | 结束 |
+
+## 看图
+
+技能脚本输出一行 `QS_IMAGE: 图片路径`，工具循环就会把这张图附给 Qwen 看（模型要有 vision 能力，没有就只给文字报告）。Blender 技能的四视图就是这么传的。只保留最近一组图，旧图会被移除，免得撑爆上下文。
 
 ## 设置
 

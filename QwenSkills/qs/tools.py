@@ -67,6 +67,7 @@ class Job:
         self.use_skills = use_skills
         self.skills, self.bad_skills = sk.scan(cfg["skills_dir"]) if use_skills else ({}, [])
         self.state = {"loaded": [], "lessons": 0, "errors": 0, "finished": False, "summary": "", "unresolved": ""}
+        self.images = []          # 这一轮工具产出的图片，工具循环取走后清空
 
     def file(self, name):
         return os.path.join(self.path, name)
@@ -108,6 +109,22 @@ def _cut(text, limit=4000):
     return text[:limit // 2] + "\n…（中间省略 %d 字）…\n" % (len(text) - limit) + text[-limit // 2:]
 
 
+def _take_images(job, out):
+    """脚本输出里的「QS_IMAGE: 路径」行：把图片记下来（工具循环会附给模型看），这一行换成一句说明。"""
+    lines = []
+    for line in out.splitlines():
+        if line.startswith("QS_IMAGE:"):
+            path = line[9:].strip()
+            if not os.path.isabs(path):
+                path = os.path.join(job.work, path)
+            if os.path.isfile(path):
+                job.images.append(path)
+                lines.append("（附图：%s）" % os.path.relpath(path, job.work).replace("\\", "/"))
+            continue
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def _run(job, script, args):
     env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
     try:
@@ -117,6 +134,7 @@ def _run(job, script, args):
     except subprocess.TimeoutExpired:
         return False, "超时：运行超过 %s 秒被停掉了。" % job.cfg["script_timeout"]
     ok = p.returncode == 0
+    p.stdout = _take_images(job, p.stdout or "")
     head = "运行成功（退出码 0）。" if ok else "运行失败（退出码 %d）。先看最后几行报错。" % p.returncode
     body = ""
     if p.stdout.strip():
