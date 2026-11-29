@@ -34,6 +34,8 @@ const all = {
   farm: [[10, 'plain', 'dog'], [10, 'fog', 'dog'], [10, 'bridge', 'dog'], [20, 'night', 'dog']],
   highway: [[10, 'highway', 'rammer'], [10, 'plain', 'rammer'], [10, 'fog', 'rammer'], [20, 'highway', 'rammer']],
   port: [[10, 'dock', 'drowner'], [10, 'rain', 'drowner'], [10, 'night', 'drowner'], [20, 'dock', 'drowner']],
+  chem: [[10, 'chemical', 'toxic'], [10, 'plain', 'toxic'], [10, 'fog', 'toxic'], [20, 'chemical', 'toxic']],
+  city: [[10, 'ruins', 'spitter'], [10, 'plain', 'spitter'], [10, 'night', 'spitter'], [20, 'ruins', 'spitter']],
 };
 const cases = all[process.argv[4] || 'farm'];
 const arg = process.argv[3];

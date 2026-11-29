@@ -1,8 +1,8 @@
-// 界面：基地（地图、实验室、城防、装备、设置）、局内选卡、暂停、结算、存档、主循环
+// 界面：基地（地图、深渊、养成、装备、补给、任务、设置）、局内选卡、暂停、结算、存档、主循环
 (function () {
   'use strict';
   const DATA = window.ZD_DATA, { Game } = window.ZD_ENGINE, M = window.ZD_META;
-  const { SKILLS, RARITY, BUILDS, TERRAIN } = DATA;
+  const { SKILLS, RARITY, BUILDS, TERRAIN, WEAPONS, VEHICLES, ENEMIES } = DATA;
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = n => Math.floor(n).toLocaleString('en-US');
@@ -24,7 +24,7 @@
   let view = renderer.resize();
 
   let game = null, paused = false, cardsShown = false, ended = false, autoTimer = 0, saveT = 0;
-  let tab = 'map', growTab = 'lab', selNode = null, regionIdx = -1, importArmed = false;
+  let tab = 'map', growTab = 'lab', taskTab = 'daily', selNode = null, regionIdx = -1, importArmed = false, rebirthArmed = false;
 
   function show(id, on) { $(id).classList.toggle('show', on); }
   const rarColor = r => RARITY[r].color;
@@ -34,7 +34,9 @@
   const myPower = () => M.power(M.bonus(P));
 
   // ================= 基地 =================
-  const PRODN = { coin: '金币', parts: '零件', fuel: '燃料', chips: '芯片' };
+  const PRODN = { coin: '金币', parts: '零件', fuel: '燃料', chips: '芯片', bp: '蓝图' };
+  const segBar = (cur, act, list) => '<div class="seg">' + list.map(([v, t, dot]) => `<button class="${cur === v ? '' : 'alt'}${dot ? ' dot' : ''}" data-act="${act}" data-v="${v}">${t}</button>`).join('') + '</div>';
+  const achReady = () => M.ACH.some(a => !P.ach[a.id] && a.check(P));
   const fmtLeft = ms => { ms = Math.max(0, ms); const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000), s = Math.floor(ms % 60000 / 1000); return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`; };
 
   function showBase() {
@@ -51,7 +53,7 @@
       .map(([k, v]) => `<span><b>${k}</b>${fmt(v)}</span>`).join('');
     $('rPow').textContent = '战力 ' + fmt(myPower());
     const d = M.dailyEnsure(P, now);
-    const taskDot = d.tasks.some(t => !t.claimed && t.prog >= t.goal) || (!d.bonus && d.tasks.every(t => t.claimed));
+    const taskDot = d.tasks.some(t => !t.claimed && t.prog >= t.goal) || (!d.bonus && d.tasks.every(t => t.claimed)) || achReady();
     for (const t of $('tabs').children) {
       t.classList.toggle('on', t.dataset.tab === tab);
       t.classList.toggle('dot', (t.dataset.tab === 'task' && taskDot) || (t.dataset.tab === 'supply' && M.boxFreeToday(P, now)));
@@ -73,7 +75,7 @@
   $('tabs').onclick = e => {
     const t = e.target.closest('[data-tab]');
     if (!t) return;
-    tab = t.dataset.tab; importArmed = false;
+    tab = t.dataset.tab; importArmed = false; rebirthArmed = false;
     $('page').scrollTop = 0;
     renderBase();
   };
@@ -82,7 +84,7 @@
   // ---------- 地图 ----------
   function runLabel(run) {
     const c = run.opt && run.opt.ctx;
-    const where = c && c.mode === 'node' && M.NODES[c.id] ? M.NODES[c.id].name : '自由挑战';
+    const where = c && c.mode === 'node' && M.NODES[c.id] ? M.NODES[c.id].name : c && c.mode === 'abyss' ? '无尽深渊' : '自由挑战';
     return `${where} · 第 ${run.wave} 波`;
   }
 
@@ -112,6 +114,7 @@
         <div class="muted">每小时：${['coin', 'parts', 'fuel', 'chips'].filter(k => rate[k] > 0).map(k => PRODN[k] + ' ' + (rate[k] >= 10 ? fmt(rate[k]) : rate[k].toFixed(1))).join('　')}。最多攒 ${M.COLLECT_CAP_H} 小时。</div>
         <button data-act="collect" ${pd.coin + pd.parts + pd.fuel + pd.chips > 0 ? '' : 'disabled'} style="margin-top:8px">收取</button></div>`;
     }
+    if (P.cycle > 1) h += `<div class="muted" style="color:#ffb35a;margin-bottom:6px">第 ${P.cycle} 轮回：怪物血量 ×${fmt(M.cycleHp(P) * 100) / 100}，每个据点带一个词条；前哨产出和据点金币 ×${M.cycleGain(P).toFixed(1)}</div>`;
     h += '<div class="seg">' + M.REGIONS.map(r => {
       const open = M.regionOpen(P, r);
       return `<button class="${r.idx === regionIdx ? '' : 'alt'}" data-act="region" data-r="${r.idx}" ${open ? '' : 'disabled'}>${r.name}${open ? '' : '🔒'}</button>`;
@@ -119,8 +122,33 @@
     h += `<div class="muted" style="margin-bottom:8px">特色怪：${region.specialName}（${region.specialDesc}）</div>`;
     h += `<div class="mapWrap">${mapSvg(region, now)}</div>`;
     h += nodeCard(M.NODES[selNode], !!run, now);
+    h += abyssCard(!!run, now);
+    if (M.canRebirth(P)) h += rebirthCard();
     h += freeBlock(!!run);
     return h;
+  }
+
+  function abyssCard(hasRun, now) {
+    if (!M.abyssOpen(P)) return `<div class="card2"><div class="title">无尽深渊 🔒</div><div class="muted">打过城郊农场 BOSS 开放。</div></div>`;
+    const A = M.abyssEnsure(P, now), d = M.abyssDiff(P), mul = M.REGION_MUL[M.topRegionIdx(P)];
+    const next = A.claimed + 1;
+    const mon = new Date(A.week + 'T00:00:00'); mon.setDate(mon.getDate() + 7);
+    let h = `<div class="card2"><div class="title">无尽深渊 <span class="tagN">每周</span></div>
+      <div class="muted">没有最后一波，第 5 波起怪物每波硬 30%，每 10 波一个 BOSS。已开放区域的特色怪都会来。</div>`;
+    h += `<div class="kv2"><span>本周最好</span><span>第 <b>${A.weekBest}</b> 波（历史 ${A.best}）</span></div>`;
+    h += `<div class="kv2"><span>下个里程碑</span><span>打完第 ${next * 10} 波：芯片 +${Math.round(2 * next * mul)}、补给券 +1、金币 +${fmt(500 * next * mul)}</span></div>`;
+    h += `<div class="kv2"><span>重置</span><span>每周一，还剩 <b data-end="${mon.getTime()}"></b></span></div>`;
+    h += `<div class="kv2"><span>怪物血量</span><span>×${d.hp.toFixed(2)}（按你的战力定）</span></div>`;
+    h += `<div class="kv2"><span>特色怪</span><span>${M.abyssSpecials(P).map(k => ENEMIES[k].name).join('、')}</span></div>`;
+    h += `<button data-act="abyss">${hasRun ? '放弃上局并进入深渊' : '进入深渊'}</button>`;
+    return h + '</div>';
+  }
+
+  function rebirthCard() {
+    const c = P.cycle;
+    return `<div class="card2" style="border-color:#ffb35a"><div class="title">轮回（第 ${c} → ${c + 1} 轮）</div>
+      <div class="muted">地图重置，40 个据点重新解放。怪物血量再 ×2.5，每个据点多一个随机词条。实验室、城防、装备、武器、载具、图鉴全部保留；解锁过的武器不收回。前哨产出和据点金币变成 ×${(1 + 0.6 * c).toFixed(1)}。</div>
+      <button class="alt" data-act="rebirth" style="border-color:#ffb35a;color:#ffb35a">${rebirthArmed ? '再点一次：确认轮回' : '开始轮回'}</button></div>`;
   }
 
   function mapSvg(region, now) {
@@ -158,7 +186,7 @@
     const open = M.nodeOpen(P, n.id), rec = P.nodes[n.id] || { stars: 0, clears: 0 };
     const T = TERRAIN[n.terrain], region = M.REGIONS.find(r => r.id === n.region);
     const sg = M.siegeOf(P, n.id);
-    const pw = myPower(), recPw = Math.round(n.rec * (sg ? 1.12 : 1));
+    const pw = myPower(), recPw = Math.round(M.nodeRec(P, n.id) * (sg ? 1.12 : 1)), md = M.nodeMod(P, n.id);
     const pc = pw >= recPw ? '#7ddc6a' : pw >= recPw * 0.8 ? '#ffcf5a' : '#ff6a5a';
     let h = `<div class="card2"><div class="title">${n.name}${n.boss ? ' <span class="tagN">BOSS</span>' : ''}</div>`;
     if (sg) h += `<div class="alert" style="margin-top:8px">被尸潮围攻，剩 <b data-end="${sg.end}"></b>。这局怪物血量 +15%；守住：双倍产出 24 小时、金币 ×1.5、补给券 +2。</div>`;
@@ -166,13 +194,14 @@
     else if ((rec.boostUntil || 0) > now) h += `<div class="muted" style="color:#ffd34a">双倍产出中，剩 <span data-end="${rec.boostUntil}"></span></div>`;
     h += `<div class="kv2"><span>地形</span><span>${T.name}（${T.desc}）</span></div>`;
     h += `<div class="kv2"><span>特色怪</span><span>${region.specialName}</span></div>`;
+    if (md) h += `<div class="kv2"><span>轮回词条</span><span style="color:#ffb35a">${md.name}：${md.text}</span></div>`;
     h += `<div class="kv2"><span>波数</span><span>${n.waves} 波（2 倍速约 ${n.waves === 20 ? 3 : 1.5} 分钟）</span></div>`;
     h += `<div class="kv2"><span>推荐战力</span><span><b style="color:${pc}">${fmt(recPw)}</b>　你的 ${fmt(pw)}</span></div>`;
     h += `<div class="kv2"><span>最好成绩</span><span class="stars">${starText(rec.stars)}</span></div>`;
     const rate = M.nodeRate(P, n.id, now), links = M.linkCount(P, n.id);
     h += `<div class="kv2"><span>前哨产出</span><span>${M.liberated(P, n.id) ? `每小时 ${PRODN[n.prod]} ${rate >= 10 ? fmt(rate) : rate.toFixed(1)}（补给线 ${links} 条 +${links * 5}%）` : `解放后产出${PRODN[n.prod]}`}</span></div>`;
     if (n.buff) h += `<div class="kv2"><span>全局加成</span><span style="color:${M.liberated(P, n.id) ? '#ffd34a' : '#8a9099'}">★ ${n.buff.text}${M.liberated(P, n.id) ? '（生效中）' : '（解放后生效）'}</span></div>`;
-    h += `<div class="kv2"><span>星级</span><span>★ 通关　★★ 城墙 ≥50%　★★★ ≥80%；新星 芯片 +3</span></div>`;
+    h += `<div class="kv2"><span>星级</span><span>通关 1 星，城墙剩 50% 2 星、80% 3 星；新星芯片 +3</span></div>`;
     h += preBattle();
     h += `<button data-act="start" ${open ? '' : 'disabled'}>${open ? (hasRun ? '放弃上局并出战' : sg ? '出战守城' : '出战') : '先解放相邻的据点'}</button>`;
     if (rec.stars >= 3) {
@@ -191,6 +220,10 @@
     let h = `<div class="sw"><label><input type="checkbox" data-set="auto" ${settings.auto ? 'checked' : ''}>自动选卡</label>
       <label style="flex-basis:100%">流派 <select data-set="build" style="margin-left:auto">${Object.entries(BUILDS).map(([k, b]) =>
         `<option value="${k}" ${settings.build === k ? 'selected' : ''}>${b.name}${b.skills.length ? '（' + b.skills.map(s => SKILLS[s].short).join('') + '）' : ''}</option>`).join('')}</select></label>`;
+    const ws = Object.keys(WEAPONS).filter(w => M.weaponUnlocked(P, w));
+    if (ws.length > 1) h += `<label style="flex-basis:100%">主武器 <select data-pset="weapon" style="margin-left:auto">${ws.map(w => `<option value="${w}" ${P.weapon === w ? 'selected' : ''}>${WEAPONS[w].name}</option>`).join('')}</select></label>`;
+    const vs = Object.keys(VEHICLES).filter(v => P.garage[v]);
+    if (vs.length) h += `<label style="flex-basis:100%">载具 <select data-pset="vehicle" style="margin-left:auto"><option value="">不带</option>${vs.map(v => `<option value="${v}" ${P.vehicle === v ? 'selected' : ''}>${VEHICLES[v].name} Lv${P.garage[v].lv}</option>`).join('')}</select></label>`;
     if (P.research.r_start) {
       h += `<label style="flex-basis:100%">开局技能 <select data-set="startSkill" style="margin-left:auto">${Object.keys(SKILLS).filter(k => k !== 'gun').map(k =>
         `<option value="${k}" ${settings.startSkill === k ? 'selected' : ''}>${SKILLS[k].name}</option>`).join('')}</select></label>`;
@@ -248,12 +281,62 @@
   }
 
   function pageGrow() {
-    let h = `<div class="seg"><button class="${growTab === 'lab' ? '' : 'alt'}" data-act="growTab" data-v="lab">实验室</button><button class="${growTab === 'def' ? '' : 'alt'}" data-act="growTab" data-v="def">城防</button></div>`;
+    let h = segBar(growTab, 'growTab', [['lab', '实验室'], ['def', '城防'], ['arm', '武器库'], ['veh', '机库']]);
+    if (growTab === 'arm') return h + pageArmory();
+    if (growTab === 'veh') return h + pageHangar();
     if (growTab === 'lab') {
       h += '<div class="muted">研究立即生效。芯片来自精英、BOSS、据点星级、雷达站类前哨和补给箱。</div>';
       for (const br of ['火力', '战术']) h += `<h3>${br}</h3>` + M.RESEARCH.filter(r => r.br === br).map(r => upRow(r, 'research')).join('');
     } else {
       h += '<div class="muted">城防只花金币，立即生效。</div>' + M.DEFENSE.map(d => upRow(d, 'defense')).join('');
+    }
+    return h;
+  }
+
+  // ---------- 养成：武器库 / 机库 ----------
+  const costSpan = (have, need, name) => `<span class="${have < need ? 'no' : ''}">${name} ${fmt(need)}</span>`;
+  function weaponStats(d) {
+    if (d.kind === 'flame') return `持续喷射，射程 ${d.range}`;
+    if (d.kind === 'rail') return `每 ${d.interval} 秒一发，贯穿整条直线`;
+    return `每秒 ${(1 / d.interval).toFixed(1)} 次${d.pellets > 1 ? ' × ' + d.pellets + ' 发' : ''} · 单发 ×${d.dmg}${d.pierce ? ' · 穿透 ' + d.pierce : ''}`;
+  }
+  function pageArmory() {
+    let h = '<div class="muted">主武器决定射速、弹道和伤害方式。等级花金币，每级伤害 +4%；星级花零件和蓝图，每星伤害 +15%。蓝图：BOSS 掉给出战的那把，补给箱和扫荡随机给已解锁的。</div>';
+    for (const id of Object.keys(WEAPONS)) {
+      const d = WEAPONS[id], w = M.weaponState(P, id), un = M.weaponUnlocked(P, id), on = P.weapon === id || (!P.weapon && id === 'rifle');
+      h += `<div class="card2" style="margin-top:8px;${on ? 'border-color:#ffd34a' : ''}"><div class="title">${d.name}${on ? ' <span class="tagE">出战中</span>' : ''}
+        <span class="stars lv" style="color:#ffd34a;font-size:17px">${un ? '★'.repeat(w.star) + '<span class="off">' + '★'.repeat(M.WEAPON_STAR_MAX - w.star) + '</span>' : ''}</span></div>
+        <div class="muted">${d.desc}</div>`;
+      if (!un) {
+        const r = M.REGIONS.find(x => x.id === M.WEAPON_UNLOCK[id]);
+        h += `<div class="kv2"><span>解锁</span><span class="no">打过${r.name} BOSS</span></div></div>`;
+        continue;
+      }
+      h += `<div class="kv2"><span>弹道</span><span>${weaponStats(d)}</span></div>`;
+      h += `<div class="kv2"><span>等级</span><span>Lv ${w.lv} / ${M.WEAPON_LV_MAX} · 伤害 ×${M.weaponMul(P, id).toFixed(2)}</span></div>`;
+      h += `<div class="kv2"><span>蓝图</span><span>${w.bp}</span></div>`;
+      const lc = M.weaponLvCost(w.lv), sc = M.weaponStarCost(w.star);
+      const lvFull = w.lv >= M.WEAPON_LV_MAX, stFull = w.star >= M.WEAPON_STAR_MAX;
+      h += `<div class="btnRow">${on ? '' : `<button class="small" data-act="wEquip" data-id="${id}">出战</button>`}
+        <button class="small alt" data-act="wLv" data-id="${id}" ${!lvFull && P.coins >= lc.coin ? '' : 'disabled'}>${lvFull ? '等级满' : '升级<small>' + costSpan(P.coins, lc.coin, '金币') + '</small>'}</button>
+        <button class="small alt" data-act="wStar" data-id="${id}" ${!stFull && P.parts >= sc.parts && w.bp >= sc.bp ? '' : 'disabled'}>${stFull ? '星级满' : '升星<small>' + costSpan(P.parts, sc.parts, '零件') + ' · ' + costSpan(w.bp, sc.bp, '蓝图') + '</small>'}</button></div></div>`;
+    }
+    return h;
+  }
+  function pageHangar() {
+    let h = '<div class="muted">带 1 辆载具进战斗，冷却好了自动出击，不用操作。建造和升级花零件和金币，每级载具伤害 +8%。</div>';
+    for (const id of Object.keys(VEHICLES)) {
+      const d = VEHICLES[id], v = P.garage[id], on = P.vehicle === id;
+      h += `<div class="card2" style="margin-top:8px;${on ? 'border-color:#ffd34a' : ''}"><div class="title">${d.name}${on ? ' <span class="tagE">出战中</span>' : ''}${v ? `<span class="lv">Lv ${v.lv} / ${M.VEH_LV_MAX}</span>` : ''}</div>
+        <div class="muted">${d.desc}</div><div class="kv2"><span>冷却</span><span>${d.cd} 秒</span></div>`;
+      if (!v) {
+        const c = M.VEH_BUILD[id];
+        h += `<div class="btnRow"><button data-act="vBuild" data-id="${id}" ${P.parts >= c.parts && P.coins >= c.coin ? '' : 'disabled'}>建造<small>${costSpan(P.parts, c.parts, '零件')} · ${costSpan(P.coins, c.coin, '金币')}</small></button></div></div>`;
+        continue;
+      }
+      const c = M.vehLvCost(v.lv), full = v.lv >= M.VEH_LV_MAX;
+      h += `<div class="btnRow"><button class="small${on ? ' alt' : ''}" data-act="vEquip" data-id="${on ? '' : id}">${on ? '不带' : '出战'}</button>
+        <button class="small alt" data-act="vLv" data-id="${id}" ${!full && P.parts >= c.parts && P.coins >= c.coin ? '' : 'disabled'}>${full ? '等级满' : '升级<small>' + costSpan(P.parts, c.parts, '零件') + ' · ' + costSpan(P.coins, c.coin, '金币') + '</small>'}</button></div></div>`;
     }
     return h;
   }
@@ -345,12 +428,47 @@
 
   function boxLine(r) {
     if (r.kind === 'item') return r.items.length ? itemLine(r.item) : `<span>${esc(itemName(r.item))}</span><span>背包满，拆成 ${fmt(r.salvaged)} 金币</span>`;
+    if (r.kind === 'bp') return `<span>蓝图 · ${WEAPONS[r.weapon].name}</span><span>+${r.amount}</span>`;
     return `<span>${PRODN[r.kind]}</span><span>+${fmt(r.amount)}</span>`;
   }
 
   // ---------- 任务 ----------
   function pageTask() {
-    const now = Date.now(), d = M.dailyEnsure(P, now), rw = M.taskReward(P);
+    const now = Date.now(), d = M.dailyEnsure(P, now);
+    const dDot = d.tasks.some(t => !t.claimed && t.prog >= t.goal) || (!d.bonus && d.tasks.every(t => t.claimed));
+    const h0 = segBar(taskTab, 'taskTab', [['daily', '每日', dDot], ['ach', '成就', achReady()], ['codex', '图鉴']]);
+    if (taskTab === 'ach') return h0 + pageAch();
+    if (taskTab === 'codex') return h0 + pageCodex();
+    return h0 + pageDaily(now, d);
+  }
+  function pageAch() {
+    let h = '<div class="muted">一次性的长期目标，完成后点领取。</div>';
+    for (const a of M.ACH) {
+      const done = !!P.ach[a.id], ok = a.check(P);
+      const rw = [a.r.tickets ? '补给券 +' + a.r.tickets : '', a.r.chips ? '芯片 +' + a.r.chips : ''].filter(Boolean).join('、');
+      h += `<div class="up"><div class="info"><div class="n">${a.t}</div><div class="c">${rw}</div></div>
+        <button class="small" data-act="claimAch" data-id="${a.id}" ${ok && !done ? '' : 'disabled'}>${done ? '已领' : ok ? '领取' : '未完成'}</button></div>`;
+    }
+    return h;
+  }
+  function pageCodex() {
+    const T = M.CODEX_TIERS;
+    let h = `<div class="muted">每种僵尸累计击杀 ${T.map(fmt).join(' / ')} 只，对它伤害永久 +${M.CODEX_VS.map(v => v * 100).join(' / ')}%。第一次拿到某个进化，芯片 +10。</div><h3>僵尸</h3>`;
+    for (const k of Object.keys(ENEMIES)) {
+      const e = ENEMIES[k], n = P.codex.kills[k] || 0, t = M.codexTier(n), goal = T[t];
+      h += `<div class="up"><div class="info"><div class="n"><span class="dot" style="display:inline-block;width:12px;height:12px;border-radius:6px;background:${n ? e.color : '#444'};margin-right:6px"></span>${n ? e.name : '？？？'}<small>${'★'.repeat(t)}${'☆'.repeat(T.length - t)}</small></div>
+        <div class="c">击杀 ${fmt(n)}${goal ? ' / ' + fmt(goal) : '（满）'}${t ? ' · 对它伤害 +' + M.CODEX_VS[t - 1] * 100 + '%' : ''}</div>
+        ${goal ? `<div class="prog"><div style="width:${Math.min(100, n / goal * 100)}%"></div></div>` : ''}</div></div>`;
+    }
+    h += `<h3>进化（${Object.keys(P.codex.evos).length} / ${DATA.EVOS.length}）</h3><div class="bag">`;
+    for (const ev of DATA.EVOS) {
+      const got = !!P.codex.evos[ev.id];
+      h += `<div class="it"><span class="dot" style="background:${got ? '#ffc23a' : '#444'}"></span><span class="nm" style="color:${got ? '#ffc23a' : '#888'}">${got ? ev.name : '？？？'}</span><span class="m">${got ? ev.text : SKILLS[ev.skill].name + '的进化'}</span></div>`;
+    }
+    return h + '</div>';
+  }
+  function pageDaily(now, d) {
+    const rw = M.taskReward(P);
     let h = `<div class="muted">每天换 3 个任务（${d.date}）。每个奖励 补给券 +${rw.tickets}、金币 +${fmt(rw.coins)}。</div>`;
     d.tasks.forEach((t, i) => {
       const done = t.prog >= t.goal;
@@ -359,7 +477,7 @@
         <button class="small" data-act="claim" data-i="${i}" ${done && !t.claimed ? '' : 'disabled'}>${t.claimed ? '已领' : '领取'}</button></div>`;
     });
     const all = d.tasks.every(t => t.claimed);
-    h += `<div class="up"><div class="info"><div class="n">全部完成</div><div class="d">补给券 +3、芯片 +${Math.round(5 * [1, 1.8, 3][M.topRegionIdx(P)])}；连续 7 天再送补给券 +10</div>
+    h += `<div class="up"><div class="info"><div class="n">全部完成</div><div class="d">补给券 +3、芯片 +${Math.round(5 * M.REGION_MUL[M.topRegionIdx(P)])}；连续 7 天再送补给券 +10</div>
       <div class="c">连续完成 ${d.streak} 天</div></div>
       <button class="small" data-act="claimBonus" ${all && !d.bonus ? '' : 'disabled'}>${d.bonus ? '已领' : '领取'}</button></div>`;
     return h;
@@ -400,9 +518,27 @@
     }
     else if (act === 'sweep') {
       const R = M.sweep(P, selNode, now); saveP(); renderBase();
-      if (R) openRewards('扫荡 ' + M.NODES[selNode].name, [`<span>金币</span><span>+${fmt(R.coins + R.salvaged)}</span>`, `<span>芯片</span><span>+${R.chips}</span>`].concat(R.items.map(itemLine)));
+      if (R) openRewards('扫荡 ' + M.NODES[selNode].name, [`<span>金币</span><span>+${fmt(R.coins + R.salvaged)}</span>`, `<span>芯片</span><span>+${R.chips}</span>`]
+        .concat(R.bp ? [`<span>蓝图 · ${WEAPONS[R.bp.w].name}</span><span>+${R.bp.n}</span>`] : []).concat(R.items.map(itemLine)));
     }
     else if (act === 'growTab') { growTab = b.dataset.v; renderBase(); }
+    else if (act === 'taskTab') { taskTab = b.dataset.v; renderBase(); }
+    else if (act === 'abyss') startAbyss();
+    else if (act === 'rebirth') {
+      if (!rebirthArmed) { rebirthArmed = true; renderBase(); return; }
+      rebirthArmed = false;
+      if (M.rebirth(P)) { saveP(); del(KEY_RUN); selNode = null; regionIdx = 0; renderBase(); openRewards(`第 ${P.cycle} 轮回`, ['<span>地图</span><span>已重置，从城郊农场重新开始</span>', `<span>怪物血量</span><span>×${M.cycleHp(P)}</span>`, `<span>产出 / 金币</span><span>×${M.cycleGain(P).toFixed(1)}</span>`]); }
+    }
+    else if (act === 'wEquip') { M.setWeapon(P, b.dataset.id); saveP(); renderBase(); }
+    else if (act === 'wLv') { if (M.weaponLvUp(P, b.dataset.id)) { saveP(); renderBase(); } }
+    else if (act === 'wStar') { if (M.weaponStarUp(P, b.dataset.id)) { saveP(); renderBase(); } }
+    else if (act === 'vBuild') { if (M.buildVehicle(P, b.dataset.id)) { saveP(); renderBase(); } }
+    else if (act === 'vEquip') { M.setVehicle(P, b.dataset.id); saveP(); renderBase(); }
+    else if (act === 'vLv') { if (M.vehLvUp(P, b.dataset.id)) { saveP(); renderBase(); } }
+    else if (act === 'claimAch') {
+      const r = M.claimAch(P, b.dataset.id); saveP(); renderBase();
+      if (r) openRewards('成就达成', [r.tickets ? `<span>补给券</span><span>+${r.tickets}</span>` : '', r.chips ? `<span>芯片</span><span>+${r.chips}</span>` : ''].filter(Boolean));
+    }
     else if (act === 'up') {
       const t = b.dataset.t, def = (t === 'research' ? M.RESEARCH : M.DEFENSE).find(d => d.id === b.dataset.id);
       if (M.upgrade(P, def, t)) { saveP(); renderBase(); }
@@ -443,6 +579,12 @@
   });
 
   function onSet(e) {
+    const ps = e.target.closest('[data-pset]');
+    if (ps) {
+      if (e.type !== 'change') return;
+      if (ps.dataset.pset === 'weapon') M.setWeapon(P, ps.value); else M.setVehicle(P, ps.value);
+      saveP(); renderBase(); return;
+    }
     const el = e.target.closest('[data-set]');
     if (!el) return;
     const k = el.dataset.set;
@@ -455,21 +597,15 @@
   $('page').addEventListener('change', onSet);
 
   // ================= 出战 =================
-  function startNode(id) {
-    const n = M.NODES[id], region = M.REGIONS.find(r => r.id === n.region);
-    const sg = M.siegeOf(P, id);
-    startGame({ diff: { level: 0, hp: n.hp * (sg ? 1.15 : 1), count: 1, wall: 1, reward: n.reward }, waves: n.waves, terrain: n.terrain, special: region.special,
-      ctx: { mode: 'node', id, build: settings.build } });
-  }
-  function startFree() {
-    startGame({ diff: currentDiff(), waves: DATA.WAVES, terrain: 'plain', ctx: { mode: 'free', build: settings.build } });
-  }
+  function startNode(id) { startGame(Object.assign(M.nodeGame(P, id), { ctx: { mode: 'node', id, build: settings.build } })); }
+  function startFree() { startGame({ diff: currentDiff(), waves: DATA.WAVES, terrain: 'plain', weapon: P.weapon || 'rifle', ctx: { mode: 'free', build: settings.build } }); }
+  function startAbyss() { M.abyssEnsure(P, Date.now()); startGame(Object.assign(M.abyssGame(P), { ctx: { mode: 'abyss', build: settings.build } })); }
   function startGame(o) {
     del(KEY_RUN);
     const B = M.bonus(P);
     o.ctx.supplies = M.useSupplies(P, B, [settings.sup1, settings.sup2].filter(Boolean));
     saveP();
-    enterGame(new Game(Object.assign({ H: view.H, showNumbers: settings.nums, B, startSkill: settings.startSkill }, o)));
+    enterGame(new Game(Object.assign({ H: view.H, showNumbers: settings.nums, B, startSkill: settings.startSkill, vehicle: M.useVehicle(P) }, o)));
   }
   function resumeRun() {
     const run = load(KEY_RUN, null);
@@ -502,7 +638,7 @@
     if (game.stress) { location.search = ''; return; }
     paused = true; saveRun();
     const owned = game.owned.map(k => SKILLS[k].name).join('、');
-    $('pauseInfo').innerHTML = `第 <b>${game.wave}</b> / ${game.waves} 波 · Lv <b>${game.level}</b> · 击杀 <b>${game.kills}</b><br>技能：${owned}`;
+    $('pauseInfo').innerHTML = `第 <b>${game.wave}</b>${game.endless ? '' : ' / ' + game.waves} 波 · Lv <b>${game.level}</b> · 击杀 <b>${game.kills}</b><br>技能：${owned}`;
     show('pause', true);
   }
   $('btnContinue').onclick = () => { paused = false; show('pause', false); };
@@ -547,7 +683,7 @@
       d.style.borderColor = R.color;
       d.innerHTML = `${c.learn ? '<div class="tag">新</div>' : c.evo ? '<div class="tag evo">进化</div>' : ''}
         <div class="name" style="background:${R.dark}">${c.name}</div>
-        <div class="icon" style="background:${sk ? sk.color : (c.id === 'repair' ? '#7fd17f' : '#ffd34a')};${c.evo ? 'border-color:#ffc23a;border-width:5px' : ''}">${sk ? sk.short : (c.id === 'repair' ? '修' : '金')}</div>
+        <div class="icon" style="background:${sk ? sk.color : (c.id === 'repair' ? '#7fd17f' : '#ffd34a')};${c.evo ? 'border-color:#ffc23a;border-width:5px' : ''}">${sk ? (c.skill === 'gun' ? game.weapon.short : sk.short) : (c.id === 'repair' ? '修' : '金')}</div>
         <div class="desc">${c.text}</div>
         <div class="lv">${cardLevelText(c)}</div>`;
       d.onclick = () => choose(i);
@@ -591,8 +727,8 @@
   }
 
   // ---------- 结算 ----------
-  const DMG_NAME = { gun: '枪械', split: '分裂子弹', boombullet: '爆炸子弹', elecbullet: '电磁子弹', lance: '电磁穿刺', air: '空投轰炸', thermo: '温压弹', ice: '冰爆', drone: '无人机', turret: '墙上炮塔', mine: '地雷' };
-  const DMG_COL = { gun: SKILLS.gun.color, split: '#ff9d3c', boombullet: '#ffb15a', elecbullet: '#8cc8ff', lance: SKILLS.lance.color, air: SKILLS.air.color, thermo: SKILLS.thermo.color, ice: SKILLS.ice.color, drone: SKILLS.drone.color, turret: '#c9cdd2', mine: '#ff9a3a' };
+  const DMG_NAME = { vehicle: '载具', barrel: '油桶', gun: '主武器', split: '分裂子弹', boombullet: '爆炸子弹', elecbullet: '电磁子弹', lance: '电磁穿刺', air: '空投轰炸', thermo: '温压弹', ice: '冰爆', drone: '无人机', turret: '墙上炮塔', mine: '地雷' };
+  const DMG_COL = { vehicle: '#9fb3c8', barrel: '#e0662f', gun: SKILLS.gun.color, split: '#ff9d3c', boombullet: '#ffb15a', elecbullet: '#8cc8ff', lance: SKILLS.lance.color, air: SKILLS.air.color, thermo: SKILLS.thermo.color, ice: SKILLS.ice.color, drone: SKILLS.drone.color, turret: '#c9cdd2', mine: '#ff9a3a' };
 
   function endRun() {
     ended = true; clearTimeout(autoTimer);
@@ -600,21 +736,30 @@
     const win = game.state === 'win';
     let R = null;
     if (!game.stress) { del(KEY_RUN); R = M.finishRun(P, game, game.ctx, Math.random, Date.now()); saveP(); }
-    $('endTitle').textContent = win ? '防线守住了！' : '城墙被攻破';
-    $('endTitle').style.color = win ? '#ffd34a' : '#ff6a5a';
-    const c = game.ctx, node = c && c.mode === 'node' ? M.NODES[c.id] : null;
+    const c = game.ctx, node = c && c.mode === 'node' ? M.NODES[c.id] : null, abyss = !!(c && c.mode === 'abyss');
+    $('endTitle').textContent = abyss ? `深渊 · 打完第 ${Math.max(0, game.wave - 1)} 波` : win ? '防线守住了！' : '城墙被攻破';
+    $('endTitle').style.color = win || abyss ? '#ffd34a' : '#ff6a5a';
     const m = Math.floor(game.time / 60), s = Math.floor(game.time % 60);
     const kv = [
-      ['据点', node ? node.name : (game.diff.level ? '自由挑战 · 难度 ' + game.diff.level : '自由挑战 · 自定义')],
-      ['打到', `第 ${game.wave} / ${game.waves} 波`], ['击杀', game.kills], ['用时', `${m}:${String(s).padStart(2, '0')}`],
+      ['据点', node ? node.name : abyss ? '无尽深渊' : (game.diff.level ? '自由挑战 · 难度 ' + game.diff.level : '自由挑战 · 自定义')],
+      ['打到', game.endless ? `第 ${game.wave} 波` : `第 ${game.wave} / ${game.waves} 波`],
+      ['主武器', WEAPONS[game.weaponId].name + (game.vehicle ? ' · ' + VEHICLES[game.vehicle.id].name : '')], ['击杀', game.kills], ['用时', `${m}:${String(s).padStart(2, '0')}`],
     ];
     if (R) {
       if (node && win) kv.push(['星级', `<span class="stars">${starText(R.stars)}</span>${R.newStars ? '（新 +' + R.newStars + '）' : ''}`]);
-      kv.push(['金币', '+' + fmt(R.coins) + (win ? '' : '（失败拿 60%）')]);
+      kv.push(['金币', '+' + fmt(R.coins) + (win || abyss ? '' : '（失败拿 60%）')]);
       kv.push(['芯片', '+' + R.chips]);
       if (R.tickets) kv.push(['补给券', '+' + R.tickets]);
       if (R.siege === 'defended') kv.push(['反扑', '<span style="color:#7ddc6a">守住了！双倍产出 24 小时</span>']);
       if (R.siege === 'retaken') kv.push(['据点', '<span style="color:#7ddc6a">夺回来了，恢复产出</span>']);
+      if (R.abyss) {
+        const A = P.abyss;
+        kv.push(['本周最好', `第 ${A.weekBest} 波（历史 ${A.best}）`]);
+        if (R.abyss.ms.length) kv.push(['里程碑', `<span style="color:#ffd34a">${R.abyss.ms.join('、')} 波：芯片 +${R.abyss.chips}、补给券 +${R.abyss.tickets}、金币 +${fmt(R.abyss.coins)}</span>`]);
+      }
+      if (R.bp) kv.push(['蓝图', `${WEAPONS[R.bp.w].name} +${R.bp.n}`]);
+      if (R.unlocked) kv.push(['新武器', `<span style="color:#ffd34a">${R.unlocked.split(',').map(w => WEAPONS[w].name).join('、')} 解锁！去武器库装备</span>`]);
+      if (R.newEvos.length) kv.push(['图鉴', `新进化 ${R.newEvos.map(id => DATA.EVOS.find(e => e.id === id).name).join('、')}（芯片 +${10 * R.newEvos.length}）`]);
     }
     if (c && c.supplies && c.supplies.length) kv.push(['补给', c.supplies.map(id => M.SUPPLIES.find(x => x.id === id).name).join('、')]);
     $('endKv').innerHTML = kv.map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('');
@@ -637,7 +782,7 @@
     show('end', false);
     if (!game || game.stress) { location.search = ''; return; }
     const c = game.ctx;
-    if (c && c.mode === 'node') startNode(c.id); else startFree();
+    if (c && c.mode === 'node') startNode(c.id); else if (c && c.mode === 'abyss') startAbyss(); else startFree();
   };
   $('btnEndMenu').onclick = () => {
     if (game && game.stress) { location.search = ''; return; }

@@ -82,6 +82,28 @@
         x.fillStyle = bridge ? 'rgba(120,170,190,0.18)' : snow ? 'rgba(255,255,255,0.6)' : 'rgba(40,70,40,0.5)';
         x.beginPath(); x.arc(rnd() < 0.5 ? rnd() * 80 : W - rnd() * 80, rnd() * H, 10 + rnd() * 26, 0, TAU); x.fill();
       }
+      if (terrain === 'chemical') {
+        // 化工园区：路面绿色污渍，两边黄黑警示带
+        for (let i = 0; i < 22; i++) {
+          x.fillStyle = 'rgba(120,200,60,0.16)';
+          x.beginPath(); x.ellipse(110 + rnd() * (W - 220), rnd() * H, 20 + rnd() * 40, 10 + rnd() * 18, rnd() * 3, 0, TAU); x.fill();
+        }
+        for (let y = 0; y < H; y += 36) { x.fillStyle = (y / 36) % 2 ? '#d8b03a' : '#26231c'; x.fillRect(84, y, 10, 36); x.fillRect(W - 94, y, 10, 36); }
+      } else if (terrain === 'ruins') {
+        // 废墟：两边碎楼块，路面裂缝
+        for (let i = 0; i < 46; i++) {
+          const left = rnd() < 0.5, w = 14 + rnd() * 34, h = 10 + rnd() * 26;
+          x.fillStyle = rnd() < 0.5 ? '#5d5a55' : '#4a4743';
+          x.fillRect(left ? rnd() * 100 - 10 : W - 90 + rnd() * 100 - w, rnd() * H, w, h);
+        }
+        x.strokeStyle = 'rgba(15,15,15,0.55)'; x.lineWidth = 3;
+        for (let i = 0; i < 9; i++) {
+          let cx = 110 + rnd() * (W - 220), cy = rnd() * H;
+          x.beginPath(); x.moveTo(cx, cy);
+          for (let k = 0; k < 5; k++) { cx += (rnd() - 0.5) * 70; cy += 15 + rnd() * 30; x.lineTo(cx, cy); }
+          x.stroke();
+        }
+      }
       x.strokeStyle = 'rgba(220,210,170,0.18)'; x.lineWidth = 6; x.setLineDash([40, 50]);
       x.beginPath(); x.moveTo(W / 2, 0); x.lineTo(W / 2, H); x.stroke();
       if (highway) {
@@ -145,24 +167,45 @@
       }
       ctx.globalAlpha = 1;
 
+      // 化工厂油桶
+      for (const br of g.barrels) {
+        if (br.done) continue;
+        ctx.fillStyle = '#b8321f'; ctx.fillRect(br.x - 15, br.y - 19, 30, 38);
+        ctx.fillStyle = '#f0c23a'; ctx.fillRect(br.x - 15, br.y - 6, 30, 7);
+        ctx.strokeStyle = '#3a0f08'; ctx.lineWidth = 3; ctx.strokeRect(br.x - 15, br.y - 19, 30, 38);
+      }
+
       drawEnemies(g);
+      drawFieldVehicle(g);
 
       // 子弹
       ctx.lineCap = 'round';
       ctx.strokeStyle = '#ffe58a'; ctx.lineWidth = 5; ctx.beginPath();
-      for (const b of g.bullets) if (b.primary) { ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.012, b.y - b.vy * 0.012); }
+      for (const b of g.bullets) if (b.primary && !b.big) { ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.012, b.y - b.vy * 0.012); }
       ctx.stroke();
+      ctx.strokeStyle = '#fff6c8'; ctx.lineWidth = 9; ctx.beginPath();
+      for (const b of g.bullets) if (b.primary && b.big) { ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.02, b.y - b.vy * 0.02); }
+      ctx.stroke();
+      // 喷火器火焰
+      if (g.flameT > 0 && g.weapon.kind === 'flame') {
+        const ox = g.heroX, oy = g.heroY - 30, Rr = g.weapon.range, half = g.weapon.cone / 2, a = g.flameAng;
+        const gr = ctx.createRadialGradient(ox, oy, 10, ox, oy, Rr);
+        gr.addColorStop(0, 'rgba(255,240,170,0.85)'); gr.addColorStop(0.35, 'rgba(255,150,40,0.6)'); gr.addColorStop(1, 'rgba(200,40,10,0)');
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(ox, oy);
+        const j = 0.04 * Math.sin(g.time * 40);
+        ctx.arc(ox, oy, Rr, a - half + j, a + half - j); ctx.closePath(); ctx.fill();
+      }
       ctx.strokeStyle = '#ff9d3c'; ctx.lineWidth = 4; ctx.beginPath();
       for (const b of g.bullets) if (!b.primary) { ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.012, b.y - b.vy * 0.012); }
       ctx.stroke();
 
       // 温压弹弹体
-      ctx.fillStyle = '#ffcf7a';
       for (const s of F.shells) {
         if (s.t < 0) continue;
-        const p = Math.min(1, s.t / s.T);
-        const x = s.sx + (s.tx - s.sx) * p, y = s.sy + (s.ty - s.sy) * p - Math.sin(p * Math.PI) * 120;
-        ctx.beginPath(); ctx.arc(x, y, 11, 0, TAU); ctx.fill();
+        const p = Math.min(1, s.t / s.T), tank = s.kind === 'tank';
+        const x = s.sx + (s.tx - s.sx) * p, y = s.sy + (s.ty - s.sy) * p - (tank ? 0 : Math.sin(p * Math.PI) * 120);
+        ctx.fillStyle = tank ? '#e8e2c8' : '#ffcf7a';
+        ctx.beginPath(); ctx.arc(x, y, tank ? 9 : 11, 0, TAU); ctx.fill();
       }
       // 轰炸预警点
       ctx.fillStyle = 'rgba(255,80,40,0.35)';
@@ -180,6 +223,11 @@
       for (const o of F.lances) {
         const a = 1 - o.t / o.T;
         ctx.globalAlpha = a;
+        if (o.rail) {
+          ctx.strokeStyle = '#38e6ff'; ctx.lineWidth = 30 * (0.6 + 0.4 * a); polyline(o.pts); ctx.stroke();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 9; polyline(o.pts); ctx.stroke();
+          continue;
+        }
         ctx.strokeStyle = '#4aa8ff'; ctx.lineWidth = 14;
         polyline(o.pts); ctx.stroke();
         ctx.strokeStyle = '#e6f4ff'; ctx.lineWidth = 4;
@@ -204,6 +252,7 @@
 
       drawWeather(g);
       drawWall(g);
+      drawHeli(g);
 
       // 伤害数字
       for (const n of g.nums) if (n.t > 0) drawNum(n, Math.min(1, n.t / n.T * 1.6));
@@ -237,6 +286,56 @@
           const x = (i * 131 + Math.sin(g.time + i) * 20) % W, y = (i * 211 + g.time * 60) % g.wallY;
           ctx.fillRect(x, y, 4, 4);
         }
+      }
+    }
+
+    // 装甲车冲锋（场地里）
+    function drawFieldVehicle(g) {
+      const V = g.vehicle;
+      if (!V || V.id !== 'apc' || !V.run) return;
+      const x = V.run.x, y = V.run.y;
+      ctx.fillStyle = '#5d6b4a'; ctx.fillRect(x - 26, y - 34, 52, 68);
+      ctx.fillStyle = '#7b8a62'; ctx.fillRect(x - 18, y - 22, 36, 30);
+      ctx.fillStyle = '#2a2f24'; ctx.fillRect(x - 30, y - 30, 6, 60); ctx.fillRect(x + 24, y - 30, 6, 60);
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 3; ctx.beginPath();
+      for (const dx of [-16, 0, 16]) { ctx.moveTo(x + dx, y + 40); ctx.lineTo(x + dx, y + 80); }
+      ctx.stroke();
+    }
+    function drawHeliAt(x, y, t, s) {
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x + 30 * s, y + 50 * s, 30 * s, 12 * s, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#4e5a48'; ctx.beginPath(); ctx.ellipse(x, y, 16 * s, 30 * s, 0, 0, TAU); ctx.fill();
+      ctx.fillRect(x - 4 * s, y + 20 * s, 8 * s, 34 * s);
+      ctx.strokeStyle = 'rgba(220,220,220,0.7)'; ctx.lineWidth = 4 * s;
+      const a = t * 30;
+      ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * 46 * s, y - Math.sin(a) * 46 * s); ctx.lineTo(x + Math.cos(a) * 46 * s, y + Math.sin(a) * 46 * s);
+      ctx.moveTo(x - Math.cos(a + 1.57) * 46 * s, y - Math.sin(a + 1.57) * 46 * s); ctx.lineTo(x + Math.cos(a + 1.57) * 46 * s, y + Math.sin(a + 1.57) * 46 * s); ctx.stroke();
+    }
+    function drawHeli(g) {
+      const V = g.vehicle;
+      if (V && V.id === 'heli' && V.active > 0) drawHeliAt(V.x, V.y, g.time, 1);
+    }
+    // 墙后停着的载具
+    function drawParked(g) {
+      const V = g.vehicle;
+      if (!V) return;
+      const p = g.vehiclePos();
+      if (V.id === 'tank') {
+        ctx.fillStyle = '#2a2f24'; ctx.fillRect(p.x - 34, p.y - 26, 68, 52);
+        ctx.fillStyle = '#5d6b4a'; ctx.fillRect(p.x - 28, p.y - 22, 56, 44);
+        ctx.fillStyle = '#7b8a62'; ctx.beginPath(); ctx.arc(p.x, p.y, 16, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#7b8a62'; ctx.lineWidth = 9; ctx.lineCap = 'butt';
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(V.aim) * 46, p.y + Math.sin(V.aim) * 46); ctx.stroke();
+      } else if (V.id === 'apc' && !V.run) {
+        ctx.fillStyle = '#5d6b4a'; ctx.fillRect(p.x - 22, p.y - 30, 44, 60);
+        ctx.fillStyle = '#7b8a62'; ctx.fillRect(p.x - 15, p.y - 20, 30, 26);
+      } else if (V.id === 'heli' && !(V.active > 0)) {
+        drawHeliAt(p.x, p.y, 0, 0.75);
+      }
+      // 冷却环
+      const D = V.def, ready = 1 - Math.max(0, Math.min(1, V.t / D.cd));
+      if (ready < 1) {
+        ctx.strokeStyle = 'rgba(255,211,74,0.8)'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(p.x, p.y + 44, 9, -Math.PI / 2, -Math.PI / 2 + TAU * ready); ctx.stroke();
       }
     }
 
@@ -303,6 +402,19 @@
           for (let i = 2; i < arr.length; i++) { const e = arr[i]; ctx.moveTo(e.x + e.r * 0.45, e.y + e.r * 0.15); ctx.arc(e.x, e.y + e.r * 0.15, e.r * 0.45, 0, TAU); }
           ctx.fill();
         }
+        if (type === 'toxic') {
+          ctx.fillStyle = 'rgba(200,255,120,0.75)'; ctx.beginPath();
+          for (let i = 2; i < arr.length; i++) {
+            const e = arr[i];
+            for (const [dx, dy, r] of [[-0.4, -0.3, 0.25], [0.35, -0.1, 0.2], [0, 0.4, 0.18]]) { ctx.moveTo(e.x + dx * e.r + r * e.r, e.y + dy * e.r); ctx.arc(e.x + dx * e.r, e.y + dy * e.r, r * e.r, 0, TAU); }
+          }
+          ctx.fill();
+        }
+        if (type === 'spitter') {
+          ctx.fillStyle = '#5a3f24'; ctx.beginPath();
+          for (let i = 2; i < arr.length; i++) { const e = arr[i]; ctx.moveTo(e.x - e.r * 0.35, e.y + e.r * 0.5); ctx.lineTo(e.x + e.r * 0.35, e.y + e.r * 0.5); ctx.lineTo(e.x, e.y + e.r * 1.5); ctx.closePath(); }
+          ctx.fill();
+        }
         if (type === 'shield') {
           ctx.fillStyle = '#4b535e'; ctx.beginPath();
           for (let i = 2; i < arr.length; i++) { const e = arr[i]; ctx.rect(e.x - e.r * 1.1, e.y + e.r * 0.45, e.r * 2.2, e.r * 0.55); }
@@ -356,7 +468,7 @@
         ctx.beginPath(); ctx.arc(x, g.padY, 25, 0, TAU); ctx.fill();
         ctx.globalAlpha = 1;
         ctx.fillStyle = '#111'; ctx.font = '900 26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(sk.short, x, g.padY + 1);
+        ctx.fillText(k === 'gun' ? g.weapon.short : sk.short, x, g.padY + 1);
         let lv = 0;
         for (const id in g.cardLv) if (id.indexOf(k === 'thermo' ? 'th_' : k + '_') === 0) lv += g.cardLv[id];
         if (lv) {
@@ -371,6 +483,7 @@
       const ang = t ? Math.atan2(t.y - g.heroY, t.x - g.heroX) : -Math.PI / 2;
       ctx.strokeStyle = '#d9d9d9'; ctx.lineWidth = 10; ctx.lineCap = 'butt';
       ctx.beginPath(); ctx.moveTo(g.heroX, g.heroY); ctx.lineTo(g.heroX + Math.cos(ang) * 48, g.heroY + Math.sin(ang) * 48); ctx.stroke();
+      drawParked(g);
       // 无人机
       if (g.has('drone')) {
         ctx.fillStyle = '#b6f06a';
@@ -389,7 +502,7 @@
       ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 0, W, 92);
       ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
       ctx.fillStyle = '#fff'; ctx.font = '700 30px sans-serif';
-      ctx.fillText(g.stress ? '压测模式' : `第 ${g.wave} / ${g.waves} 波`, 250, 30);
+      ctx.fillText(g.stress ? '压测模式' : g.endless ? `深渊 · 第 ${g.wave} 波` : `第 ${g.wave} / ${g.waves} 波`, 250, 30);
       const m = Math.floor(g.time / 60), s = Math.floor(g.time % 60);
       ctx.font = '500 20px sans-serif'; ctx.fillStyle = '#ccc'; ctx.textAlign = 'left';
       ctx.fillText(`${m}:${String(s).padStart(2, '0')}`, 20, 30);

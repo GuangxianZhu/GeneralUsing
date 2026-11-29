@@ -44,13 +44,13 @@
   const CARDS = [
     { id: 'gun_dmg',       skill: 'gun', name: '子弹伤害', text: '枪械伤害 {0}',      max: 6, eff: [E('gun.dmg', 'mul', 0.35)] },
     { id: 'gun_rate',      skill: 'gun', name: '射速提升', text: '射击间隔 {0}',      max: 4, eff: [E('gun.interval', 'div', 0.22)] },
-    { id: 'gun_burst',     skill: 'gun', name: '连发',     text: '每轮多打 {0} 发',   max: 3, mech: true, minR: 2, eff: [E('gun.burst', 'add', 1, { int: true })] },
-    { id: 'gun_spread',    skill: 'gun', name: '齐射',     text: '每发并排多 {0} 颗', max: 2, mech: true, minR: 2, eff: [E('gun.spread', 'add', 2, { int: true })] },
-    { id: 'gun_pierce',    skill: 'gun', name: '穿透',     text: '子弹穿透 {0}',      max: 3, eff: [E('gun.pierce', 'add', 1, { int: true })] },
+    { id: 'gun_burst',     skill: 'gun', kinds: ['bullet', 'rail'], name: '连发',     text: '每轮多打 {0} 发',   max: 3, mech: true, minR: 2, eff: [E('gun.burst', 'add', 1, { int: true })] },
+    { id: 'gun_spread',    skill: 'gun', kinds: ['bullet', 'rail'], name: '齐射',     text: '每发并排多 {0} 颗', max: 2, mech: true, minR: 2, eff: [E('gun.spread', 'add', 2, { int: true })] },
+    { id: 'gun_pierce',    skill: 'gun', kinds: ['bullet'], name: '穿透',     text: '子弹穿透 {0}',      max: 3, eff: [E('gun.pierce', 'add', 1, { int: true })] },
     { id: 'gun_crit',      skill: 'gun', name: '暴击',     text: '暴击率 {0}',        max: 3, eff: [E('gun.crit', 'add', 0.12, { pct: true })] },
-    { id: 'gun_split',     skill: 'gun', name: '分裂子弹', text: '子弹命中后释放 {0} 个次级子弹', max: 1, mech: true, minR: 2, eff: [E('gun.split', 'add', 2, { int: true })] },
-    { id: 'gun_split_n',   skill: 'gun', name: '分裂四射', text: '次级子弹 {0}',      max: 1, mech: true, minR: 2, req: 'gun_split', eff: [E('gun.split', 'add', 2, { int: true })] },
-    { id: 'gun_split_dmg', skill: 'gun', name: '分裂增伤', text: '次级子弹伤害 {0}',  max: 2, req: 'gun_split', eff: [E('gun.splitDmg', 'mul', 0.6)] },
+    { id: 'gun_split',     skill: 'gun', kinds: ['bullet'], name: '分裂子弹', text: '子弹命中后释放 {0} 个次级子弹', max: 1, mech: true, minR: 2, eff: [E('gun.split', 'add', 2, { int: true })] },
+    { id: 'gun_split_n',   skill: 'gun', kinds: ['bullet'], name: '分裂四射', text: '次级子弹 {0}',      max: 1, mech: true, minR: 2, req: 'gun_split', eff: [E('gun.split', 'add', 2, { int: true })] },
+    { id: 'gun_split_dmg', skill: 'gun', kinds: ['bullet'], name: '分裂增伤', text: '次级子弹伤害 {0}',  max: 2, req: 'gun_split', eff: [E('gun.splitDmg', 'mul', 0.6)] },
 
     { id: 'lance_dmg',  skill: 'lance', name: '电磁增伤', text: '电磁穿刺伤害 {0}', max: 5, eff: [E('lance.dmg', 'mul', 0.45)] },
     { id: 'lance_n',    skill: 'lance', name: '电磁分流', text: '电矛数量 {0}',     max: 3, mech: true, minR: 2, eff: [E('lance.count', 'add', 1, { int: true })] },
@@ -82,9 +82,9 @@
   // 进化卡：只出金色。need(g) = 出现条件；excl = 互斥的进化
   const lv = (g, id) => g.cardLv[id] || 0;
   const EVOS = [
-    { id: 'evo_boom',   skill: 'gun',    name: '爆炸子弹', text: '子弹命中后爆炸，范围伤害 50%（持盾僵尸不减伤）', excl: 'evo_elec',
+    { id: 'evo_boom',   skill: 'gun', kinds: ['bullet'], name: '爆炸子弹', text: '子弹命中后爆炸，范围伤害 50%（持盾僵尸不减伤）', excl: 'evo_elec',
       need: g => lv(g, 'gun_dmg') >= 2 && lv(g, 'gun_rate') >= 1, eff: [E('gun.boom', 'flag')] },
-    { id: 'evo_elec',   skill: 'gun',    name: '电磁子弹', text: '子弹命中后电弧跳向 2 个敌人，60% 电伤并麻痹', excl: 'evo_boom',
+    { id: 'evo_elec',   skill: 'gun', kinds: ['bullet'], name: '电磁子弹', text: '子弹命中后电弧跳向 2 个敌人，60% 电伤并麻痹', excl: 'evo_boom',
       need: g => g.has('lance') && lv(g, 'lance_dmg') >= 1 && lv(g, 'gun_dmg') >= 1, eff: [E('gun.elec', 'flag')] },
     { id: 'evo_lance',  skill: 'lance',  name: '电磁风暴', text: '电矛 0.3 秒后再放一次，麻痹时间翻倍',
       need: g => lv(g, 'lance_n') >= 1 && lv(g, 'lance_dmg') >= 2, eff: [E('lance.evo', 'flag')] },
@@ -124,6 +124,10 @@
     // 撞车尸：进入射程后冲刺，撞到城墙造成一次大伤害后自爆；麻痹、冻结能打断冲刺
     rammer:  { name: '撞车尸',   hp: 90,  speed: 46,  r: 19, xp: 1.5, coin: 1.5, atk: 150, atkCd: 1, color: '#b0413e', ram: true, solo: true, res: { electric: 1.3 } },
     // 水鬼：从场地中段的水里冒出来，跳过逼近区
+    // 毒尸：死在城墙附近会放毒雾腐蚀城墙，要在远处杀
+    toxic:   { name: '毒尸',     hp: 80,  speed: 44,  r: 19, xp: 1.5, coin: 1.5, atk: 14, atkCd: 1.0, color: '#6fbf3a', solo: true, toxic: 70, res: { fire: 1.4, ice: 0.7 } },
+    // 狙击尸：走进射程边缘就停下，远程打城墙
+    spitter: { name: '狙击尸',   hp: 110, speed: 40,  r: 17, xp: 2, coin: 2, atk: 45, atkCd: 2.2, color: '#a07850', solo: true, ranged: true, res: { ballistic: 0.8, explosive: 1.3 } },
     drowner: { name: '水鬼',     hp: 70,  speed: 55,  r: 17, xp: 1, coin: 1, atk: 16, atkCd: 0.9, color: '#3f8f8a', solo: true, res: { ice: 0.6, electric: 1.4 } },
   };
 
@@ -137,6 +141,26 @@
     snow:   { name: '雪地', desc: '僵尸移速 -15%，冻结 +0.5 秒', speed: 0.85, freeze: 0.5 },
     highway: { name: '高速路', desc: '僵尸移速 +20%', speed: 1.2 },
     dock:   { name: '码头', desc: '两侧是水，水鬼多 50%', road: [110, 610], water: true, special: 1.5 },
+    chemical: { name: '化工厂', desc: '场上有 6 个油桶，子弹打中会爆炸', barrels: 6 },
+    ruins:  { name: '废墟', desc: '僵尸移速 -10%，射程 -10%', speed: 0.9, range: 0.9 },
+  };
+
+  // 主武器（局内第 1 个技能位）。kind：bullet 子弹 / flame 火焰锥 / rail 贯穿光束
+  // dmg = 每发相对枪械基础伤害的倍率
+  const WEAPONS = {
+    rifle:   { name: '突击步枪', short: '枪', desc: '均衡，什么都能打', kind: 'bullet', dmg: 1, interval: 0.34, speed: 1500, pellets: 1, cone: 0, pierce: 0 },
+    shotgun: { name: '霰弹枪', short: '霰', desc: '一次 6 发扇形散射，射程短，专打贴近的怪', kind: 'bullet', dmg: 1.0, interval: 0.75, speed: 1300, pellets: 6, cone: 0.55, pierce: 0, range: 700 },
+    sniper:  { name: '狙击枪', short: '狙', desc: '单发高伤、自带穿透 4，有精英先打精英', kind: 'bullet', dmg: 3.3, interval: 0.8, speed: 2600, pellets: 1, cone: 0, pierce: 4, target: 'big' },
+    gatling: { name: '加特林', short: '加', desc: '极快、低伤、有散布', kind: 'bullet', dmg: 0.42, interval: 0.09, speed: 1600, pellets: 1, cone: 0, jitter: 0.12, pierce: 0 },
+    flamer:  { name: '喷火器', short: '喷', desc: '近距离持续火焰，一片一片烧；打不到飞行尸', kind: 'flame', dmg: 0.55, interval: 0.1, range: 480, cone: 0.34 },
+    railgun: { name: '电磁炮', short: '轨', desc: '蓄力后发射贯穿整条直线的光束', kind: 'rail', dmg: 1.0, interval: 1.8, width: 26 },
+  };
+
+  // 载具：带 1 辆进战斗，冷却好了自动出击。dmg 是相对当前波怪物血量的倍率
+  const VEHICLES = {
+    apc:  { name: '装甲车',     desc: '沿一列冲上去，撞伤并推开僵尸', cd: 9, dmg: 1.1 },
+    heli: { name: '武装直升机', desc: '出动 6 秒，盘旋扫射附近的怪', cd: 14, dur: 6, dmg: 0.12, interval: 0.1 },
+    tank: { name: '坦克',       desc: '每 3 秒朝血最多的怪打一发重炮', cd: 3, dmg: 1.2, r: 90 },
   };
 
   // 局外加成（实验室、城防、装备汇总后交给战斗）
@@ -144,7 +168,7 @@
     return {
       dmg: 1, crit: 0, el: {}, vs: {}, wall: 1, armor: 1, regen: 0, turrets: 0, mines: 0,
       rerolls: 0, luck: 0, xp: 1, coin: 1, slots: 5, startSkill: false, skillEff: [],
-      medkit: 0, startPicks: 0, firstGreen: false, planes: 0,
+      medkit: 0, startPicks: 0, firstGreen: false, planes: 0, gunMul: 1, vehMul: 1,
     };
   }
 
@@ -170,7 +194,7 @@
     elem:     { name: '电冰流', skills: ['lance', 'ice', 'drone'] },
   };
 
-  const DATA = { SKILLS, CARDS, EVOS, LEARN, FALLBACK, RARITY, GOLD, ENEMIES, TERRAIN, BUILDS, baseStats, defaultBonus, presetDiff, customDiff, WAVES: 20 };
+  const DATA = { SKILLS, CARDS, EVOS, LEARN, FALLBACK, RARITY, GOLD, ENEMIES, TERRAIN, BUILDS, WEAPONS, VEHICLES, baseStats, defaultBonus, presetDiff, customDiff, WAVES: 20 };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   root.ZD_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

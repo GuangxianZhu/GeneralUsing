@@ -153,28 +153,40 @@
   const COLLECT_CAP_H = 12;
   // [名字, 地形, 推荐战力, 产出, 全局加成]
   const REGION_DEF = [
-    { id: 'farm', name: '城郊农场', special: 'dog', specialName: '疯狗群', specialDesc: '极快，成群冲过来，怕冰',
+    { id: 'farm', pre: 'f', name: '城郊农场', special: 'dog', specialName: '疯狗群', specialDesc: '极快，成群冲过来，怕冰',
       hp70: { 10: 1.75, 20: 2.07 }, prodMul: 1, mirror: false, nodes: [
         ['农场入口', 'plain', 600, 'coin'], ['麦田', 'plain', 800, 'coin'], ['雾谷', 'fog', 900, 'fuel'],
         ['老石桥', 'bridge', 1100, 'parts'], ['雨中果园', 'rain', 1300, 'coin'], ['夜路', 'night', 1600, 'chips'],
         ['粮仓', 'snow', 2000, 'coin', { k: 'wall', v: 0.1, text: '城墙血量 +10%' }], ['农场主宅', 'night', 2500, 'coin'],
       ] },
-    { id: 'highway', name: '高速公路', special: 'rammer', specialName: '撞车尸', specialDesc: '进射程后冲刺撞墙，伤害很高；麻痹、冻结、减速能拦住',
+    { id: 'highway', pre: 'h', name: '高速公路', special: 'rammer', specialName: '撞车尸', specialDesc: '进射程后冲刺撞墙，伤害很高；麻痹、冻结、减速能拦住',
       hp70: { 10: 1.32, 20: 1.34 }, prodMul: 1.8, mirror: true, nodes: [
         ['收费站', 'highway', 3000, 'coin'], ['服务区', 'plain', 3400, 'coin'], ['加油站', 'rain', 3800, 'fuel'],
         ['高架桥', 'bridge', 4300, 'parts'], ['物流园', 'fog', 4900, 'parts'], ['雷达站', 'night', 5600, 'chips', { k: 'firstGreen', text: '每局第一次升级选卡至少绿色' }],
         ['隧道口', 'fog', 6500, 'coin'], ['立交枢纽', 'highway', 8000, 'coin'],
       ] },
-    { id: 'port', name: '港口', special: 'drowner', specialName: '水鬼', specialDesc: '从场地中段的水里冒出来，跳过逼近区；怕电',
+    { id: 'port', pre: 'p', name: '港口', special: 'drowner', specialName: '水鬼', specialDesc: '从场地中段的水里冒出来，跳过逼近区；怕电',
       hp70: { 10: 1.75, 20: 1.98 }, prodMul: 3, mirror: false, nodes: [
-        ['渔码头', 'dock', 9000, 'coin'], ['集装箱堆场', 'dock', 10200, 'parts'], ['油库', 'rain', 11500, 'fuel'],
-        ['跨海大桥', 'bridge', 13000, 'coin'], ['发电厂', 'night', 14700, 'chips', { k: 'el_electric', v: 0.1, text: '电伤害 +10%' }],
-        ['灯塔', 'fog', 16600, 'coin'], ['机场', 'rain', 18800, 'fuel', { k: 'planes', v: 1, text: '空投轰炸每次多 1 架' }], ['港务大楼', 'dock', 22000, 'coin'],
+        ['渔码头', 'dock', 10000, 'coin'], ['集装箱堆场', 'dock', 11500, 'parts'], ['油库', 'rain', 13000, 'fuel'],
+        ['跨海大桥', 'bridge', 15000, 'coin'], ['发电厂', 'night', 17000, 'chips', { k: 'el_electric', v: 0.1, text: '电伤害 +10%' }],
+        ['灯塔', 'fog', 19000, 'coin'], ['机场', 'rain', 22000, 'fuel', { k: 'planes', v: 1, text: '空投轰炸每次多 1 架' }], ['港务大楼', 'dock', 25000, 'coin'],
+      ] },
+    { id: 'chem', pre: 'k', name: '化工园区', special: 'toxic', specialName: '毒尸', specialDesc: '死在城墙附近会放毒雾腐蚀城墙，要在远处杀；怕火',
+      hp70: { 10: 2.05, 20: 2.16 }, prodMul: 4.5, mirror: true, nodes: [
+        ['化工厂大门', 'chemical', 30000, 'coin'], ['储罐区', 'chemical', 35000, 'fuel'], ['污水处理站', 'fog', 40000, 'parts'],
+        ['管廊桥', 'bridge', 46000, 'coin'], ['实验楼', 'night', 53000, 'chips', { k: 'el_fire', v: 0.1, text: '火焰、燃烧伤害 +10%' }],
+        ['仓储中心', 'rain', 61000, 'parts'], ['控制室', 'chemical', 70000, 'coin', { k: 'vehicle', v: 0.2, text: '载具伤害 +20%' }], ['反应塔', 'chemical', 82000, 'coin'],
+      ] },
+    { id: 'city', pre: 'm', name: '市中心', special: 'spitter', specialName: '狙击尸 + 飞行尸群', specialDesc: '狙击尸停在射程边缘远程打城墙，还带着成群的飞行尸',
+      hp70: { 10: 1.5, 20: 1.94 }, prodMul: 7, mirror: false, nodes: [
+        ['环线入口', 'ruins', 80000, 'coin'], ['商业街', 'ruins', 88000, 'coin'], ['地铁站', 'night', 97000, 'parts'],
+        ['医院', 'fog', 107000, 'chips', { k: 'wall', v: 0.1, text: '城墙血量 +10%' }], ['电视塔', 'rain', 118000, 'fuel'],
+        ['军械库', 'night', 130000, 'parts', { k: 'gun', v: 0.15, text: '主武器伤害 +15%' }], ['市政厅', 'ruins', 144000, 'coin'], ['指挥中心', 'night', 160000, 'coin'],
       ] },
   ];
   const REGIONS = [], NODES = {};
   REGION_DEF.forEach((rd, ri) => {
-    const pre = rd.id[0];
+    const pre = rd.pre;
     const r = { id: rd.id, idx: ri, name: rd.name, special: rd.special, specialName: rd.specialName, specialDesc: rd.specialDesc, prodMul: rd.prodMul, nodes: [] };
     rd.nodes.forEach((d, i) => {
       const L = LAYOUT[i];
@@ -228,6 +240,10 @@
       supplies: {}, box: { opened: 0, pity10: 0, pity40: 0, freeDate: '' },
       daily: { date: '', tasks: [], bonus: false, streak: 0, lastFull: '' },
       lastCollect: 0, sieges: [], siegeNext: 0,
+      arsenal: { rifle: { lv: 0, star: 0, bp: 0 } }, weapon: 'rifle', unlockedWeapons: {},
+      garage: {}, vehicle: '',
+      abyss: { best: 0, week: '', weekBest: 0, claimed: 0 },
+      codex: { kills: {}, evos: {} }, ach: {}, cycle: 1,
     };
   }
   function migrate(P) {
@@ -268,8 +284,14 @@
       if (f.k === 'wall') B.wall *= 1 + f.v;
       else if (f.k === 'firstGreen') B.firstGreen = true;
       else if (f.k === 'planes') B.planes += f.v;
-      else if (f.k.indexOf('el_') === 0) mulEl(B, f.k.slice(3), f.v);
+      else if (f.k === 'vehicle') B.vehMul *= 1 + f.v;
+      else if (f.k === 'gun') B.gunMul *= 1 + f.v;
+      else if (f.k.indexOf('el_') === 0) { mulEl(B, f.k.slice(3), f.v); if (f.k === 'el_fire') mulEl(B, 'burn', f.v); }
     }
+    // 主武器等级星级、载具等级、图鉴
+    B.gunMul *= weaponMul(P, P.weapon || 'rifle');
+    if (P.vehicle && P.garage[P.vehicle]) { B.vehOn = true; B.vehMul *= 1 + 0.08 * P.garage[P.vehicle].lv; }
+    for (const t in P.codex.kills) { const v = codexVs(P.codex.kills[t]); if (v) B.vs[t] = (B.vs[t] || 1) * (1 + v); }
     for (const r of RESEARCH) { const l = P.research[r.id] || 0; if (l) r.b(B, l); }
     for (const d of DEFENSE) { const l = P.defense[d.id] || 0; if (l) d.b(B, l); }
     // 装备：同类词条先相加再生效
@@ -308,7 +330,8 @@
     for (const k in B.vs) { vs += B.vs[k] - 1; vn++; }
     const d = B.dmg * el * (1 + B.crit * 0.6) * (1 + 0.11 * B.turrets) * (1 + 0.034 * B.mines) * (1 + 0.04 * B.rerolls)
       * (B.slots > 5 ? 1.1 : 1) * (B.startSkill ? 1.04 : 1) * Math.pow(B.xp, 0.3) * (1 + B.luck * 0.15)
-      * (1 + 0.03 * B.skillEff.length) * (1 + vs * 0.06);
+      * (1 + 0.03 * B.skillEff.length) * (1 + vs * 0.06)
+      * (1 + 0.35 * (B.gunMul - 1)) * (B.vehOn ? 1 + 0.14 * B.vehMul : 1);
     const w = Math.pow(B.wall / B.armor, 0.5) * Math.pow(1 + B.regen * 200, 0.2);
     return Math.round(1000 * d * w);
   }
@@ -345,7 +368,7 @@
   // 解放 = 打过且没失守
   function liberated(P, id) { const r = P.nodes[id]; return !!(r && r.stars > 0 && !r.lost); }
   function topRegionIdx(P) { let k = 0; for (const r of REGIONS) if (regionOpen(P, r)) k = r.idx; return k; }
-  const REGION_MUL = [1, 1.8, 3];
+  const REGION_MUL = [1, 1.8, 3, 4.5, 7];
 
   // ---------- 前哨产出 ----------
   function linkCount(P, id) { return NODES[id].links.filter(l => liberated(P, l)).length; }
@@ -354,7 +377,7 @@
     if (!liberated(P, id)) return 0;
     const r = REGIONS.find(x => x.id === n.region);
     const boost = (P.nodes[id].boostUntil || 0) > now ? 2 : 1;
-    return PROD[n.prod].base * r.prodMul * (n.boss ? 2 : 1) * (1 + 0.05 * linkCount(P, id)) * boost;
+    return PROD[n.prod].base * r.prodMul * (n.boss ? 2 : 1) * (1 + 0.05 * linkCount(P, id)) * boost * cycleGain(P);
   }
   function pending(P, now) {
     const out = { coin: 0, parts: 0, fuel: 0, chips: 0, hours: 0 };
@@ -408,11 +431,13 @@
     const n = NODES[id], rec = P.nodes[id];
     const R = { coins: Math.floor((rec.bestCoins || 300) * 0.7), chips: n.boss ? 5 : 1, items: [], salvaged: 0 };
     if (rand() < 0.25) addItem(P, makeItem(P, rollRarity(rand, 0, bonus(P).luck + 0.05 * n.tier), rand), R);
+    if (rand() < 0.1) { R.bp = { w: giveBlueprints(P, 1, rand), n: 1 }; }
     P.coins += R.coins + R.salvaged; P.chips += R.chips;
     track(P, now, 'sweep', 1);
     return R;
   }
   function addItem(P, it, R) {
+    if (it.rar >= GOLD) P.stats.goldItem = true;
     if (P.bag.length >= BAG_MAX) { R.salvaged += salvageValue(it); return; }
     P.bag.push(it); R.items.push(it);
   }
@@ -451,11 +476,13 @@
     else {
       const x = rand();
       if (x < 0.4) rar = rollRarity(rand, 0, luck);
-      else if (x < 0.6) { R.kind = 'chips'; R.amount = Math.round((5 + rand() * 10) * mul); P.chips += R.amount; }
-      else if (x < 0.8) { R.kind = 'parts'; R.amount = Math.round((20 + rand() * 40) * mul); P.parts += R.amount; }
-      else { R.kind = 'fuel'; R.amount = Math.round((10 + rand() * 25) * mul); P.fuel += R.amount; }
+      else if (x < 0.58) { R.kind = 'chips'; R.amount = Math.round((5 + rand() * 10) * mul); P.chips += R.amount; }
+      else if (x < 0.76) { R.kind = 'parts'; R.amount = Math.round((20 + rand() * 40) * mul); P.parts += R.amount; }
+      else if (x < 0.9) { R.kind = 'fuel'; R.amount = Math.round((10 + rand() * 25) * mul); P.fuel += R.amount; }
+      else { R.kind = 'bp'; R.amount = 2 + ((rand() * 3) | 0); R.weapon = giveBlueprints(P, R.amount, rand); }
     }
     if (rar >= 0) {
+      if (rar >= GOLD) P.stats.goldItem = true;
       if (rar >= 3) bx.pity10 = 0;
       if (rar >= GOLD) bx.pity40 = 0;
       R.kind = 'item';
@@ -528,8 +555,11 @@
     now = now || Date.now();
     const win = g.state === 'win';
     const B = g.B;
-    const R = { win, coins: Math.floor(g.coins * (win ? 1 : 0.6)), chips: 0, tickets: 0, stars: 0, newStars: 0, items: [], salvaged: 0, siege: '' };
-    R.chips += g.elitesKilled + g.bossKilled * 10;
+    const R = { win, coins: Math.floor(g.coins * (win ? 1 : 0.6)), chips: 0, tickets: 0, stars: 0, newStars: 0, items: [], salvaged: 0, siege: '', newEvos: [], bp: null, abyss: null, unlocked: '' };
+    const abyss = !!(ctx && ctx.mode === 'abyss');
+    if (ctx && ctx.mode === 'node') R.coins = Math.floor(R.coins * cycleGain(P));
+    if (abyss) R.coins = Math.floor(g.coins * 0.25);   // 深渊局长，局内金币打折，主要奖励在每周里程碑
+    R.chips += abyss ? Math.floor(g.elitesKilled / 3) + g.bossKilled * 3 : g.elitesKilled + g.bossKilled * 10;
     let tier = 1;
     if (ctx && ctx.mode === 'node') {
       const n = NODES[ctx.id];
@@ -551,17 +581,36 @@
           R.coins = Math.floor(R.coins * 1.5); R.tickets += 2; R.siege = 'defended';
         }
         rec.bestCoins = Math.max(rec.bestCoins || 0, R.coins);
+        const wasLocked = Object.keys(DATA.WEAPONS).filter(w => !weaponUnlocked(P, w));
         P.nodes[n.id] = rec;
+        R.unlocked = wasLocked.filter(w => weaponUnlocked(P, w)).join(',');
+        if (n.boss) { const w = giveBlueprints(P, 3, rand, g.weaponId || 'rifle'); R.bp = { w, n: 3 }; }
         if (R.stars === 3) track(P, now, 'stars3', 1);
       }
+    } else if (ctx && ctx.mode === 'abyss') {
+      // 深渊：按打完的波数，本周每 10 波领一次奖励
+      const reached = Math.max(0, g.wave - 1), A = abyssEnsure(P, now), mul = REGION_MUL[topRegionIdx(P)];
+      A.best = Math.max(A.best, reached); A.weekBest = Math.max(A.weekBest, reached);
+      const ms = Math.floor(A.weekBest / 10);
+      R.abyss = { reached, chips: 0, tickets: 0, coins: 0, ms: [] };
+      for (let m = A.claimed + 1; m <= ms; m++) {
+        const c = Math.round(2 * m * mul), co = Math.round(500 * m * mul);
+        R.abyss.chips += c; R.abyss.tickets += 1; R.abyss.coins += co; R.abyss.ms.push(m * 10);
+      }
+      A.claimed = Math.max(A.claimed, ms);
+      R.chips += R.abyss.chips; R.tickets += R.abyss.tickets; R.coins += R.abyss.coins;
+      tier = Math.min(8, 1 + Math.floor(reached / 8));
     } else if (g.diff && g.diff.level) {
       tier = Math.max(1, Math.round(g.diff.level * 0.8));
     }
+    // 图鉴
+    for (const t in (g.killsByType || {})) P.codex.kills[t] = (P.codex.kills[t] || 0) + g.killsByType[t];
+    for (const id in (g.cardLv || {})) if (id.indexOf('evo_') === 0 && !P.codex.evos[id]) { P.codex.evos[id] = true; R.newEvos.push(id); R.chips += 10; }
     // 掉落
     const luck = B.luck + 0.05 * tier;
     const drops = [];
-    for (let i = 0; i < g.elitesKilled; i++) if (rand() < 0.35) drops.push(0);
-    for (let i = 0; i < g.bossKilled; i++) drops.push(3);
+    for (let i = 0; i < g.elitesKilled; i++) if (rand() < (abyss ? 0.1 : 0.35)) drops.push(0);
+    for (let i = 0; i < g.bossKilled; i++) drops.push(abyss ? 2 : 3);
     if (win) { if (rand() < 0.5 + 0.05 * tier) drops.push(0); }
     else if (rand() < 0.4 * g.wave / g.waves) drops.push(0);
     for (const min of drops) addItem(P, makeItem(P, rollRarity(rand, min, luck), rand), R);
@@ -577,6 +626,158 @@
     for (const t in (g.killsByType || {})) track(P, now, 'kill:' + t, g.killsByType[t]);
     if (win && ctx && ctx.build) track(P, now, 'win:' + ctx.build, 1);
     return R;
+  }
+
+  // ---------- 武器库 ----------
+  // 打过对应区域的 BOSS 解锁；等级用金币，星级用零件 + 蓝图
+  const WEAPON_UNLOCK = { rifle: null, shotgun: 'farm', sniper: 'highway', gatling: 'port', flamer: 'chem', railgun: 'city' };
+  const WEAPON_LV_MAX = 30, WEAPON_STAR_MAX = 5;
+  function weaponState(P, id) { return P.arsenal[id] || (P.arsenal[id] = { lv: 0, star: 0, bp: 0 }); }
+  function weaponUnlocked(P, id) {
+    const r = WEAPON_UNLOCK[id];
+    if (!r) return true;
+    const reg = REGIONS.find(x => x.id === r);
+    return !!(P.nodes[reg.bossId] && P.nodes[reg.bossId].clears > 0) || !!P.unlockedWeapons[id];
+  }
+  function weaponLvCost(lv) { return { coin: Math.ceil(3000 * Math.pow(1.32, lv) / 10) * 10 }; }
+  function weaponStarCost(star) { return { parts: 80 * (star + 1) * (star + 1), bp: 5 * (star + 1) }; }
+  function weaponMul(P, id) { const w = weaponState(P, id); return (1 + 0.04 * w.lv) * (1 + 0.15 * w.star); }
+  function weaponLvUp(P, id) {
+    const w = weaponState(P, id);
+    if (!weaponUnlocked(P, id) || w.lv >= WEAPON_LV_MAX) return false;
+    const c = weaponLvCost(w.lv);
+    if (P.coins < c.coin) return false;
+    P.coins -= c.coin; w.lv++;
+    return true;
+  }
+  function weaponStarUp(P, id) {
+    const w = weaponState(P, id);
+    if (!weaponUnlocked(P, id) || w.star >= WEAPON_STAR_MAX) return false;
+    const c = weaponStarCost(w.star);
+    if (P.parts < c.parts || w.bp < c.bp) return false;
+    P.parts -= c.parts; w.bp -= c.bp; w.star++;
+    return true;
+  }
+  function setWeapon(P, id) { if (weaponUnlocked(P, id)) P.weapon = id; }
+  // 随机给一把已解锁武器加蓝图
+  function giveBlueprints(P, n, rand, id) {
+    const ids = Object.keys(DATA.WEAPONS).filter(w => weaponUnlocked(P, w));
+    const w = id || ids[(rand() * ids.length) | 0];
+    weaponState(P, w).bp += n;
+    return w;
+  }
+
+  // ---------- 机库 ----------
+  const VEH_BUILD = { apc: { parts: 300, coin: 8000 }, heli: { parts: 900, coin: 25000 }, tank: { parts: 2000, coin: 70000 } };
+  const VEH_LV_MAX = 20;
+  function vehLvCost(lv) { return { parts: Math.ceil(50 * Math.pow(1.32, lv)), coin: Math.ceil(3000 * Math.pow(1.32, lv) / 10) * 10 }; }
+  function buildVehicle(P, id) {
+    const c = VEH_BUILD[id];
+    if (!c || P.garage[id] || P.parts < c.parts || P.coins < c.coin) return false;
+    P.parts -= c.parts; P.coins -= c.coin;
+    P.garage[id] = { lv: 0 };
+    if (!P.vehicle) P.vehicle = id;
+    return true;
+  }
+  function vehLvUp(P, id) {
+    const v = P.garage[id];
+    if (!v || v.lv >= VEH_LV_MAX) return false;
+    const c = vehLvCost(v.lv);
+    if (P.parts < c.parts || P.coins < c.coin) return false;
+    P.parts -= c.parts; P.coins -= c.coin; v.lv++;
+    return true;
+  }
+  function setVehicle(P, id) { if (!id || P.garage[id]) P.vehicle = id || ''; }
+  function useVehicle(P) { return P.vehicle && P.garage[P.vehicle] ? P.vehicle : ''; }
+
+  // ---------- 无尽深渊 ----------
+  function weekKey(now) {
+    const d = new Date(now);
+    const day = (d.getDay() + 6) % 7;            // 周一 = 0
+    const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day);
+    return localDate(mon.getTime());
+  }
+  function abyssOpen(P) { return P.cycle > 1 || regionOpen(P, REGIONS[1]); }
+  function abyssEnsure(P, now) {
+    const wk = weekKey(now);
+    if (P.abyss.week !== wk) { P.abyss.week = wk; P.abyss.weekBest = 0; P.abyss.claimed = 0; }
+    return P.abyss;
+  }
+  function abyssDiff(P) { return { level: 0, hp: +Math.pow(power(bonus(P)) / 1000, 0.25).toFixed(2), count: 1, wall: 1, reward: REGION_MUL[topRegionIdx(P)] }; }
+  function abyssSpecials(P) { return REGIONS.filter(r => regionOpen(P, r)).map(r => r.special); }
+
+  // ---------- 图鉴 ----------
+  const CODEX_TIERS = [100, 1000, 10000], CODEX_VS = [0.03, 0.06, 0.10];
+  function codexTier(n) { let t = 0; while (t < CODEX_TIERS.length && n >= CODEX_TIERS[t]) t++; return t; }
+  function codexVs(n) { const t = codexTier(n); return t ? CODEX_VS[t - 1] : 0; }
+
+  // ---------- 成就 ----------
+  const countLib = (P, region) => Object.keys(P.nodes).filter(id => P.nodes[id].stars > 0 && (!region || NODES[id].region === region)).length;
+  const ACH = [
+    { id: 'a_lib8',    t: '解放城郊农场全部 8 个据点', check: P => countLib(P, 'farm') >= 8, r: { tickets: 10 } },
+    { id: 'a_lib16',   t: '解放 16 个据点',            check: P => countLib(P) >= 16, r: { tickets: 15, chips: 30 } },
+    { id: 'a_lib40',   t: '解放全部 40 个据点',        check: P => countLib(P) >= 40, r: { tickets: 40, chips: 200 } },
+    { id: 'a_k1e5',    t: '累计击杀 10 万只',          check: P => P.stats.kills >= 1e5, r: { tickets: 10 } },
+    { id: 'a_k1e6',    t: '累计击杀 100 万只',         check: P => P.stats.kills >= 1e6, r: { tickets: 30, chips: 100 } },
+    { id: 'a_box50',   t: '开 50 次补给箱',            check: P => P.box.opened >= 50, r: { tickets: 10 } },
+    { id: 'a_gold',    t: '拿到第一件传说装备',        check: P => !!P.stats.goldItem, r: { tickets: 10 } },
+    { id: 'a_evo7',    t: '集齐 7 种进化',             check: P => Object.keys(P.codex.evos).length >= 7, r: { tickets: 20, chips: 50 } },
+    { id: 'a_abyss30', t: '深渊打到第 30 波',          check: P => P.abyss.best >= 30, r: { chips: 50 } },
+    { id: 'a_abyss45', t: '深渊打到第 45 波',          check: P => P.abyss.best >= 45, r: { chips: 150, tickets: 20 } },
+    { id: 'a_weap6',   t: '解锁全部 6 把主武器',       check: P => Object.keys(DATA.WEAPONS).every(w => weaponUnlocked(P, w)), r: { tickets: 30 } },
+    { id: 'a_star5',   t: '一把主武器升到 5 星',       check: P => Object.values(P.arsenal).some(w => w.star >= 5), r: { chips: 100 } },
+    { id: 'a_veh3',    t: '造齐 3 种载具',             check: P => Object.keys(VEH_BUILD).every(v => P.garage[v]), r: { tickets: 20 } },
+    { id: 'a_cx1e4',   t: '任意一种僵尸击杀 1 万只',   check: P => Object.values(P.codex.kills).some(n => n >= 1e4), r: { tickets: 10 } },
+    { id: 'a_cycle',   t: '完成一次轮回',              check: P => P.cycle >= 2, r: { tickets: 50, chips: 200 } },
+  ];
+  function claimAch(P, id) {
+    const a = ACH.find(x => x.id === id);
+    if (!a || P.ach[id] || !a.check(P)) return null;
+    P.ach[id] = true;
+    P.tickets += a.r.tickets || 0; P.chips += a.r.chips || 0;
+    return a.r;
+  }
+
+  // ---------- 轮回 ----------
+  // 打过市中心 BOSS 后可以轮回：地图重置、怪更强、每个据点多一个词条；基地全部保留，产出和奖励更多
+  const CYCLE_HP = 2.5, CYCLE_GAIN = 0.6;
+  const MODS = [
+    { id: 'fast',  name: '狂暴',   text: '僵尸移速 +20%',             mods: { speed: 1.2 } },
+    { id: 'elite', name: '精英潮', text: '精英数量 ×2',               mods: { elite: 2 } },
+    { id: 'fog',   name: '浓雾',   text: '射程 -20%',                 mods: { range: 0.8 } },
+    { id: 'armor', name: '装甲',   text: '子弹伤害 -25%',             mods: { el: { ballistic: 0.75 } } },
+    { id: 'swarm', name: '虫群',   text: '僵尸数量 +30%，血量 -15%',  mods: { count: 1.3, hp: 0.85 } },
+    { id: 'fire',  name: '阻燃',   text: '火焰和燃烧伤害 -30%',       mods: { el: { fire: 0.7, burn: 0.7 } } },
+  ];
+  function cycleGain(P) { return 1 + CYCLE_GAIN * (P.cycle - 1); }
+  function cycleHp(P) { return Math.pow(CYCLE_HP, P.cycle - 1); }
+  function nodeMod(P, id) {
+    if (P.cycle < 2) return null;
+    let h = 7;
+    const s = id + ':' + P.cycle;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return MODS[h % MODS.length];
+  }
+  // 显示用的推荐战力（轮回后按血量倍率换算）
+  function nodeRec(P, id) { return Math.round(NODES[id].rec * Math.pow(cycleHp(P), 1 / 1.3)); }
+  function canRebirth(P) { const b = REGIONS[REGIONS.length - 1].bossId; return !!(P.nodes[b] && P.nodes[b].clears > 0); }
+  function rebirth(P) {
+    if (!canRebirth(P)) return false;
+    // 解锁过的武器记下来，地图重置后不收回
+    for (const w of Object.keys(DATA.WEAPONS)) if (weaponUnlocked(P, w)) P.unlockedWeapons[w] = true;
+    P.cycle++;
+    P.nodes = {}; P.sieges = []; P.siegeNext = 0; P.lastCollect = 0;
+    return true;
+  }
+
+  // ---------- 开局参数（界面和模拟共用） ----------
+  function nodeGame(P, id) {
+    const n = NODES[id], region = REGIONS.find(r => r.id === n.region), md = nodeMod(P, id);
+    return { diff: { level: 0, hp: n.hp * (siegeOf(P, id) ? 1.15 : 1) * cycleHp(P), count: 1, wall: 1, reward: n.reward },
+      waves: n.waves, terrain: n.terrain, special: region.special, mods: md ? md.mods : null, weapon: P.weapon || 'rifle' };
+  }
+  function abyssGame(P) {
+    return { diff: abyssDiff(P), endless: true, specials: abyssSpecials(P), terrain: 'ruins', weapon: P.weapon || 'rifle' };
   }
 
   // ---------- 养成操作 ----------
@@ -636,11 +837,16 @@
     P.bag = P.bag.filter(it => ids.indexOf(it.id) < 0);
     const it = makeItem(P, rar + 1, rand);
     P.bag.push(it);
+    if (it.rar >= GOLD) P.stats.goldItem = true;
     return it;
   }
 
   const META = {
     RESEARCH, DEFENSE, SLOTS, AFFIX, REGIONS, NODES, BAG_MAX, ENH_MAX,
+    WEAPON_UNLOCK, WEAPON_LV_MAX, WEAPON_STAR_MAX, weaponState, weaponUnlocked, weaponLvCost, weaponStarCost, weaponMul, weaponLvUp, weaponStarUp, setWeapon, giveBlueprints,
+    VEH_BUILD, VEH_LV_MAX, vehLvCost, buildVehicle, vehLvUp, setVehicle, useVehicle,
+    weekKey, abyssOpen, abyssEnsure, abyssSpecials, abyssDiff, CODEX_TIERS, CODEX_VS, codexTier, codexVs, ACH, claimAch,
+    MODS, cycleGain, cycleHp, nodeMod, nodeRec, canRebirth, rebirth, REGION_MUL, nodeGame, abyssGame,
     PROD, COLLECT_CAP_H, SUPPLIES, SWEEP_COST, BOX_COST, TASKS,
     regionOpen, liberated, topRegionIdx, linkCount, nodeRate, pending, collect, updateSieges, siegeOf,
     sweepCost, canSweep, sweep, craft, useSupplies, boxFreeToday, openBox, localDate, dailyEnsure, track, taskReward, claimTask, claimBonus,

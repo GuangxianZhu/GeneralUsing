@@ -1,4 +1,4 @@
-# 无头浏览器测试：手机视口走一遍 基地 → 据点 → 战斗 → 结算 → 养成 → 补给 → 任务 → 区域 → 存档，截图
+# 无头浏览器测试：手机视口走一遍 基地 → 据点 → 战斗 → 结算 → 养成 → 补给 → 任务 → 区域 → 武器库 / 机库 → 深渊 → 后两个区域 → 成就图鉴 → 轮回 → 存档，截图
 # 用法：python3 tools/browser_test.py [截图目录]   （需要 playwright 和 chrome）
 import sys, pathlib, http.server, threading, functools
 from playwright.sync_api import sync_playwright
@@ -104,6 +104,72 @@ with sync_playwright() as p:
     pg.reload(); pg.wait_for_timeout(600)
     pg.tap('[data-act=resume]'); pg.wait_for_timeout(300)
     print('续玩:', pg.evaluate("[window.__zd.game.terrain, window.__zd.game.special, window.__zd.game.wave]"))
+    pg.evaluate(PAUSE); pg.tap('#btnGiveUp'); pg.wait_for_selector('#end.show'); pg.tap('#btnEndMenu'); pg.wait_for_timeout(200)
+
+    # 武器库 / 机库
+    pg.evaluate("Object.assign(window.__zd.P, {coins: 900000, parts: 5000}); window.__zd.P.arsenal.rifle = Object.assign(window.__zd.M.weaponState(window.__zd.P, 'rifle'), {bp: 12})")
+    pg.tap('#tabs [data-tab=grow]'); pg.wait_for_timeout(150)
+    pg.tap('[data-act=growTab][data-v=arm]'); pg.wait_for_timeout(150)
+    for _ in range(3): pg.tap('[data-act=wLv][data-id=rifle]'); pg.wait_for_timeout(60)
+    pg.tap('[data-act=wStar][data-id=rifle]'); pg.wait_for_timeout(100)
+    pg.screenshot(path=str(OUT / '10_armory.png'), full_page=True)
+    pg.tap('[data-act=wEquip][data-id=shotgun]'); pg.wait_for_timeout(100)
+    pg.tap('[data-act=growTab][data-v=veh]'); pg.wait_for_timeout(150)
+    pg.tap('[data-act=vBuild][data-id=apc]'); pg.wait_for_timeout(100)
+    pg.tap('[data-act=vLv][data-id=apc]'); pg.wait_for_timeout(100)
+    pg.screenshot(path=str(OUT / '11_hangar.png'))
+    print('武器库:', pg.evaluate("JSON.stringify({w: window.__zd.P.weapon, a: window.__zd.P.arsenal, g: window.__zd.P.garage, v: window.__zd.P.vehicle})"))
+
+    # 深渊：霰弹枪 + 装甲车
+    pg.tap('#tabs [data-tab=map]'); pg.wait_for_timeout(200)
+    pg.tap('[data-act=abyss]'); pg.wait_for_timeout(200)
+    pg.evaluate(FAST, 11); pg.wait_for_timeout(1500)
+    pg.screenshot(path=str(OUT / '12_abyss.png'))
+    print('深渊:', pg.evaluate("[window.__zd.game.endless, window.__zd.game.weaponId, window.__zd.game.vehicle && window.__zd.game.vehicle.id, window.__zd.game.wave, window.__zd.game.specials.join(',')]"))
+    pg.evaluate(PAUSE); pg.tap('#btnGiveUp'); pg.wait_for_selector('#end.show'); pg.wait_for_timeout(200)
+    pg.screenshot(path=str(OUT / '13_abyss_end.png'))
+    print('深渊结算:', pg.inner_text('#endKv').replace('\n', ' '))
+    pg.tap('#btnEndMenu'); pg.wait_for_timeout(200)
+
+    # 化工园区：喷火器 + 坦克 + 油桶
+    pg.evaluate("""() => { const P = window.__zd.P, M = window.__zd.M; P.nodes.p8 = { stars: 1, clears: 1 }; P.unlockedWeapons.flamer = true; P.unlockedWeapons.railgun = true;
+      M.setWeapon(P, 'flamer'); P.coins += 200000; P.parts += 5000; M.buildVehicle(P, 'tank'); M.buildVehicle(P, 'heli'); M.setVehicle(P, 'tank'); }""")
+    pg.tap('#tabs [data-tab=gear]'); pg.tap('#tabs [data-tab=map]'); pg.wait_for_timeout(150)
+    pg.evaluate("document.querySelector('[data-act=region][data-r=\"3\"]').click()"); pg.wait_for_timeout(200)
+    pg.tap('[data-act=start]'); pg.wait_for_timeout(200)
+    pg.evaluate(FAST, 3); pg.wait_for_timeout(1200)
+    pg.screenshot(path=str(OUT / '14_chem_flamer.png'))
+    pg.evaluate(PAUSE); pg.tap('#btnGiveUp'); pg.wait_for_selector('#end.show'); pg.tap('#btnEndMenu'); pg.wait_for_timeout(200)
+
+    # 市中心：电磁炮 + 直升机
+    pg.evaluate("() => { const P = window.__zd.P, M = window.__zd.M; P.nodes.k8 = { stars: 1, clears: 1 }; M.setWeapon(P, 'railgun'); M.setVehicle(P, 'heli'); }")
+    pg.tap('#tabs [data-tab=gear]'); pg.tap('#tabs [data-tab=map]'); pg.wait_for_timeout(150)
+    pg.evaluate("document.querySelector('[data-act=region][data-r=\"4\"]').click()"); pg.wait_for_timeout(200)
+    pg.screenshot(path=str(OUT / '15_city_map.png'))
+    pg.tap('[data-act=start]'); pg.wait_for_timeout(200)
+    pg.evaluate(FAST, 4); pg.wait_for_timeout(1000)
+    pg.screenshot(path=str(OUT / '16_city_rail.png'))
+    pg.evaluate(PAUSE); pg.tap('#btnGiveUp'); pg.wait_for_selector('#end.show'); pg.tap('#btnEndMenu'); pg.wait_for_timeout(200)
+
+    # 成就 / 图鉴
+    pg.tap('#tabs [data-tab=task]'); pg.wait_for_timeout(150)
+    pg.tap('[data-act=taskTab][data-v=ach]'); pg.wait_for_timeout(150)
+    pg.screenshot(path=str(OUT / '17_ach.png'))
+    n = pg.locator('[data-act=claimAch]:not([disabled])').count()
+    if n: pg.locator('[data-act=claimAch]:not([disabled])').first.tap(); pg.wait_for_timeout(150); pg.tap('#sheet [data-act=close]')
+    pg.tap('[data-act=taskTab][data-v=codex]'); pg.wait_for_timeout(150)
+    pg.screenshot(path=str(OUT / '18_codex.png'), full_page=True)
+    print('成就可领:', n, '已领:', pg.evaluate("Object.keys(window.__zd.P.ach).join(',')"))
+
+    # 轮回
+    pg.evaluate("window.__zd.P.nodes.m8 = { stars: 1, clears: 1 }")
+    pg.tap('#tabs [data-tab=map]'); pg.wait_for_timeout(200)
+    pg.tap('[data-act=rebirth]'); pg.wait_for_timeout(100); pg.tap('[data-act=rebirth]'); pg.wait_for_timeout(200)
+    pg.tap('#sheet [data-act=close]'); pg.wait_for_timeout(150)
+    pg.screenshot(path=str(OUT / '19_rebirth.png'))
+    print('轮回:', pg.evaluate("[window.__zd.P.cycle, Object.keys(window.__zd.P.nodes).length, window.__zd.M.nodeMod(window.__zd.P, 'f1').name]"), pg.inner_text('.card2 .kv2:has-text("轮回词条")'))
+    pg.tap('[data-act=start]'); pg.wait_for_timeout(200)
+    print('轮回局:', pg.evaluate("[window.__zd.game.diff.hp, JSON.stringify(window.__zd.game.mods)]"))
     pg.evaluate(PAUSE); pg.tap('#btnGiveUp'); pg.wait_for_selector('#end.show'); pg.tap('#btnEndMenu'); pg.wait_for_timeout(200)
 
     # 导出 → 导入
