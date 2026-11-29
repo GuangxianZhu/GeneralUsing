@@ -548,5 +548,26 @@
    "file": "ui_tex_canvas__187697521.png",
    "inset": 0.04
   }
+ ],
+ "boss_farm": [
+  "boss_farm__657939269.png"
+ ],
+ "boss_highway": [
+  "boss_highway__1209108825.png"
+ ],
+ "boss_port": [
+  "boss_port__2123407760.png"
+ ],
+ "boss_chem": [
+  "boss_chem__1261437571.png"
+ ],
+ "boss_city": [
+  "boss_city__87484341.png"
+ ],
+ "ui_title": [
+  "ui_title__940309005.png"
+ ],
+ "ui_title_wide": [
+  "ui_title_wide__169906990.png"
  ]
 }

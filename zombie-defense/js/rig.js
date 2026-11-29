@@ -95,7 +95,10 @@
         white: tinted(cv, '#ffffff', 0.85), ice: tinted(cv, '#bfefff', 0.4), char: tinted(cv, '#140c08', 0.85),
       };
     }
-    return { def, W, H, order: order.filter(n => parts[n]), parts };
+    const ord = order.filter(n => parts[n]);
+    const swapped = ord.slice(), iL = swapped.indexOf('legL'), iR = swapped.indexOf('legR');
+    if (iL >= 0 && iR >= 0) { swapped[iL] = 'legR'; swapped[iR] = 'legL'; }
+    return { def, W, H, order: ord, orderSwap: swapped, parts };
   }
 
   // ---------------------------------------------------------------- 姿势
@@ -116,15 +119,24 @@
       rt.y = -(A.bob || 0.04) * H * (0.5 + 0.5 * s);
       rt.r = (A.sway || 4) * DEG * Math.sin(ph * 0.5);
     } else if (d.type !== 'static') {
-      const lift = A.lift || 0.03, lr = (A.legRot || 6) * DEG;
-      const lL = Math.max(0, s), lR = Math.max(0, -s);
-      if (T.legL) { T.legL.y = -lift * H * lL; T.legL.sy = 1 - lift * 1.6 * lL; T.legL.r = lr * s * 0.5; }
-      if (T.legR) { T.legR.y = -lift * H * lR; T.legR.sy = 1 - lift * 1.6 * lR; T.legR.r = lr * s * 0.5; }
+      // 两条腿差半圈交替迈步。俯视斜前方看：往前（朝镜头）的腿显得长、脚往下；往后的腿显得短、脚往上；
+      // 往前迈的那半圈脚离地（抬起、膝盖往外一点），往后蹬的那半圈脚踩地
+      const lift = A.lift || 0.03, lr = (A.legRot || 6) * DEG, str = A.stride !== undefined ? A.stride : (d.type === 'quad' ? 0.2 : 0.18);
+      for (const [n, p, v, side] of [['legL', s, c, 1], ['legR', -s, -c, -1]]) {
+        const t = T[n];
+        if (!t) continue;
+        const up = Math.max(0, v);
+        t.sy = 1 + str * p - lift * 1.2 * up;
+        t.y = -lift * H * up;
+        t.r = side * lr * 0.6 * up;
+      }
+      T.swap = s > 0;                 // 左腿在前：左腿画在右腿上面
       rt.y = -(A.bob || 0.015) * H * (0.5 - 0.5 * Math.cos(2 * ph));
       rt.r = (A.sway || 3) * DEG * s * 0.5;
-      const sw = (A.armSwing || 0) * DEG;
-      if (T.armL) T.armL.r = -sw * s;
-      if (T.armR) T.armR.r = -sw * s;
+      // 手臂和对侧的腿同步：右腿往前时左臂往前
+      const sw = (A.armSwing || 0) * DEG, ast = str * 0.6;
+      if (T.armL) { T.armL.r = -sw * s; T.armL.sy = 1 - ast * s; }
+      if (T.armR) { T.armR.r = -sw * s; T.armR.sy = 1 + ast * s; }
       if (T.head) T.head.r = (A.headTilt || 0) * DEG * Math.sin(ph + 0.6);
     }
 
@@ -178,7 +190,7 @@
     ctx.scale(rt.sx, rt.sy);
     ctx.translate(-hp[0], -hp[1]);
     const a0 = opt.alpha == null ? 1 : opt.alpha;
-    for (const n of b.order) {
+    for (const n of (T.swap ? b.orderSwap : b.order)) {
       const p = b.parts[n], t = T[n];
       ctx.save();
       ctx.translate(p.pv[0] + t.x, p.pv[1] + t.y);

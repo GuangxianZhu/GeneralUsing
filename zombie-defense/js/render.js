@@ -34,6 +34,21 @@
     spitter: ['z_walker_woman', '#9a6a3a', 0.45, 'walker'],
     drowner: ['z_walker_farmer', '#2f8f8a', 0.5, 'walker'],
   };
+  // 区域专属 BOSS：按这一波的特色怪认区域；自由挑战没有特色怪，按波数轮换
+  const BOSS = { dog: ['boss_farm', '农场屠夫'], rammer: ['boss_highway', '重装撞击者'], drowner: ['boss_port', '锚链巨尸'], toxic: ['boss_chem', '毒罐巨人'], spitter: ['boss_city', '实验体'] };
+  const BOSS_ORDER = ['dog', 'rammer', 'drowner', 'toxic', 'spitter'];
+  function bossOf(g) {
+    const sp = g.specialAt ? g.specialAt(g.wave) : g.special;
+    const k = BOSS[sp] ? sp : BOSS_ORDER[Math.floor(g.wave / 10) % BOSS_ORDER.length];
+    return { id: BOSS[k][0], name: BOSS[k][1] };
+  }
+  // 怪叫声：出场时按概率叫一声，平时随机挑场上一只低吼
+  const Z_SND = { walker: 'z_walker', runner: 'z_runner', shield: 'z_walker', flyer: 'z_flyer', bloater: 'z_bloater', dog: 'z_dog', rammer: 'z_rammer', drowner: 'z_drowner', toxic: 'z_toxic', spitter: 'z_spitter' };
+  const SPAWN_P = { walker: 0.2, runner: 0.45, shield: 0.12, flyer: 0.4, bloater: 0.8, dog: 0.6, rammer: 0, drowner: 1, toxic: 0.5, spitter: 0.5 };
+  // 环境底噪和偶尔一声，按地形
+  const AMB = { plain: ['amb_wind'], fog: ['amb_wind'], rain: ['amb_rain'], bridge: ['amb_wind', 'amb_waves'], night: ['amb_wind', 'amb_night'], snow: ['amb_snow'],
+    highway: ['amb_wind'], dock: ['amb_waves', 'amb_wind'], chemical: ['amb_hum'], ruins: ['amb_wind', 'amb_fire'] };
+  const AMB_ONE = { plain: 'crow', fog: 'crow', night: 'owl', bridge: 'gull', dock: 'gull', chemical: 'drip', ruins: 'far_boom', highway: 'far_boom', snow: 'crow' };
   const HERO_ART = { rifle: 'hero', shotgun: 'hero_shotgun', sniper: 'hero_sniper', gatling: 'hero_gatling', flamer: 'hero_flamer', railgun: 'hero_railgun' };
   const BG_ART = { plain: 'bg_plain', fog: 'bg_plain', night: 'bg_plain', rain: 'bg_rain', bridge: 'bg_bridge', snow: 'bg_snow', highway: 'bg_highway', dock: 'bg_dock', chemical: 'bg_chemical', ruins: 'bg_ruins' };
   const BG_STAND_IN = { highway: 'bg_plain', dock: 'bg_bridge', chemical: 'bg_plain', ruins: 'bg_plain' };
@@ -69,13 +84,16 @@
   }
 
   // 数字图集：把 0-9 . K M 预先画好，伤害数字用 drawImage 拼，比 fillText 快很多
+  // 按 2 倍尺寸画、画的时候缩一半（高分屏不糊）；字体 DY 加载好以后重建一次
+  const NUM_FONT = '"DY", "Arial Black", "Helvetica Neue", Arial, sans-serif';
   function buildAtlas(size, fill, stroke) {
+    const R = 2, sz = size * R;
     const chars = '0123456789.KM';
     const c = document.createElement('canvas');
     const x = c.getContext('2d');
-    const font = `900 ${size}px "Arial Black", "Helvetica Neue", Arial, sans-serif`;
+    const font = `${sz}px ${NUM_FONT}`;
     x.font = font;
-    const pad = Math.ceil(size * 0.12);
+    const pad = Math.ceil(sz * 0.2);
     const glyphs = {};
     let cur = 0;
     for (const ch of chars) {
@@ -83,25 +101,35 @@
       glyphs[ch] = { sx: cur, w };
       cur += w;
     }
-    const h = Math.ceil(size * 1.3) + pad * 2;
+    const h = Math.ceil(sz * 1.3) + pad * 2;
     c.width = cur; c.height = h;
     x.font = font; x.textBaseline = 'middle'; x.lineJoin = 'round';
-    x.lineWidth = Math.max(3, size * 0.16); x.strokeStyle = stroke; x.fillStyle = fill;
+    let fs = fill;
+    if (Array.isArray(fill)) {                       // 竖向渐变
+      fs = x.createLinearGradient(0, h / 2 - sz * 0.5, 0, h / 2 + sz * 0.5);
+      fill.forEach((col, i) => fs.addColorStop(i / (fill.length - 1), col));
+    }
+    x.lineWidth = Math.max(5, sz * 0.2); x.strokeStyle = stroke; x.fillStyle = fs;
     for (const ch of chars) {
       const g = glyphs[ch];
       x.strokeText(ch, g.sx + pad, h / 2);
       x.fillText(ch, g.sx + pad, h / 2);
     }
-    return { canvas: c, glyphs, h, pad };
+    return { canvas: c, glyphs, h, pad, R };
   }
 
   function createRenderer(canvas) {
     const ctx = canvas.getContext('2d', { alpha: false });
-    const atlases = [
-      buildAtlas(26, '#ffffff', '#1a1a1a'),   // 普通
-      buildAtlas(38, '#ff4a3d', '#2a0505'),   // 暴击
-      buildAtlas(20, '#ffb066', '#2a1405'),   // 燃烧
-    ];
+    let atlases = [];
+    function buildAtlases() {
+      atlases = [
+        buildAtlas(26, ['#ffffff', '#ffffff', '#c9cdd2'], '#16130c'),          // 普通
+        buildAtlas(38, ['#fff3a0', '#ffb02e', '#ff3a22'], '#2a0505'),          // 暴击
+        buildAtlas(20, ['#ffe0b0', '#ff9a3c'], '#2a1405'),                     // 燃烧
+      ];
+    }
+    buildAtlases();
+    if (document.fonts && document.fonts.load) document.fonts.load('40px DY').then(f => { if (f && f.length) buildAtlases(); }).catch(() => {});
     let view = { H: 1280, scale: 1, ox: 0, oy: 0, dpr: 1 };
     let bg = null, bgKey = '';
     let K = 1, TX = 0, TY = 0;   // 当前帧的基础变换（游戏单位 → 画布像素）
@@ -114,8 +142,12 @@
     const padCd = {}, padFire = {};
     let tankShotT = -9;
     let lastShots = 0, lastLevel = 1, sparksLeft = 0, lastWall = 0, lowWarned = false, apcRun = false;
+    let lastWave = 0, banner = null;   // 波次横幅
     let S = null;   // 音效（ZD_AUDIO），没开就是 null
-    const snd = (n, k) => { if (S) S.play(n, k); };
+    const snd = (n, k, pan) => { if (S) S.play(n, k, pan); };
+    const panOf = x => (x / W - 0.5) * 1.4;
+    let Amb = null;   // 环境音（暂停、选卡时也响），没开就是 null
+    let heard = new WeakSet(), groanT = 1.5, ambT = 5, bossStepT = 0, hbT = 0;
     const SHOT = { rifle: 'shot_rifle', shotgun: 'shot_shotgun', sniper: 'shot_sniper', gatling: 'shot_gatling', railgun: 'shot_rail' };
     function reset(g) {
       G = g; lastT = g.time; AS = new WeakMap(); seen = new WeakSet();
@@ -123,6 +155,9 @@
       for (const k in padCd) delete padCd[k];
       for (const k in padFire) delete padFire[k];
       lastShots = g.shots || 0; lastLevel = g.level; lastWall = g.wallHp; lowWarned = false; apcRun = false;
+      lastWave = g.time < 1 ? 0 : g.wave; banner = null;
+      heard = new WeakSet(); for (const e of g.enemies) heard.add(e);   // 读档时场上已有的怪不再叫
+      groanT = 1.5; ambT = 4 + Math.random() * 6; bossStepT = 0; hbT = 0;
       for (const k in g.fx) for (const o of g.fx[k]) seen.add(o);
       g.dead.length = 0;
     }
@@ -287,6 +322,11 @@
         const list = ENEMY_ART[e.type];
         const id = list ? list[e.uid % list.length] : null;
         let b = id && A.has(id) ? A.rig(id) : null, draw = b ? b.def.draw : 0;
+        if (e.boss) {                   // BOSS 专属图：画多高按 rigs.js 的 draw（整只的高度），不跟半径走
+          const bi = s.boss || (s.boss = bossOf(G));
+          const bb = A.has(bi.id) ? A.rig(bi.id) : null;
+          if (bb) { b = bb; draw = bb.def.draw * e.def.r / e.r; }
+        }
         const si = STAND_IN[e.type];
         if (!b && si && !(id && A.has(id))) {
           b = A.rig(si[0], [si[1], si[2]]);
@@ -358,7 +398,19 @@
       if (g !== G) reset(g);
       dt = Math.max(0, Math.min(0.1, g.time - lastT)); lastT = g.time;
       const D = g.dead;
-      if (D.length) { for (let i = Math.max(0, D.length - 40); i < D.length; i++) onDeath(D[i]); D.length = 0; snd('death'); }
+      if (D.length) {
+        const kinds = { shot: 0, blast: 0, ice: 0, burn: 0 };
+        let big = 0, px = 0;
+        for (let i = Math.max(0, D.length - 40); i < D.length; i++) {
+          const e = D[i]; onDeath(e); kinds[deathKind(e.lastDmg)]++; px = e.x;
+          if (e.boss) big = 2; else if (e.elite && !big) big = 1;
+        }
+        D.length = 0;
+        let k = 'shot';
+        for (const x in kinds) if (kinds[x] > kinds[k]) k = x;
+        snd(k === 'shot' ? 'death' : 'death_' + k, 1, panOf(px));
+        if (big === 2) { snd('boss_die'); if (S) S.vibe([120, 60, 220]); } else if (big) snd('death_big', 1, panOf(px));
+      }
       const F = g.fx;
       for (const o of F.booms) if (!seen.has(o)) {
         seen.add(o); onBoom(o);
@@ -374,6 +426,22 @@
       for (const o of F.planes) if (!seen.has(o)) { seen.add(o); snd('jet'); }
       for (const o of F.shells) if (!seen.has(o)) { seen.add(o); snd(o.kind === 'tank' ? 'cannon' : 'launch'); if (o.kind === 'tank') tankShotT = g.time; }
       if (g.level > lastLevel) { part('fx_levelup', 0, g.heroX, g.heroY - 40, { s0: 80, s1: 320, T: 0.7, add: true }); lastLevel = g.level; snd('levelup'); if (S) S.vibe(15); }
+      // 新的一波：横幅；BOSS 波换红色警报
+      if (g.wave !== lastWave) {
+        lastWave = g.wave;
+        if (!g.stress && g.wave > 0) {
+          const L = g.spawnList || [];
+          const boss = L.some(o => o.boss), elite = !boss && L.some(o => o.elite), last = !g.endless && g.wave === g.waves;
+          banner = {
+            t0: g.time, T: boss ? 2.8 : 1.7, boss,
+            title: boss ? 'BOSS 来袭' : g.endless ? `深渊 · 第 ${g.wave} 波` : `第 ${g.wave} 波`,
+            sub: boss ? bossOf(g).name : last ? '最后一波' : elite ? '精英出现' : '',
+            hot: boss || last || elite,
+          };
+          snd(boss ? 'siren' : last || elite ? 'wave_big' : 'wave');
+          if (boss && S) S.vibe([90, 60, 90, 60, 90]);
+        }
+      }
       // 城墙挨打：声音 + 大伤害时震动
       if (g.wallHp < lastWall - 0.01) {
         const k = (lastWall - g.wallHp) / g.wallMax;
@@ -382,6 +450,12 @@
         if (S && !lowWarned && g.wallHp / g.wallMax < 0.25) { lowWarned = true; S.vibe([60, 40, 60]); }
       }
       lastWall = g.wallHp;
+      if (S && !g.stress) monsterSounds(g);
+      if (Amb && !g.stress) {
+        for (const n of (AMB[g.terrain] || AMB.plain)) Amb.loop(n, true);
+        let alive = 0; for (const e of g.enemies) if (e.alive) alive++;
+        Amb.loop('amb_horde', true, Math.min(1, alive / 60));
+      }
       const V = g.vehicle;
       if (S) {
         S.loop('flame', g.flameT > 0 && g.weapon.kind === 'flame');
@@ -411,19 +485,55 @@
       pickups = pickups.filter(p => p.t < p.T);
     }
 
+    function monsterSounds(g) {
+      let alive = 0, pick = null, boss = null;
+      for (const e of g.enemies) {
+        if (!e.alive) continue;
+        alive++;
+        if (!heard.has(e)) {           // 刚出场
+          heard.add(e);
+          if (e.boss) { snd('boss_roar'); S.vibe([60, 40, 140]); }
+          else if (Math.random() < (SPAWN_P[e.type] || 0)) snd(Z_SND[e.type] || 'z_walker', 1, panOf(e.x));
+        }
+        if (e.y > 0 && Math.random() * alive < 1) pick = e;   // 蓄水池抽样：随机挑一只在场上的
+        if (e.boss && e.y > 0) boss = e;
+        const st = AS.get(e);
+        if (!st) continue;
+        if (e.charging && !st.chg) { st.chg = true; snd('z_rammer', 1, panOf(e.x)); }   // 撞车尸开始冲
+        if (e.hitT !== st.chit) {      // 子弹打在盾上
+          if (st.chit !== undefined && e.type === 'shield' && e.lastDmg === 'ballistic') snd('clang', 1, panOf(e.x));
+          st.chit = e.hitT;
+        }
+      }
+      groanT -= dt;
+      if (groanT <= 0 && pick) { snd(Z_SND[pick.type] || 'z_walker', 1, panOf(pick.x)); groanT = (0.8 + Math.random() * 1.8) / Math.min(3, 1 + alive / 25); }
+      bossStepT -= dt;
+      if (boss && bossStepT <= 0 && !(boss.frozenT > 0 || boss.stunT > 0)) { snd('boss_step', 1, panOf(boss.x)); bossStepT = 0.65; }
+      const hp = g.wallHp / g.wallMax;
+      hbT -= dt;
+      if (hp > 0 && hp < 0.3 && hbT <= 0) { snd('heartbeat'); hbT = hp < 0.15 ? 0.72 : 1.05; }
+      ambT -= dt;
+      if (ambT <= 0) { const n = AMB_ONE[g.terrain]; if (n) snd(n, 1, (Math.random() - 0.5) * 1.6); ambT = 7 + Math.random() * 12; }
+    }
+
     // ---------------------------------------------------------------- 主绘制
     function drawNum(n, alpha) {
-      const At = atlases[n.style];
+      const At = atlases[n.style], R = At.R;
       const s = n.s;
+      // 刚出来时放大再回弹，暴击更大还抖一下
+      const age = n.T - n.t, crit = n.style === 1;
+      const pop = age < 0.14 ? 1 + (crit ? 0.9 : 0.35) * (1 - age / 0.14) : 1;
+      const k = pop / R;
+      const jx = crit && age < 0.25 ? (Math.random() - 0.5) * 6 * (1 - age / 0.25) : 0;
       let tw = 0;
       for (let i = 0; i < s.length; i++) tw += At.glyphs[s[i]].w - At.pad * 2;
-      let x = n.x - tw / 2 - At.pad;
-      const y = n.y - At.h / 2;
+      let x = n.x + jx - (tw / 2 + At.pad) * k;
+      const y = n.y - At.h / 2 * k;
       ctx.globalAlpha = alpha;
       for (let i = 0; i < s.length; i++) {
         const gl = At.glyphs[s[i]];
-        ctx.drawImage(At.canvas, gl.sx, 0, gl.w, At.h, x, y, gl.w, At.h);
-        x += gl.w - At.pad * 2;
+        ctx.drawImage(At.canvas, gl.sx, 0, gl.w, At.h, x, y, gl.w * k, At.h * k);
+        x += (gl.w - At.pad * 2) * k;
       }
     }
 
@@ -432,6 +542,7 @@
       const want = !(info && info.art === false);
       if (want !== artOn) { artOn = want; bgKey = ''; G = null; }
       S = (info && info.sfx) || null;
+      Amb = (info && info.amb) || null;
       step(g);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = '#111'; ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -491,7 +602,56 @@
       ctx.globalAlpha = 1;
 
       ctx.restore();
+      drawAlarm(g);
+      base();
+      drawBanner(g);
       if (info !== null) drawHud(g, info);
+    }
+
+    // 城墙危急 / BOSS 来袭：屏幕四周一圈红光，一闪一闪
+    function drawAlarm(g) {
+      let a = 0;
+      const hp = g.wallHp / g.wallMax;
+      if (!g.stress && hp > 0 && hp < 0.3 && g.state !== 'lose') {
+        const k = (0.3 - hp) / 0.3;
+        a = (0.22 + 0.3 * k) * (0.65 + 0.35 * Math.sin(g.time * (hp < 0.15 ? 9 : 5.5)));
+      }
+      if (banner && banner.boss) {
+        const t = g.time - banner.t0, f = Math.min(1, (banner.T - t) / 0.6);
+        a = Math.max(a, 0.5 * f * (0.5 + 0.5 * Math.sin(t * 11)));
+      }
+      if (a < 0.01) return;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const cw = canvas.width, ch = canvas.height;
+      const gr = ctx.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.5, cw / 2, ch / 2, Math.hypot(cw, ch) * 0.6);
+      gr.addColorStop(0, 'rgba(190,0,0,0)'); gr.addColorStop(1, `rgba(200,12,0,${a.toFixed(3)})`);
+      ctx.fillStyle = gr; ctx.fillRect(0, 0, cw, ch);
+    }
+
+    // 波次横幅：从左边滑进来，停一会儿，往右滑走
+    function drawBanner(g) {
+      if (!banner) return;
+      const t = g.time - banner.t0, T = banner.T;
+      if (t < 0 || t > T) { banner = null; return; }
+      const inT = 0.22, outT = 0.24;
+      const e = t < inT ? 1 - t / inT : t > T - outT ? -(t - (T - outT)) / outT : 0;
+      const slide = Math.sign(e) * e * e * W;
+      const b = banner, y = view.H * 0.3, h = b.boss ? 116 : b.sub ? 92 : 74;
+      ctx.save(); ctx.translate(slide, 0);
+      ctx.globalAlpha = 0.94;
+      plate(-20, y - h / 2, W + 40, h, 'dark', b.boss ? 'rgba(160,24,12,0.72)' : 'rgba(46,50,36,0.7)', b.boss ? 'rgba(54,4,2,0.94)' : 'rgba(10,11,8,0.94)');
+      ctx.globalAlpha = 1;
+      const sc = b.boss ? '#e03a22' : '#e5b52c';
+      hazard(-20, y - h / 2 - 9, W + 40, 9, sc); hazard(-20, y + h / 2, W + 40, 9, sc);
+      ctx.textBaseline = 'middle';
+      const ty = b.sub ? y - 14 : y;
+      // 标题落下来时放大回弹
+      const pop = t < inT + 0.12 ? 1 + 0.25 * Math.max(0, 1 - (t - inT * 0.5) / 0.2) : 1;
+      ctx.save(); ctx.translate(W / 2, ty); ctx.scale(pop, pop);
+      label(b.title, 0, 0, b.boss ? 54 : 44, b.boss ? '#ffe6da' : '#f0e8c8');
+      ctx.restore();
+      if (b.sub) label(b.sub, W / 2, y + (b.boss ? 30 : 26), b.boss ? 26 : 22, b.boss ? '#ffd34a' : b.hot ? '#ffcb4a' : '#c9c4ab');
+      ctx.restore();
     }
 
     // 收集起来统一用 lighter 混合画，减少切换
@@ -656,7 +816,7 @@
       }
       const H = s.draw * e.r / d.r, sc = H / b.H;
       let x = e.x;
-      const foot = e.y + e.r - (e.fly ? 28 : 0);
+      const foot = e.y + e.r - (e.fly ? 28 : 0) + (e.boss && s.boss ? e.r * 0.35 : 0);   // BOSS 图脚底淡，往下压一点踩到影子上
       if (e.stunT > 0) x += (Math.random() - 0.5) * 4;
       const flash = hit * 0.7, freeze = e.frozenT > 0 ? 0.85 : 0;
       if (lod) {
@@ -1345,10 +1505,10 @@
       ctx.fillStyle = 'rgba(255,255,230,0.16)'; ctx.fillRect(x, y, w, 1.5);
       ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x, y + h - 2, w, 2);
     }
-    function hazard(x, y, w, h) {       // 黄黑斜条
+    function hazard(x, y, w, h, c) {    // 黄黑斜条（c 换条纹颜色）
       ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
       ctx.fillStyle = '#18190f'; ctx.fillRect(x, y, w, h);
-      ctx.fillStyle = '#e5b52c';
+      ctx.fillStyle = c || '#e5b52c';
       for (let i = x - h; i < x + w + h; i += 22) {
         ctx.beginPath(); ctx.moveTo(i, y + h); ctx.lineTo(i + 11, y + h); ctx.lineTo(i + 11 + h, y); ctx.lineTo(i + h, y); ctx.closePath(); ctx.fill();
       }
@@ -1421,6 +1581,17 @@
       plate(10, 52, 60, 30, 'yellow', 'rgba(255,236,160,0.35)', 'rgba(150,90,0,0.55)');
       ctx.strokeStyle = '#1a1203'; ctx.lineWidth = 2; ctx.strokeRect(10, 52, 60, 30);
       hudFont(19); ctx.textAlign = 'center'; ctx.fillStyle = '#221a06'; ctx.fillText(`Lv ${g.level}`, 40, 68);
+      // BOSS 血条：顶栏下面一条红钢板
+      let boss = null;
+      for (const e of g.enemies) if (e.boss && e.alive) { boss = e; break; }
+      if (boss) {
+        const by0 = 100, st = stOf(boss), name = (st.boss || (st.boss = bossOf(g))).name;
+        plate(16, by0, W - 32, 38, 'dark', 'rgba(140,22,12,0.7)', 'rgba(40,4,2,0.92)');
+        ctx.strokeStyle = 'rgba(10,2,1,0.95)'; ctx.lineWidth = 2; ctx.strokeRect(16, by0, W - 32, 38);
+        hudFont(20); const nw = ctx.measureText(name).width;
+        label(name, 28, by0 + 19, 20, '#ffd9c8', 'left');
+        groove(40 + nw, by0 + 12, W - 64 - nw, 14, Math.max(0, boss.hp / boss.maxHp), '#ff7a4a', '#8a1a10');
+      }
       // 底部：城墙血条钢板
       const hp = Math.max(0, g.wallHp / g.wallMax), by = H - 62;
       plate(44, by - 8, W - 88, 44, 'steel', 'rgba(110,118,88,0.55)', 'rgba(24,26,19,0.8)');

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icon-192.png">
 <title>尸潮防线 · 角色切件编辑器</title>
 <style>
   :root { --bg:#16181b; --panel:#202328; --line:#30343a; --text:#e6e6e6; --dim:#9aa0a6; --acc:#ffb13b; }
@@ -86,14 +87,15 @@ try {
 
 const NAMES = { z_walker_farmer:'行尸·农民', z_walker_worker:'行尸·工人', z_walker_woman:'行尸·女性', z_runner:'疾跑者',
   z_shield:'持盾僵尸', z_bloater:'肥尸', z_dog:'疯狗', z_flyer:'飞行尸', z_rammer:'撞车尸', z_drowner:'水鬼', z_toxic:'毒尸', z_spitter:'狙击尸',
-  hero:'英雄·步枪', hero_shotgun:'英雄·霰弹枪', hero_sniper:'英雄·狙击枪', hero_gatling:'英雄·加特林', hero_flamer:'英雄·喷火器', hero_railgun:'英雄·电磁炮' };
+  hero:'英雄·步枪', hero_shotgun:'英雄·霰弹枪', hero_sniper:'英雄·狙击枪', hero_gatling:'英雄·加特林', hero_flamer:'英雄·喷火器', hero_railgun:'英雄·电磁炮',
+  boss_farm:'BOSS·农场屠夫', boss_highway:'BOSS·重装撞击者', boss_port:'BOSS·锚链巨尸', boss_chem:'BOSS·毒罐巨人', boss_city:'BOSS·实验体' };
 const CUT_LABEL = { neck:'脖子', sh:'手臂上沿', hip:'胯（腿上沿）', armBot:'手臂下沿', tx0:'躯干左边', tx1:'躯干右边', split:'两腿分界' };
 const CUT_COLOR = { neck:'#ffd400', sh:'#ff8a00', armBot:'#ff8a00', hip:'#00d8ff', tx0:'#ff4fc8', tx1:'#ff4fc8', split:'#2cff7a' };
 const CUT_KEYS = { humanoid:['neck','sh','hip','armBot','tx0','tx1','split'], quad:['neck','hip','split'], winged:['tx0','tx1'], static:[], shooter:['hip'] };
 const PIVOT_LABEL = { muzzle:'枪口', waist:'腰', head:'头', armL:'左臂', armR:'右臂', legL:'左腿', legR:'右腿' };
 const PART_COLOR = { head:'#ffd400', torso:'#7aa2ff', armL:'#ff4fc8', armR:'#c86bff', legL:'#2cff7a', legR:'#00d8ff', upper:'#7aa2ff', legs:'#2cff7a' };
 const ANIM_RANGE = {
-  freq:[0.3,5,0.05,'步频（圈/秒）'], lift:[0,0.12,0.002,'抬腿'], legRot:[0,25,0.5,'腿摆角°'], armSwing:[0,40,0.5,'手臂摆角°'],
+  freq:[0.3,5,0.05,'步频（圈/秒）'], lift:[0,0.12,0.002,'抬腿'], stride:[0,0.25,0.005,'步幅（腿前后伸缩）'], legRot:[0,25,0.5,'腿摆角°'], armSwing:[0,40,0.5,'手臂摆角°'],
   bob:[0,0.08,0.002,'身体起伏'], sway:[0,15,0.5,'身体左右摆°'], headTilt:[0,20,0.5,'头摆角°'], lunge:[0,0.2,0.005,'攻击前扑'],
   armRaise:[0,120,1,'攻击抬手°'], flap:[0,60,1,'扇翅角°'], recoil:[0,0.15,0.005,'后坐'], kick:[0,15,0.5,'后坐上跳°'],
 };
@@ -154,6 +156,7 @@ function buildSliders() {
   if (!keys.length) cb.innerHTML = '<div class="cap">这个角色整张图一起动，不切件。</div>';
   for (const k of keys) slider(cb, CUT_LABEL[k], d.cut[k], 0, 1, 0.001, v => { d.cut[k] = v; rebuild(cur); saveDraft(); });
   const ab = $('animBox'); ab.innerHTML = '';
+  if ((d.type === 'humanoid' || d.type === 'quad') && d.anim.stride === undefined) d.anim.stride = d.type === 'quad' ? 0.2 : 0.18;
   for (const k of Object.keys(d.anim)) {
     const R = ANIM_RANGE[k] || [0, 1, 0.01, k];
     slider(ab, R[3], d.anim[k], R[0], R[1], R[2], v => { d.anim[k] = v; saveDraft(); });

@@ -24,7 +24,9 @@ with sync_playwright() as p:
     pg = ctx.new_page()
     pg.on('pageerror', lambda e: errors.append(str(e)))
     pg.on('console', lambda m: m.type == 'error' and errors.append(m.text))
-    pg.goto(URL); pg.wait_for_timeout(600)
+    pg.goto(URL); pg.wait_for_timeout(1500)
+    pg.screenshot(path=str(OUT / '00_title.png'))
+    pg.tap('#title'); pg.wait_for_timeout(600)
     pg.screenshot(path=str(OUT / '0_map.png'))
 
     # 第一个据点：手动选一张卡
@@ -55,7 +57,7 @@ with sync_playwright() as p:
     pg.tap('#tabs [data-tab=supply]'); pg.wait_for_timeout(200)
     pg.tap('[data-act=craft][data-id=medkit]'); pg.tap('[data-act=craft][data-id=ammo]'); pg.wait_for_timeout(100)
     pg.tap('[data-act=boxFree]'); pg.wait_for_timeout(200); pg.tap('#sheet [data-act=close]'); pg.wait_for_timeout(100)
-    pg.tap('[data-act=box][data-n="10"]'); pg.wait_for_timeout(300)
+    pg.tap('[data-act=box][data-n="10"]'); pg.wait_for_timeout(1600)
     pg.screenshot(path=str(OUT / '4_box.png'))
     pg.tap('#sheet [data-act=close]'); pg.wait_for_timeout(100)
     print('补给:', pg.evaluate("JSON.stringify({sup: window.__zd.P.supplies, box: window.__zd.P.box, bag: window.__zd.P.bag.length, t: window.__zd.P.tickets})"))

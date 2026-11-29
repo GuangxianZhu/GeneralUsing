@@ -9,7 +9,7 @@
 3. 设置页里定期「复制存档」存到备忘录
 4. 设置页可以开关：贴图画面（关掉换回几何画法，旧手机卡的时候用）、音效、震动
 
-音效跟随手机静音键。震动在安卓上随战斗触发；iPhone 只在点卡牌等点击操作时有触感。
+音效跟随手机静音键。震动在安卓上随战斗触发；iPhone 只在点卡牌等点击操作时有触感。打开先是标题画面，点一下进基地（同一个标签页里自动刷新不再显示）。
 
 ## 在电脑上玩
 
@@ -25,6 +25,8 @@
 - 击杀拿经验，升级三选一：学新技能，或者强化已有技能
 - 普通据点 10 波，BOSS 据点和自由挑战 20 波，无尽深渊不限波数
 - 精英（橙圈）击杀额外三选一，保底蓝卡；BOSS（红圈）两次，保底紫卡
+- 每波开始有横幅；BOSS 波拉警报，顶部出 BOSS 血条。每个区域有专属 BOSS：城郊农场「农场屠夫」、高速公路「重装撞击者」、港口「锚链巨尸」、化工园区「毒罐巨人」、市中心「实验体」；深渊和自由挑战按特色怪或波数轮换
+- 城墙低于 30%：屏幕四周红光闪烁，伴随心跳声
 - 切后台、锁屏自动暂停并存档，回基地点「继续上局」
 - 自动选卡可以指定流派：均衡 / 枪械流 / 爆炸流 / 电冰流
 
@@ -156,6 +158,7 @@ tools/art_post.py      挑中的原图 → 游戏贴图（抠图、去底、无�
 tools/rig_auto.py      自动估计角色切件线和英雄枪口，写 assets/rigs.js
 tools/asset_index.js   扫描 assets/ 和 assets/ui/ 生成两份清单：node tools/asset_index.js（加减贴图后必须跑）
 tools/font_subset.py   重裁界面字体：python3 tools/font_subset.py <SmileySans-Oblique.ttf>
+tools/audio_levels.py  量音效响度、算音量倍率：python3 tools/audio_levels.py [--write]（新声音倍率先写 1，--write 按老声音中位数填）
 ```
 
 ## 规则
@@ -165,5 +168,7 @@ tools/font_subset.py   重裁界面字体：python3 tools/font_subset.py <Smiley
 - 深渊：2 倍速下一局 2~5 分钟（`node tools/abyss.js`）
 - 界面新增了文字（js/*.js、index.html）就重跑 `tools/font_subset.py`，没裁进去的字会退回系统字体
 - css/game.css 里 url() 相对 css/ 目录；JS 往 CSS 变量里塞图片地址要写成绝对地址
+- 新音效加进 `js/audio.js` 的 `SFX` 表（`[最短间隔秒, 音量倍率, 函数]`），倍率先写 1，跑 `tools/audio_levels.py --write`；BOSS、警报这类比中位数大一点，环境里偶尔一声小一半
+- 环境底噪在 `LOOP` 表里（`amb_*`），平均响度对齐到 0.04 左右；地形对应哪些底噪见 `render.js` 的 `AMB`、`AMB_ONE`
 - 存档 key：`zd_profile_v2`（局外）、`zd_run_v1`（进行中的一局）、`zd_settings_v1`；存档结构变了就升版本并写迁移
 - 网址加 `?stress=1` 进性能压测；加 `?dev=1` 打开开发面板（各技能 DPS、跳波、加选卡、城墙无敌）

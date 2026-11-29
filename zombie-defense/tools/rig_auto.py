@@ -24,12 +24,13 @@ CHARS = {
     'z_dog': 'quad', 'z_flyer': 'winged', 'hero': 'shooter',
     'z_rammer': 'humanoid', 'z_drowner': 'humanoid', 'z_toxic': 'humanoid', 'z_spitter': 'humanoid',
     'hero_shotgun': 'shooter', 'hero_sniper': 'shooter', 'hero_gatling': 'shooter', 'hero_flamer': 'shooter', 'hero_railgun': 'shooter',
+    'boss_farm': 'humanoid', 'boss_highway': 'humanoid', 'boss_port': 'humanoid', 'boss_chem': 'humanoid', 'boss_city': 'humanoid',
 }
 
 # 动画参数默认值（编辑器里可调）
 ANIM = {
-    'humanoid': dict(freq=1.4, lift=0.035, legRot=6, armSwing=9, bob=0.015, sway=3, headTilt=4, lunge=0.06, armRaise=55),
-    'quad':     dict(freq=3.2, lift=0.06, legRot=10, armSwing=0, bob=0.03, sway=2, headTilt=6, lunge=0.1, armRaise=0),
+    'humanoid': dict(freq=1.4, lift=0.035, stride=0.18, legRot=6, armSwing=9, bob=0.015, sway=3, headTilt=4, lunge=0.06, armRaise=55),
+    'quad':     dict(freq=3.2, lift=0.06, stride=0.2, legRot=10, armSwing=0, bob=0.03, sway=2, headTilt=6, lunge=0.1, armRaise=0),
     'winged':   dict(freq=3.0, flap=24, bob=0.04, sway=4, lunge=0.08),
     'static':   dict(recoil=0.04),
     'shooter':  dict(recoil=0.05, kick=4),
@@ -41,6 +42,12 @@ OVERRIDE = {
     'z_rammer': dict(freq=1.5, armSwing=5, sway=4),
     'z_toxic': dict(freq=1.2, sway=4),
     'z_spitter': dict(freq=1.2, armSwing=6, lunge=0.03, armRaise=20),
+    # BOSS：步子慢而沉，身体晃得大
+    'boss_farm': dict(stride=0.14, freq=0.8, lift=0.03, legRot=7, armSwing=10, bob=0.022, sway=5, lunge=0.08, armRaise=70),
+    'boss_highway': dict(stride=0.14, freq=0.85, lift=0.03, legRot=6, armSwing=6, bob=0.02, sway=6, lunge=0.1, armRaise=40),
+    'boss_port': dict(stride=0.14, freq=0.75, lift=0.03, legRot=6, armSwing=12, bob=0.024, sway=7, lunge=0.07, armRaise=60),
+    'boss_chem': dict(stride=0.14, freq=0.85, lift=0.03, legRot=7, armSwing=8, bob=0.02, sway=5, lunge=0.06, armRaise=50),
+    'boss_city': dict(stride=0.14, freq=0.9, lift=0.035, legRot=8, armSwing=12, bob=0.02, sway=4, lunge=0.1, armRaise=75),
 }
 
 

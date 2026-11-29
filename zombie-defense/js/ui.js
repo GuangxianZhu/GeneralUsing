@@ -76,10 +76,12 @@
     renderBase();
   }
 
+  let prevRes = null;   // 上次显示的资源数，涨了就让那一格跳一下
   function renderBase() {
     const now = Date.now();
-    $('resLine').innerHTML = [['ui_res_coin', '金币', P.coins], ['ui_res_chip', '芯片', P.chips], ['ui_res_parts', '零件', P.parts], ['ui_res_fuel', '燃料', P.fuel], ['ui_res_ticket', '补给券', P.tickets]]
-      .map(([id, k, v]) => `<span>${ico(id, k)}${fmt(v)}</span>`).join('');
+    const res = [['ui_res_coin', '金币', P.coins], ['ui_res_chip', '芯片', P.chips], ['ui_res_parts', '零件', P.parts], ['ui_res_fuel', '燃料', P.fuel], ['ui_res_ticket', '补给券', P.tickets]];
+    $('resLine').innerHTML = res.map(([id, k, v], i) => `<span class="${prevRes && v > prevRes[i] ? 'bump' : ''}">${ico(id, k)}${fmt(v)}</span>`).join('');
+    prevRes = res.map(r => r[2]);
     $('rPow').innerHTML = (UI_IMG.ui_res_power ? ico('ui_res_power', '战力') : '战力 ') + fmt(myPower());
     const d = M.dailyEnsure(P, now);
     const taskDot = d.tasks.some(t => !t.claimed && t.prog >= t.goal) || (!d.bonus && d.tasks.every(t => t.claimed)) || achReady();
@@ -106,9 +108,65 @@
     if (!t) return;
     tab = t.dataset.tab; importArmed = false; rebirthArmed = false;
     $('page').scrollTop = 0;
-    renderBase();
+    renderBase(); pageEnter();
   };
-  $('btnSet').onclick = () => { tab = 'set'; importArmed = false; $('page').scrollTop = 0; renderBase(); };
+  $('btnSet').onclick = () => { tab = 'set'; importArmed = false; $('page').scrollTop = 0; renderBase(); pageEnter(); };
+  function pageEnter() { const pg = $('page'); pg.classList.remove('enter'); void pg.offsetWidth; pg.classList.add('enter'); }
+
+  // ---------- 界面动效 ----------
+  // 刚升级 / 领取的那一行亮一下
+  function flash(sel, box) {
+    const el = document.querySelector(sel), row = el && (box ? el.closest(box) : el);
+    if (row) { row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); }
+  }
+  // 列表一行行滑进来
+  function reveal(els, step, t0) { [...els].forEach((el, i) => { el.classList.add('rev'); el.style.animationDelay = ((t0 || 0) + i * (step || 0.06)).toFixed(2) + 's'; }); }
+  // "+1,234" 这种数字从 0 滚到目标值，边滚边响
+  function rollNums(root, delay) {
+    for (const el of root.querySelectorAll('.kv2 > span:last-child, .kv > b')) {
+      if (el.children.length) continue;
+      const m = /^\+([\d,]+)(.*)$/.exec(el.textContent);
+      if (!m) continue;
+      const to = +m[1].replace(/,/g, ''), tail = m[2];
+      if (!(to > 0)) continue;
+      el.textContent = '+0' + tail;
+      const t0 = performance.now() + (delay || 0) * 1000, T = Math.min(900, 350 + to.toString().length * 70);
+      const tick = now => {
+        if (!el.isConnected) return;
+        const k = Math.max(0, Math.min(1, (now - t0) / T));
+        el.textContent = '+' + fmt(Math.round(to * (1 - Math.pow(1 - k, 3)))) + tail;
+        if (k > 0 && k < 1) AUD.play('coin_tick');
+        if (k < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+  }
+  // 点到灰掉的按钮：抖一下 + 闷响（disabled 的按钮收不到 click，按下抬起自己判断）
+  let downAt = null;
+  document.addEventListener('pointerdown', e => { const b = e.target.closest('button:disabled'); downAt = b ? { b, x: e.clientX, y: e.clientY } : null; }, true);
+  document.addEventListener('pointerup', e => {
+    if (!downAt || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 10) { downAt = null; return; }
+    const b = downAt.b; downAt = null;
+    if (!b.disabled || !b.isConnected) return;
+    AUD.unlock(); AUD.play('ui_deny');
+    b.classList.remove('deny'); void b.offsetWidth; b.classList.add('deny');
+  }, true);
+  // 点按钮的声音：结果要看成没成功的（升级、领取、开箱）在各自的处理里放
+  const ACT_SND = { node: 'ui_tab', region: 'ui_tab', growTab: 'ui_tab', taskTab: 'ui_tab', siegeGo: 'ui_tab', item: 'ui_open',
+    start: 'ui_start', free: 'ui_start', abyss: 'ui_start', resume: 'ui_start',
+    wEquip: 'ui_equip', vEquip: 'ui_equip', autoEquip: 'ui_equip', equip: 'ui_equip', unequip: 'ui_equip', salvageLow: 'ui_salvage', salvage: 'ui_salvage' };
+  const ACT_LATER = { up: 1, wLv: 1, wStar: 1, vBuild: 1, vLv: 1, craft: 1, enhance: 1, merge: 1, collect: 1, claim: 1, claimAch: 1, claimBonus: 1, box: 1, boxFree: 1, sweep: 1 };
+  document.addEventListener('click', e => {
+    const el = e.target.closest('button, [data-act], [data-tab], [data-sact], #hudBtns > div');
+    if (!el || el.closest('#title')) return;
+    AUD.unlock();
+    const act = el.dataset.act;
+    if (el.dataset.tab || el.id === 'btnSet') { AUD.play('ui_tab'); return; }
+    if (el.id === 'btnReroll') { AUD.play('card_flip'); return; }
+    if (el.id === 'btnAgain') { AUD.play('ui_start'); return; }
+    if (act && ACT_LATER[act]) return;
+    AUD.play(ACT_SND[act] || 'ui_click');
+  }, true);
 
   // ---------- 地图 ----------
   function runLabel(run) {
@@ -423,6 +481,30 @@
     $('sheetBody').innerHTML = `<div class="big" style="font-size:24px">${title}</div>` + lines.map(l => `<div class="kv2">${l}</div>`).join('') +
       '<button class="alt" data-act="close">好</button>';
     show('sheet', true);
+    reveal($('sheetBody').querySelectorAll('.kv2'), 0.06, 0.12);
+    rollNums($('sheetBody'), 0.2);
+  }
+
+  // 开补给箱：箱子抖 → 炸开发光（颜色看开到的最好品质）→ 东西一行行出来
+  function openBox(out) {
+    const rarOf = r => r.kind === 'item' ? r.item.rar : r.kind === 'bp' ? 2 : 0;
+    const best = Math.max(0, ...out.map(rarOf));
+    $('sheetBody').innerHTML = `<div class="boxOpen r${best}"><div class="rays"></div><div class="glow"></div>
+      ${UI_IMG.ui_box ? `<img class="boxImg shake" src="${uimg('ui_box')}" alt="">` : '<div class="boxPh shake"></div>'}</div><div class="boxList"></div>`;
+    show('sheet', true);
+    AUD.play('box_shake');
+    setTimeout(() => {
+      const bo = $('sheetBody').querySelector('.boxOpen');
+      if (!bo || !$('sheet').classList.contains('show')) return;
+      bo.classList.add('open');
+      AUD.play('box_open', best); AUD.vibe(best >= 3 ? [30, 40, 70] : 20);
+      const list = $('sheetBody').querySelector('.boxList');
+      list.innerHTML = `<div class="big" style="font-size:24px;margin-top:0">补给箱 ×${out.length}</div>` +
+        out.map(r => { const k = rarOf(r); return `<div class="kv2${k >= 3 ? ' hi' : ''}" style="--hc:${k >= 3 ? RARITY[k].color + '40' : 'transparent'}">${boxLine(r)}</div>`; }).join('') +
+        '<button class="alt" data-act="close">好</button>';
+      reveal(list.querySelectorAll('.kv2'), out.length > 5 ? 0.07 : 0.12, 0.1);
+      rollNums(list, 0.2);
+    }, 640);
   }
   const itemLine = it => `<span style="color:${rarColor(it.rar)};font-weight:700">${esc(itemName(it))}</span><span>${M.mainText(it)}</span>`;
 
@@ -434,10 +516,12 @@
     if (act === 'close') { show('sheet', false); renderBase(); return; }
     if (act === 'equip') M.equip(P, id);
     else if (act === 'unequip') M.unequip(P, b.dataset.k);
-    else if (act === 'enhance') { M.enhance(P, id); saveP(); renderBase(); openItem(id); return; }
+    else if (act === 'enhance') { const ok = M.enhance(P, id); saveP(); renderBase(); openItem(id); AUD.play(ok ? 'ui_up' : 'ui_deny'); if (ok) flash('#sheetBody .bigico'); return; }
     else if (act === 'salvage') M.salvage(P, [id]);
     saveP(); show('sheet', false); renderBase();
   };
+
+  function upOk(sel, box) { AUD.play('ui_up'); AUD.vibe(8); flash(sel, box); }
 
   // ---------- 补给：补给站 + 补给箱 ----------
   function pageSupply() {
@@ -551,11 +635,12 @@
     else if (act === 'free') startFree();
     else if (act === 'resume') resumeRun();
     else if (act === 'collect') {
-      const g = M.collect(P, now); saveP(); renderBase();
+      const g = M.collect(P, now); saveP(); renderBase(); AUD.play('ui_claim');
       openRewards('前哨产出', ['coin', 'parts', 'fuel', 'chips'].filter(k => g[k] > 0).map(k => `<span>${PRODN[k]}</span><span>+${fmt(g[k])}</span>`));
     }
     else if (act === 'sweep') {
       const R = M.sweep(P, selNode, now); saveP(); renderBase();
+      AUD.play(R ? 'ui_claim' : 'ui_deny');
       if (R) openRewards('扫荡 ' + M.NODES[selNode].name, [`<span>金币</span><span>+${fmt(R.coins + R.salvaged)}</span>`, `<span>芯片</span><span>+${R.chips}</span>`]
         .concat(R.bp ? [`<span>蓝图 · ${WEAPONS[R.bp.w].name}</span><span>+${R.bp.n}</span>`] : []).concat(R.items.map(itemLine)));
     }
@@ -568,36 +653,37 @@
       if (M.rebirth(P)) { saveP(); del(KEY_RUN); selNode = null; regionIdx = 0; renderBase(); openRewards(`第 ${P.cycle} 轮回`, ['<span>地图</span><span>已重置，从城郊农场重新开始</span>', `<span>怪物血量</span><span>×${M.cycleHp(P).toFixed(2)}</span>`, `<span>永久加成</span><span>伤害 +${20 * (P.cycle - 1)}%、城墙 +${10 * (P.cycle - 1)}%</span>`, `<span>产出 / 金币</span><span>×${M.cycleGain(P).toFixed(1)}</span>`]); }
     }
     else if (act === 'wEquip') { M.setWeapon(P, b.dataset.id); saveP(); renderBase(); }
-    else if (act === 'wLv') { if (M.weaponLvUp(P, b.dataset.id)) { saveP(); renderBase(); } }
-    else if (act === 'wStar') { if (M.weaponStarUp(P, b.dataset.id)) { saveP(); renderBase(); } }
-    else if (act === 'vBuild') { if (M.buildVehicle(P, b.dataset.id)) { saveP(); renderBase(); } }
+    else if (act === 'wLv') { if (M.weaponLvUp(P, b.dataset.id)) { saveP(); renderBase(); upOk(`[data-act=wLv][data-id="${b.dataset.id}"]`, '.card2'); } else AUD.play('ui_deny'); }
+    else if (act === 'wStar') { if (M.weaponStarUp(P, b.dataset.id)) { saveP(); renderBase(); upOk(`[data-act=wStar][data-id="${b.dataset.id}"]`, '.card2'); } else AUD.play('ui_deny'); }
+    else if (act === 'vBuild') { if (M.buildVehicle(P, b.dataset.id)) { saveP(); renderBase(); upOk(`[data-act=vLv][data-id="${b.dataset.id}"]`, '.card2'); } else AUD.play('ui_deny'); }
     else if (act === 'vEquip') { M.setVehicle(P, b.dataset.id); saveP(); renderBase(); }
-    else if (act === 'vLv') { if (M.vehLvUp(P, b.dataset.id)) { saveP(); renderBase(); } }
+    else if (act === 'vLv') { if (M.vehLvUp(P, b.dataset.id)) { saveP(); renderBase(); upOk(`[data-act=vLv][data-id="${b.dataset.id}"]`, '.card2'); } else AUD.play('ui_deny'); }
     else if (act === 'claimAch') {
-      const r = M.claimAch(P, b.dataset.id); saveP(); renderBase();
+      const r = M.claimAch(P, b.dataset.id); saveP(); renderBase(); AUD.play(r ? 'ui_claim' : 'ui_deny');
       if (r) openRewards('成就达成', [r.tickets ? `<span>补给券</span><span>+${r.tickets}</span>` : '', r.chips ? `<span>芯片</span><span>+${r.chips}</span>` : ''].filter(Boolean));
     }
     else if (act === 'up') {
       const t = b.dataset.t, def = (t === 'research' ? M.RESEARCH : M.DEFENSE).find(d => d.id === b.dataset.id);
-      if (M.upgrade(P, def, t)) { saveP(); renderBase(); }
+      if (M.upgrade(P, def, t)) { saveP(); renderBase(); upOk(`[data-act=up][data-id="${def.id}"]`, '.up'); } else AUD.play('ui_deny');
     }
-    else if (act === 'craft') { if (M.craft(P, b.dataset.id)) { saveP(); renderBase(); } }
+    else if (act === 'craft') { if (M.craft(P, b.dataset.id)) { saveP(); renderBase(); upOk(`[data-act=craft][data-id="${b.dataset.id}"]`, '.up'); } else AUD.play('ui_deny'); }
     else if (act === 'boxFree' || act === 'box') {
       const n = act === 'boxFree' ? 1 : +b.dataset.n, out = [];
       for (let i = 0; i < n; i++) { const r = M.openBox(P, now, Math.random, act === 'boxFree'); if (r) out.push(r); }
       saveP(); renderBase();
-      if (out.length) openRewards(`补给箱 ×${out.length}`, out.map(boxLine));
+      if (out.length) openBox(out);
     }
-    else if (act === 'claim') { if (M.claimTask(P, now, +b.dataset.i)) { saveP(); renderBase(); } }
+    else if (act === 'claim') { if (M.claimTask(P, now, +b.dataset.i)) { saveP(); renderBase(); AUD.play('ui_claim'); flash(`[data-act=claim][data-i="${b.dataset.i}"]`, '.up'); } else AUD.play('ui_deny'); }
     else if (act === 'claimBonus') {
-      const r = M.claimBonus(P, now); saveP(); renderBase();
+      const r = M.claimBonus(P, now); saveP(); renderBase(); AUD.play(r ? 'ui_claim' : 'ui_deny');
       if (r) openRewards('今日任务全部完成', [`<span>补给券</span><span>+${r.tickets + r.streakBonus}${r.streakBonus ? '（含连续 7 天奖励）' : ''}</span>`, `<span>芯片</span><span>+${r.chips}</span>`]);
     }
     else if (act === 'item') openItem(+b.dataset.id);
     else if (act === 'autoEquip') { M.autoEquip(P); saveP(); renderBase(); }
     else if (act === 'merge') {
-      for (let r = 0; r < DATA.GOLD; r++) while (M.mergeOnce(P, r)) { /* 合到不能合 */ }
-      saveP(); renderBase();
+      let n = 0;
+      for (let r = 0; r < DATA.GOLD; r++) while (M.mergeOnce(P, r)) n++;
+      saveP(); renderBase(); AUD.play(n ? 'ui_up' : 'ui_deny');
     }
     else if (act === 'salvageLow') { M.salvage(P, P.bag.filter(it => it.rar < 2 && !M.isEquipped(P, it)).map(it => it.id)); saveP(); renderBase(); }
     else if (act === 'copy') {
@@ -813,6 +899,7 @@
     $('btnReroll').disabled = game.rerolls <= 0;
     $('btnReroll').textContent = `刷新卡牌（剩 ${game.rerolls} 次）`;
     show('cards', true);
+    [0, 80, 160].forEach(ms => setTimeout(() => AUD.play('card_flip'), ms));
     if (settings.auto) startAutoPick(); else { clearTimeout(autoTimer); $('autoBar').firstElementChild.style.width = '0'; }
   }
 
@@ -885,6 +972,10 @@
     }
     if (c && c.supplies && c.supplies.length) kv.push(['补给', c.supplies.map(id => M.SUPPLIES.find(x => x.id === id).name).join('、')]);
     $('endKv').innerHTML = kv.map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('');
+    const et = $('endTitle'); et.classList.remove('stamp'); void et.offsetWidth; et.classList.add('stamp');
+    setTimeout(() => AUD.play('stamp'), 220);
+    reveal($('endKv').children, 0.05, 0.3);
+    rollNums($('endKv'), 0.5);
     let loot = '';
     if (R && (R.items.length || R.salvaged)) {
       loot = '<div style="margin-top:10px;font-size:14px;color:#aaa">掉落</div>' + R.items.map(it =>
@@ -941,7 +1032,7 @@
       if ((game.state === 'win' || game.state === 'lose') && !ended) endRun();
       devTick(raw);
       const live = !paused && !ended && game.state === 'run';
-      renderer.draw(game, { fps: (settings.fps || game.stress) ? fps : 0, art: settings.art, sfx: live ? AUD : null });
+      renderer.draw(game, { fps: (settings.fps || game.stress) ? fps : 0, art: settings.art, sfx: live ? AUD : null, amb: !ended && !game.stress ? AUD : null });
       saveT += raw; sideT += raw;
       if (sideOk) updateSides();
       if (saveT > 3) { saveT = 0; if (!paused) saveRun(); }
@@ -966,6 +1057,21 @@
   // 音效：手机要在第一次点击时解锁
   AUD.set(settings);
   document.addEventListener('pointerdown', () => AUD.unlock(), true);
+
+  // 标题画面：每次打开显示一次（同一个标签页里自动刷新不再显示），点一下进基地，顺便解锁声音
+  const titleEl = $('title');
+  if (UI_IMG.ui_title) titleEl.style.setProperty('--tbg', `url("${new URL('assets/ui/ui_title.webp', location.href).href}")`);
+  if (UI_IMG.ui_title_wide) titleEl.style.setProperty('--tbgw', `url("${new URL('assets/ui/ui_title_wide.webp', location.href).href}")`);
+  let titleSeen = false;
+  try { titleSeen = sessionStorage.getItem('zd_title') === '1'; } catch (e) { /* 无痕模式 */ }
+  if (!stressMode && !titleSeen) show('title', true);
+  titleEl.onclick = () => {
+    if (titleEl.classList.contains('out')) return;
+    AUD.unlock(); AUD.play('ui_start'); AUD.vibe(15);
+    try { sessionStorage.setItem('zd_title', '1'); } catch (e) { /* ignore */ }
+    titleEl.classList.add('out');
+    setTimeout(() => { show('title', false); titleEl.classList.remove('out'); }, 450);
+  };
 
   if (stressMode) {
     show('base', false);

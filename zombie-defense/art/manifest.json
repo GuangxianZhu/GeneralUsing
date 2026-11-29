@@ -38,7 +38,8 @@
     "tile_hv": "上下左右无缝",
     "full": "满幅，只缩放",
     "keywhite": "白底按和纯白的色差抠图（rembg 把浅色主体抠掉时用）",
-    "flat": "满幅纹理去掉大块明暗起伏，只留细节并加强（配合 tile_hv）"
+    "flat": "满幅纹理去掉大块明暗起伏，只留细节并加强（配合 tile_hv）",
+    "solid": "配合 cutout：半透明的地方压成不透明（生成图里淡成白色的腿脚）"
   },
   "items": [
     {
@@ -2869,6 +2870,139 @@
       ],
       "n": 4,
       "prompt": "Dirty olive green military canvas fabric, coarse visible weave, worn patches, dirt stains, rich surface detail."
+    },
+    {
+      "id": "boss_farm",
+      "name": "BOSS·农场屠夫",
+      "pri": "P1",
+      "group": "enemy",
+      "style": "char",
+      "view": "front_high",
+      "post": [
+        "cutout",
+        "solid"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 288,
+      "draw": 280,
+      "prompt": "A towering hulking zombie butcher from a farm, far bigger than a man, massive hunched muscular torso with grey-green rotting skin, a filthy blood-stained leather apron over torn denim overalls, a rusty meat cleaver in one huge hand, a broken pitchfork shaft stuck through its shoulder, small sunken eyes, heavy stomping walk toward the camera."
+    },
+    {
+      "id": "boss_highway",
+      "name": "BOSS·重装撞击者",
+      "pri": "P1",
+      "group": "enemy",
+      "style": "char",
+      "view": "front_high",
+      "post": [
+        "cutout",
+        "solid"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 288,
+      "draw": 280,
+      "prompt": "A colossal zombie wearing improvised armor made of crushed car doors and a dented truck bumper strapped across its chest with seat belts, a bent road sign tied on as a shoulder plate, shards of broken glass in its grey skin, huge hunched shoulders and lowered head, charging toward the camera."
+    },
+    {
+      "id": "boss_port",
+      "name": "BOSS·锚链巨尸",
+      "pri": "P1",
+      "group": "enemy",
+      "style": "char",
+      "view": "front_high",
+      "post": [
+        "cutout",
+        "solid"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 288,
+      "draw": 280,
+      "prompt": "A gigantic waterlogged drowned zombie dock worker, bloated pale blue-grey skin covered in barnacles and strands of seaweed, a heavy rusty ship anchor chain wrapped around both arms, a torn faded orange life vest, dripping wet, lumbering toward the camera."
+    },
+    {
+      "id": "boss_chem",
+      "name": "BOSS·毒罐巨人",
+      "pri": "P1",
+      "group": "enemy",
+      "style": "char",
+      "view": "front_high",
+      "post": [
+        "cutout",
+        "solid"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 288,
+      "draw": 280,
+      "prompt": "A huge mutated zombie in a torn yellow hazmat suit, a cracked gas mask fused to its face, two leaking steel chemical tanks strapped to its back with glowing toxic green fluid dripping down, swollen arms with green blistered skin, walking toward the camera."
+    },
+    {
+      "id": "boss_city",
+      "name": "BOSS·实验体",
+      "pri": "P1",
+      "group": "enemy",
+      "style": "char",
+      "view": "front_high",
+      "post": [
+        "cutout",
+        "solid"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 288,
+      "draw": 280,
+      "prompt": "A massive mutated soldier zombie, an escaped military experiment, shreds of black tactical body armor and a broken helmet on a swollen body with exposed red muscle, bony spikes growing out of the shoulders, one arm grotesquely enlarged into a huge heavy claw, pale glowing eyes, striding toward the camera."
+    },
+    {
+      "id": "ui_title",
+      "name": "标题画面（竖屏）",
+      "pri": "P1",
+      "group": "ui",
+      "style": "scene",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        768,
+        1536
+      ],
+      "px": [
+        540,
+        1080
+      ],
+      "prompt": "Seen from behind and above a fortified barricade wall of sandbags, concrete blocks and barbed wire at night, with a mounted heavy machine gun on it, looking out over a ruined highway packed with a vast endless horde of zombies stretching to the horizon, burning wrecked cars, drifting smoke, searchlight beams, a dark red stormy sky; the upper third of the image is dark empty sky, the bottom is the dark top of the wall."
+    },
+    {
+      "id": "ui_title_wide",
+      "name": "标题画面（横屏）",
+      "pri": "P1",
+      "group": "ui",
+      "style": "scene",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1536,
+        864
+      ],
+      "px": [
+        1280,
+        720
+      ],
+      "prompt": "Seen from behind and above a fortified barricade wall of sandbags, concrete blocks and barbed wire at night, with a mounted heavy machine gun on it, looking out over a ruined highway packed with a vast endless horde of zombies stretching to the horizon, burning wrecked cars, drifting smoke, searchlight beams, a dark red stormy sky; the left third of the image is darker and calm."
     }
   ]
 }

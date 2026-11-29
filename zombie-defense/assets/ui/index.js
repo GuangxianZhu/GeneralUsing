@@ -55,6 +55,8 @@
  "ui_tex_paper":1,
  "ui_tex_steel":1,
  "ui_tex_yellow":1,
+ "ui_title":1,
+ "ui_title_wide":1,
  "ui_v_apc":1,
  "ui_v_heli":1,
  "ui_v_tank":1,

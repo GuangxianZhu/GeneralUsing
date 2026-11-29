@@ -123,6 +123,8 @@ def process(it, src, crop=None, flip=False, inset=0):
             a = defringe_white(np.concatenate([rgb, alpha], -1))
         else:
             a = defringe_white(to_f(rembg_cut(img), 'RGBA'))
+        if 'solid' in post:               # 生成图里淡成白色的腿脚：半透明的地方压成不透明（颜色已按白底反解过）
+            a[..., 3] = levels(a[..., 3], 0.08, 0.4)
         if 'tile_h' in post:          # 横条：上下裁到内容，左右做无缝
             rows = np.nonzero(a[..., 3].max(axis=1) > 0.04)[0]
             if len(rows):
