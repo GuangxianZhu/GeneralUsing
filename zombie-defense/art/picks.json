@@ -583,5 +583,62 @@
  ],
  "st_core": [
   "st_core__1887740586.png"
+ ],
+ "ui_b_hq": [
+  "ui_b_hq__141917267.png"
+ ],
+ "ui_b_lab": [
+  "ui_b_lab__402436684.png"
+ ],
+ "ui_b_workshop": [
+  "ui_b_workshop__590649032.png"
+ ],
+ "ui_b_armory": [
+  "ui_b_armory__1337673536.png"
+ ],
+ "ui_b_hangar": [
+  "ui_b_hangar__22368115.png"
+ ],
+ "ui_b_depot": [
+  "ui_b_depot__406028641.png"
+ ],
+ "ui_b_gen": [
+  "ui_b_gen__327621759.png"
+ ],
+ "ui_b_store": [
+  "ui_b_store__1854600115.png"
+ ],
+ "ui_nav_base": [
+  "ui_nav_base__1080289588.png"
+ ],
+ "ui_nav_gear": [
+  "ui_nav_gear__1096317689.png"
+ ],
+ "ui_nav_go": [
+  "ui_nav_go__1773634947.png"
+ ],
+ "ui_nav_people": [
+  "ui_nav_people__96661767.png"
+ ],
+ "ui_nav_task": [
+  "ui_nav_task__1449898977.png"
+ ],
+ "ui_e_abyss": [
+  "ui_e_abyss__1232224678.png"
+ ],
+ "ui_e_free": [
+  "ui_e_free__69327724.png"
+ ],
+ "ui_empty_bag": [
+  "ui_empty_bag__285537389.png"
+ ],
+ "ui_base_ground": [
+  "ui_base_ground__1290523518.png"
+ ],
+ "ui_hero": [
+  "ui_hero__112198543.png"
+ ],
+ "ui_empty_people": [
+  "ui_empty_people__1194071245.png"
  ]
 }

@@ -185,6 +185,25 @@ summary { font-family: var(--dy); font-weight: 400; font-size: 21px; color: var(
 .tile.hq { color: #221a06; text-shadow: 0 1px 0 rgba(255, 240, 180, 0.6); background: var(--plate-yellow); border-color: #2a1e05;
   box-shadow: inset 0 2px 0 rgba(255, 245, 190, 0.75), inset 0 -3px 0 rgba(110, 60, 0, 0.75), 0 3px 0 #120d03; }
 .tile.hq .tl { font-weight: 700; }
+.tile.pic { background: linear-gradient(rgba(40, 44, 32, 0.3), rgba(8, 9, 6, 0.6)); background-blend-mode: normal; }
+.tile.pic .timg { filter: drop-shadow(0 5px 4px rgba(0, 0, 0, 0.7)); }
+.tile.pic .tcap { background: rgba(8, 9, 6, 0.78); color: var(--ink); text-shadow: 0 1px 0 #000; }
+.tile.pic .tl { color: var(--yellow); font-weight: 400; font-family: var(--dy); }
+.tile.pic.hq { background: linear-gradient(rgba(255, 203, 74, 0.28), rgba(120, 70, 0, 0.35)); border-color: var(--yellow); box-shadow: 0 0 12px rgba(255, 203, 74, 0.45), 0 3px 0 #050604; }
+.bmap.gnd .btiles { box-shadow: 0 0 0 3px #0a0b08, 0 6px 14px rgba(0, 0, 0, 0.6); }
+.bmap.gnd .tile.empty { background: rgba(8, 9, 6, 0.35); border-color: rgba(255, 203, 74, 0.6); }
+.bmap.gnd .tile.lock { color: #b9b9a4; text-shadow: 0 1px 0 #000; }
+.bpic, .bitem .bsw.pic { filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.7)); }
+.banner { border-bottom: 2px solid #0a0b08; }
+.dslot { background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--q) 35%, #23251f), #15160f 78%); box-shadow: inset 0 1px 0 rgba(255, 255, 230, 0.12), 0 3px 0 rgba(0, 0, 0, 0.5); }
+.dslot img { filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.7)); }
+.dslot em { background: rgba(0, 0, 0, 0.65); color: var(--ink); }
+.dslot.none em { color: var(--khaki); }
+.dslot .enh { font-family: var(--dy); color: var(--yellow); text-shadow: 0 1px 0 #000; }
+.dslot:active { transform: translateY(2px); }
+.dhero img { filter: drop-shadow(0 10px 10px rgba(0, 0, 0, 0.75)); }
+.dhero::before { content: ''; position: absolute; left: 8%; right: 8%; bottom: 0; height: 60%; background: radial-gradient(ellipse at 50% 100%, rgba(255, 203, 74, 0.22), transparent 70%); }
+.dpw { font-family: var(--dy); color: #9fe0ff; background: rgba(8, 9, 6, 0.8); border: 1px solid #000; text-shadow: 0 1px 0 #000; }
 .tile.off { filter: grayscale(0.85) brightness(0.62); }
 .tile.sel { outline: 3px solid var(--yellow); outline-offset: 1px; box-shadow: 0 0 14px rgba(255, 203, 74, 0.55); }
 .tile.from { outline: 3px solid #8fd3ff; outline-offset: 1px; }
