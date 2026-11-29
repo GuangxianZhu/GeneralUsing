@@ -1267,7 +1267,7 @@
     function heroStep(g) {
       const b = heroRig(g);
       if (!b) { HS.geo = null; return; }
-      if (G !== HS.g) Object.assign(HS, { g: G, flip: 1, sx: 1, rot: 0, recoil: 0, pumpAt: -1 });
+      if (G !== HS.g) Object.assign(HS, { g: G, flip: 1, sx: 1, rot: 0, recoil: 0, pumpAt: -1, otherT: 0 });
       // 瞄准角：0 = 正上方，向右为正
       const ox = g.heroX, oy = g.heroY - 30;
       let th = 0;
@@ -1276,27 +1276,33 @@
       else if (g.front) th = Math.atan2(g.front.x - ox, oy - g.front.y);
       th = Math.max(-75 * DEG, Math.min(75 * DEG, th));
       const base = gunBase(b);
-      // 换手：目标在另一侧超过 15° 且持续 0.5 秒才翻，免得来回翻
-      const other = (HS.flip > 0 && th < -15 * DEG) || (HS.flip < 0 && th > 15 * DEG);
-      HS.otherT = other ? (HS.otherT || 0) + dt : 0;
-      if (HS.otherT > 0.5) { HS.flip = -HS.flip; HS.otherT = 0; }
-      const want = Math.max(-45 * DEG, Math.min(40 * DEG, HS.flip * th - base));
-      HS.rot += (want - HS.rot) * Math.min(1, dt * 16);
-      HS.sx += Math.max(-dt / 0.12, Math.min(dt / 0.12, HS.flip - HS.sx)) * 2;   // 翻面：0.12 秒压扁再展开
+      // 换边：目标在另一侧超过 12° 且持续 0.5 秒，整张镜像（不压扁），转角跟着镜像过去
+      const other = (HS.flip > 0 && th < -12 * DEG) || (HS.flip < 0 && th > 12 * DEG);
+      HS.otherT = other ? HS.otherT + dt : 0;
+      if (HS.otherT > 0.5) { HS.flip = -HS.flip; HS.sx = HS.flip; HS.otherT = 0; HS.rot = -HS.rot * 0.3; }
+      // 贴图里枪本来就斜朝外 base 度；对准目标只补差值，限制 ±24°：一半整个人绕脚底转，一半上半身绕腰转，
+      // 身子不会大幅歪；更偏的目标枪口差一点，子弹照样从枪口飞向目标
+      const want = Math.max(-24 * DEG, Math.min(24 * DEG, HS.flip * th - base));
+      HS.rot += (want - HS.rot) * Math.min(1, dt * 12);
       const K = KICK[g.weaponId] || KICK.rifle;
       HS.recoil *= Math.exp(-dt / K.tau);
       if (HS.pumpAt > 0 && g.time >= HS.pumpAt) { HS.pumpAt = -1; HS.recoil += 0.45; }
       let jitter = 0;
       if (K.jitter && g.time - g.shotT < 0.15) jitter = K.jitter;
       if (g.weapon.kind === 'flame' && g.flameT > 0) jitter = 1.2;
-      const T = RIG.pose(b, { aim: HS.rot, recoil: Math.min(1.6, HS.recoil), breath: g.time, jitter });
+      HS.body = HS.rot * 0.5;
+      const T = RIG.pose(b, { aim: HS.rot * 0.5, recoil: Math.min(1.6, HS.recoil), breath: g.time, jitter });
       const sc = b.def.draw / b.H, fx = g.heroX, fy = g.heroY + 50;
-      const toWorld = (p) => [fx + (p[0] - b.W / 2) * sc * HS.sx, fy + (p[1] - b.H) * sc];
+      const bc = Math.cos(HS.body), bs = Math.sin(HS.body);
+      const toWorld = (p) => {
+        const lx = (p[0] - b.W / 2) * sc, ly = (p[1] - b.H) * sc;
+        return [fx + (lx * bc - ly * bs) * HS.sx, fy + lx * bs + ly * bc];
+      };
       const mzp = (b.def.pivot && b.def.pivot.muzzle) || [0.5, 0.02];
       const wp = (b.def.pivot && b.def.pivot.waist) || [0.5, 0.56];
       const m = toWorld(RIG.pointOf(b, T, 'upper', mzp[0], mzp[1]));
       const port = toWorld(RIG.pointOf(b, T, 'upper', wp[0] + (mzp[0] - wp[0]) * 0.45, wp[1] + (mzp[1] - wp[1]) * 0.45));
-      const ang = HS.sx >= 0 ? base + T.upper.r + T.root.r : -(base + T.upper.r + T.root.r);
+      const ang = HS.sx * (base + T.upper.r + T.root.r + HS.body);
       HS.geo = { b, T, sc, fx, fy, mx: m[0], my: m[1], px: port[0], py: port[1], dir: ang - Math.PI / 2 };
     }
     function heroFire(g) {
@@ -1456,7 +1462,7 @@
         return;
       }
       ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(h.fx, h.fy, 30, 10, 0, 0, TAU); ctx.fill();
-      ctx.save(); ctx.translate(h.fx, h.fy); ctx.scale(Math.abs(HS.sx) < 0.08 ? 0.08 * Math.sign(HS.sx || 1) : HS.sx, 1);
+      ctx.save(); ctx.translate(h.fx, h.fy); ctx.scale(HS.sx, 1); ctx.rotate(HS.body || 0);
       RIG.draw(ctx, h.b, h.T, 0, 0, h.sc, {});
       ctx.restore();
       const k = g.weapon.kind, since = g.time - g.shotT;

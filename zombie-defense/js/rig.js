@@ -168,7 +168,7 @@
         U.sx = 1 + 0.01 * rc;
         if (st.jitter) { U.x += (Math.random() - 0.5) * st.jitter; U.y += (Math.random() - 0.5) * st.jitter; }
       }
-      if (L) { L.r = aim * 0.12; L.sx = 1 + 0.01 * rc; }
+      if (L) { L.sx = 1 + 0.01 * rc; }
       rt.r = aim * 0.05 + 0.012 * Math.sin(br * 0.9);        // 重心微微左右晃
       rt.y = 0.004 * H * rc;
     }
