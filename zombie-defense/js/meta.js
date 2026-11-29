@@ -179,9 +179,9 @@
       ] },
     { id: 'city', pre: 'm', name: '市中心', special: 'spitter', specialName: '狙击尸 + 飞行尸群', specialDesc: '狙击尸停在射程边缘远程打城墙，还带着成群的飞行尸',
       hp70: { 10: 1.5, 20: 1.94 }, prodMul: 7, mirror: false, nodes: [
-        ['环线入口', 'ruins', 80000, 'coin'], ['商业街', 'ruins', 88000, 'coin'], ['地铁站', 'night', 97000, 'parts'],
-        ['医院', 'fog', 107000, 'chips', { k: 'wall', v: 0.1, text: '城墙血量 +10%' }], ['电视塔', 'rain', 118000, 'fuel'],
-        ['军械库', 'night', 130000, 'parts', { k: 'gun', v: 0.15, text: '主武器伤害 +15%' }], ['市政厅', 'ruins', 144000, 'coin'], ['指挥中心', 'night', 160000, 'coin'],
+        ['环线入口', 'ruins', 70000, 'coin'], ['商业街', 'ruins', 77000, 'coin'], ['地铁站', 'night', 85000, 'parts'],
+        ['医院', 'fog', 93000, 'chips', { k: 'wall', v: 0.1, text: '城墙血量 +10%' }], ['电视塔', 'rain', 102000, 'fuel'],
+        ['军械库', 'night', 112000, 'parts', { k: 'gun', v: 0.15, text: '主武器伤害 +15%' }], ['市政厅', 'ruins', 123000, 'coin'], ['指挥中心', 'night', 135000, 'coin'],
       ] },
   ];
   const REGIONS = [], NODES = {};
