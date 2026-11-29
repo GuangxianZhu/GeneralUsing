@@ -26,6 +26,9 @@ with sync_playwright() as p:
     pg.on('console', lambda m: m.type == 'error' and errors.append(m.text))
     pg.goto(URL); pg.wait_for_timeout(1500)
     pg.screenshot(path=str(OUT / '00_title.png'))
+    pg.tap('#title .tVer'); pg.wait_for_timeout(400)
+    pg.screenshot(path=str(OUT / '00_log.png'))
+    pg.tap('#tLog [data-tact=close]'); pg.wait_for_timeout(200)
     pg.tap('#title'); pg.wait_for_timeout(600)
     pg.screenshot(path=str(OUT / '0_map.png'))
 

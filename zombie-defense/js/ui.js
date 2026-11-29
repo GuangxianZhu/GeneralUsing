@@ -1065,7 +1065,14 @@
   let titleSeen = false;
   try { titleSeen = sessionStorage.getItem('zd_title') === '1'; } catch (e) { /* 无痕模式 */ }
   if (!stressMode && !titleSeen) show('title', true);
-  titleEl.onclick = () => {
+  const LOG = window.ZD_CHANGELOG || [];
+  titleEl.querySelector('.tVer').textContent = LOG.length ? `v${LOG[0].v} · 更新记录` : '更新记录';
+  $('tLogBody').innerHTML = LOG.map(r => `<div class="ver"><div class="vh"><b>v${r.v}</b>${esc(r.t)}</div><ul>${r.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('');
+  titleEl.onclick = e => {
+    const ta = e.target.closest('[data-tact]');
+    if (ta && ta.dataset.tact === 'log') { AUD.unlock(); AUD.play('ui_open'); show('tLog', true); $('tLogBody').scrollTop = 0; return; }
+    if (ta && ta.dataset.tact === 'close') { AUD.play('ui_click'); show('tLog', false); return; }
+    if (e.target.closest('#tLog')) return;     // 看更新记录时点空白处不进游戏
     if (titleEl.classList.contains('out')) return;
     AUD.unlock(); AUD.play('ui_start'); AUD.vibe(15);
     try { sessionStorage.setItem('zd_title', '1'); } catch (e) { /* ignore */ }

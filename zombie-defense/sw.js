@@ -1,8 +1,8 @@
 // 离线缓存：先用缓存秒开，同时后台拉新版本，下次打开生效
-const CACHE = 'zd-v12';
+const CACHE = 'zd-v13';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './css/game.css', './fonts/dy.woff2',
-  './js/data.js', './js/engine.js', './js/meta.js', './js/rig.js', './js/sprites.js', './js/render.js', './js/audio.js', './js/ui.js',
+  './js/data.js', './js/engine.js', './js/meta.js', './js/rig.js', './js/sprites.js', './js/render.js', './js/audio.js', './js/changelog.js', './js/ui.js',
   './assets/rigs.js',
 ];
 // 贴图：按 assets/index.js 的清单一起缓存，路上没网也有画面
