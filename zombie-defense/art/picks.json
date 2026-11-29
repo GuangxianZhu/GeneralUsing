@@ -518,5 +518,35 @@
  ],
  "ui_w_gatling": [
   "ui_w_gatling__1401938379.png"
+ ],
+ "ui_tex_steel": [
+  {
+   "file": "ui_tex_steel__186278351.png",
+   "inset": 0.04
+  }
+ ],
+ "ui_tex_dark": [
+  {
+   "file": "ui_tex_dark__1236165857.png",
+   "inset": 0.04
+  }
+ ],
+ "ui_tex_yellow": [
+  {
+   "file": "ui_tex_yellow__1862079878.png",
+   "inset": 0.05
+  }
+ ],
+ "ui_tex_paper": [
+  {
+   "file": "ui_tex_paper__1938779247.png",
+   "inset": 0.04
+  }
+ ],
+ "ui_tex_canvas": [
+  {
+   "file": "ui_tex_canvas__187697521.png",
+   "inset": 0.04
+  }
  ]
 }

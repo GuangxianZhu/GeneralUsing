@@ -15,7 +15,8 @@
     "ground": "Aerial drone photograph looking straight down, orthographic top-down view. {subject} Even overcast lighting, no perspective, all edges parallel, seamless vertical tiling, slightly desaturated colors, no people, no vehicles, no text, no watermark.",
     "icon": "Dark semi-realistic digital painting, game item concept art, gritty survival mood. {subject} Realistic materials, worn and weathered surfaces, detailed painterly brush strokes, muted desaturated colors with one strong accent, crisp dark edge outline for a clear silhouette. {view} Soft key light from the upper left. One object only, centered, filling most of the frame with a small empty margin. Plain flat white background, no frame, no border, no badge, no ground, no cast shadow, no text, no letters, no numbers, no watermark.",
     "map": "Hand-painted top-down strategy game map, semi-realistic painterly style, muted post-apocalyptic colors, soft even lighting, seen straight from above. {subject} No text, no labels, no letters, no icons, no markers, no people, no watermark.",
-    "scene": "Dark semi-realistic digital matte painting for a mobile zombie survival game, painterly brush strokes, muted desaturated colors, moody cinematic lighting. {subject} No people in the foreground, no text, no letters, no watermark."
+    "scene": "Dark semi-realistic digital matte painting for a mobile zombie survival game, painterly brush strokes, muted desaturated colors, moody cinematic lighting. {subject} No people in the foreground, no text, no letters, no watermark.",
+    "uitex": "Seamless tileable texture, highly detailed macro photograph of a material surface seen straight on, uniform brightness across the whole image with no light gradient and no vignette. {subject} No objects, no text, no letters, no numbers, no logo, no watermark."
   },
   "views": {
     "front": "Three-quarter top-down view, camera about 45 degrees above, the subject faces the camera.",
@@ -36,7 +37,8 @@
     "tile_h": "左右无缝",
     "tile_hv": "上下左右无缝",
     "full": "满幅，只缩放",
-    "keywhite": "白底按和纯白的色差抠图（rembg 把浅色主体抠掉时用）"
+    "keywhite": "白底按和纯白的色差抠图（rembg 把浅色主体抠掉时用）",
+    "flat": "满幅纹理去掉大块明暗起伏，只留细节并加强（配合 tile_hv）"
   },
   "items": [
     {
@@ -2762,6 +2764,111 @@
       ],
       "px": 128,
       "prompt": "A bronze military medal with a skull and crossed rifles emblem hanging from a striped ribbon."
+    },
+    {
+      "id": "ui_tex_steel",
+      "name": "界面纹理·橄榄绿钢板",
+      "pri": "P1",
+      "group": "ui",
+      "style": "uitex",
+      "post": [
+        "flat",
+        "tile_hv"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        512,
+        512
+      ],
+      "n": 4,
+      "prompt": "Heavily weathered olive drab military painted steel plate: many fine scratches, scuffs, chipped paint spots showing dark bare metal, small rust stains and dirt streaks, rich surface detail."
+    },
+    {
+      "id": "ui_tex_dark",
+      "name": "界面纹理·深色钢",
+      "pri": "P1",
+      "group": "ui",
+      "style": "uitex",
+      "post": [
+        "flat",
+        "tile_hv"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        512,
+        512
+      ],
+      "n": 4,
+      "prompt": "Dark charcoal gunmetal steel plate, heavily scuffed and scratched, dense fine scratches in all directions, small dents, dirt and oil smudges, rich surface detail."
+    },
+    {
+      "id": "ui_tex_yellow",
+      "name": "界面纹理·黄漆金属",
+      "pri": "P1",
+      "group": "ui",
+      "style": "uitex",
+      "post": [
+        "flat",
+        "tile_hv"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        512,
+        512
+      ],
+      "n": 4,
+      "prompt": "Heavily worn safety yellow painted steel: many scratches and scuffs, chipped paint edges revealing dark metal, grime and dust in the scratches, rich surface detail."
+    },
+    {
+      "id": "ui_tex_paper",
+      "name": "界面纹理·旧牛皮纸",
+      "pri": "P1",
+      "group": "ui",
+      "style": "uitex",
+      "post": [
+        "flat",
+        "tile_hv"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        512,
+        512
+      ],
+      "n": 4,
+      "prompt": "Old stained khaki cardboard and kraft paper, coffee stains, creases, scuffed fibers, grime spots, rich surface detail."
+    },
+    {
+      "id": "ui_tex_canvas",
+      "name": "界面纹理·军帆布",
+      "pri": "P1",
+      "group": "ui",
+      "style": "uitex",
+      "post": [
+        "flat",
+        "tile_hv"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        512,
+        512
+      ],
+      "n": 4,
+      "prompt": "Dirty olive green military canvas fabric, coarse visible weave, worn patches, dirt stains, rich surface detail."
     }
   ]
 }

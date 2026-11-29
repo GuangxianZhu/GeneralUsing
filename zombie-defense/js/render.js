@@ -1317,35 +1317,105 @@
       flushAdd();
     }
 
+    // ---------------- 局内 HUD：军用工业风（钢板 + 警示条 + 凹槽进度条），字体 DY（css/game.css 里加载）
+    const HUD_FONT = '"DY", "PingFang SC", "Noto Sans CJK SC", sans-serif';
+    const hudTexs = {};
+    if (root.document && document.fonts && document.fonts.load) document.fonts.load('20px DY').catch(() => {});
+    function hudTex(name) {             // assets/ui/ui_tex_<name>.webp → 平铺图案（没有这张图就返回 null，只画渐变）
+      if (!(root.ZD_UI_ASSETS || {})['ui_tex_' + name]) return null;
+      let t = hudTexs[name];
+      if (!t) {
+        t = hudTexs[name] = { pat: null };
+        const im = new Image();
+        im.onload = () => {
+          t.pat = ctx.createPattern(im, 'repeat');
+          if (t.pat && t.pat.setTransform && root.DOMMatrix) t.pat.setTransform(new DOMMatrix().scale(0.5));
+        };
+        im.src = 'assets/ui/ui_tex_' + name + '.webp';
+      }
+      return t.pat;
+    }
+    function hudFont(px) { ctx.font = `${px}px ${HUD_FONT}`; }
+    function plate(x, y, w, h, tex, c0, c1) {   // 钢板：纹理 + 明暗渐变 + 上亮下暗的倒角
+      const pat = tex && hudTex(tex);
+      if (pat) { ctx.fillStyle = pat; ctx.fillRect(x, y, w, h); }
+      const gr = ctx.createLinearGradient(0, y, 0, y + h);
+      gr.addColorStop(0, c0); gr.addColorStop(1, c1);
+      ctx.fillStyle = gr; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = 'rgba(255,255,230,0.16)'; ctx.fillRect(x, y, w, 1.5);
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x, y + h - 2, w, 2);
+    }
+    function hazard(x, y, w, h) {       // 黄黑斜条
+      ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+      ctx.fillStyle = '#18190f'; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#e5b52c';
+      for (let i = x - h; i < x + w + h; i += 22) {
+        ctx.beginPath(); ctx.moveTo(i, y + h); ctx.lineTo(i + 11, y + h); ctx.lineTo(i + 11 + h, y); ctx.lineTo(i + h, y); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+    function rivet(x, y) {
+      const gr = ctx.createRadialGradient(x - 1.2, y - 1.4, 0.5, x, y, 4.5);
+      gr.addColorStop(0, '#d9dcc6'); gr.addColorStop(0.5, '#6c7059'); gr.addColorStop(1, '#262820');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, 4, 0, TAU); ctx.fill();
+    }
+    function groove(x, y, w, h, p, c0, c1) {    // 凹槽进度条：深色槽 + 分段填充 + 上沿高光
+      ctx.fillStyle = '#060705'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+      ctx.fillStyle = '#121410'; ctx.fillRect(x, y, w, h);
+      if (p > 0) {
+        const fw = w * p;
+        const gr = ctx.createLinearGradient(0, y, 0, y + h);
+        gr.addColorStop(0, c0); gr.addColorStop(1, c1);
+        ctx.fillStyle = gr; ctx.fillRect(x, y, fw, h);
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        for (let i = x + 12; i < x + fw; i += 12) ctx.fillRect(i, y, 2, h);
+        ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(x, y, fw, 2);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x, y, w, 2);
+    }
+    function label(text, x, y, px, color, align) {
+      hudFont(px); ctx.textAlign = align || 'center';
+      ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.strokeText(text, x, y + 1);
+      ctx.fillStyle = color; ctx.fillText(text, x, y);
+    }
+    function pill(text, x, y, align, color, px) {  // 小黑底牌子
+      hudFont(px); const tw = ctx.measureText(text).width + 22, h = px + 12;
+      const x0 = align === 'right' ? x - tw : x;
+      ctx.fillStyle = 'rgba(8,9,6,0.78)'; ctx.fillRect(x0, y - h / 2, tw, h);
+      ctx.strokeStyle = 'rgba(0,0,0,0.9)'; ctx.lineWidth = 2; ctx.strokeRect(x0, y - h / 2, tw, h);
+      ctx.fillStyle = 'rgba(255,255,230,0.1)'; ctx.fillRect(x0 + 1, y + h / 2 - 2, tw - 2, 1);
+      label(text, x0 + tw / 2, y + 1, px, color);
+    }
+
     function drawHud(g, info) {
       const v = view;
       ctx.setTransform(v.scale * v.dpr, 0, 0, v.scale * v.dpr, v.ox * v.dpr, v.oy * v.dpr);
       const H = v.H;
-      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 0, W, 92);
-      ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-      ctx.fillStyle = '#fff'; ctx.font = '700 30px sans-serif';
-      ctx.fillText(g.stress ? '压测模式' : g.endless ? `深渊 · 第 ${g.wave} 波` : `第 ${g.wave} / ${g.waves} 波`, 250, 30);
+      ctx.textBaseline = 'middle';
+      // 顶栏：深色钢板 + 下沿警示条
+      ctx.globalAlpha = 0.92;
+      plate(0, 0, W, 84, 'dark', 'rgba(60,64,48,0.55)', 'rgba(12,13,10,0.9)');
+      ctx.globalAlpha = 1;
+      hazard(0, 84, W, 7);
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 91, W, 2);
       const m = Math.floor(g.time / 60), s = Math.floor(g.time % 60);
-      ctx.font = '500 20px sans-serif'; ctx.fillStyle = '#ccc'; ctx.textAlign = 'left';
-      ctx.fillText(`${m}:${String(s).padStart(2, '0')}`, 20, 30);
-      ctx.textAlign = 'center';
+      pill(`${m}:${String(s).padStart(2, '0')}`, 14, 30, 'left', '#c9c4ab', 20);
+      label(g.stress ? '压测模式' : g.endless ? `深渊 · 第 ${g.wave} 波` : `第 ${g.wave} / ${g.waves} 波`, 250, 30, 32, '#f0e8c8');
+      // 经验条 + 等级牌
       const p = Math.min(1, g.xp / g.need());
-      ctx.fillStyle = '#222'; ctx.fillRect(20, 62, W - 40, 16);
-      ctx.fillStyle = '#4fa3ff'; ctx.fillRect(20, 62, (W - 40) * p, 16);
-      ctx.fillStyle = '#fff'; ctx.font = '700 15px sans-serif';
-      ctx.fillText(`Lv ${g.level}`, W / 2, 70);
-      const hp = g.wallHp / g.wallMax;
-      const by = H - 56;
-      ctx.fillStyle = '#1b1d20'; ctx.fillRect(60, by, W - 120, 26);
-      ctx.fillStyle = hp > 0.5 ? '#45c15a' : hp > 0.25 ? '#e0b23a' : '#e0473a';
-      ctx.fillRect(60, by, (W - 120) * hp, 26);
-      ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.strokeRect(60, by, W - 120, 26);
-      ctx.fillStyle = '#fff'; ctx.font = '700 18px sans-serif';
-      ctx.fillText(`城墙 ${Math.ceil(g.wallHp)} / ${g.wallMax}`, W / 2, by + 14);
-      ctx.textAlign = 'right'; ctx.fillStyle = '#ffd34a'; ctx.font = '700 20px sans-serif';
-      ctx.fillText(`金币 ${Math.floor(g.coins)}`, W - 20, H - 96);
-      ctx.textAlign = 'left'; ctx.fillStyle = '#ddd';
-      ctx.fillText(`击杀 ${g.kills}`, 20, H - 96);
+      groove(78, 60, W - 96, 14, p, '#7cc4ff', '#2a6fc0');
+      plate(10, 52, 60, 30, 'yellow', 'rgba(255,236,160,0.35)', 'rgba(150,90,0,0.55)');
+      ctx.strokeStyle = '#1a1203'; ctx.lineWidth = 2; ctx.strokeRect(10, 52, 60, 30);
+      hudFont(19); ctx.textAlign = 'center'; ctx.fillStyle = '#221a06'; ctx.fillText(`Lv ${g.level}`, 40, 68);
+      // 底部：城墙血条钢板
+      const hp = Math.max(0, g.wallHp / g.wallMax), by = H - 62;
+      plate(44, by - 8, W - 88, 44, 'steel', 'rgba(110,118,88,0.55)', 'rgba(24,26,19,0.8)');
+      ctx.strokeStyle = 'rgba(10,11,8,0.95)'; ctx.lineWidth = 2; ctx.strokeRect(44, by - 8, W - 88, 44);
+      rivet(53, by + 14); rivet(W - 53, by + 14);
+      groove(64, by, W - 128, 26, hp, hp > 0.5 ? '#8fd04a' : hp > 0.25 ? '#ffd15c' : '#ff6a4a', hp > 0.5 ? '#3f7d1c' : hp > 0.25 ? '#b9790e' : '#8a1a10');
+      label(`城墙 ${Math.ceil(g.wallHp)} / ${g.wallMax}`, W / 2, by + 13, 19, '#f0e8c8');
+      pill(`击杀 ${g.kills}`, 14, H - 98, 'left', '#e6e2cc', 19);
+      pill(`金币 ${Math.floor(g.coins)}`, W - 14, H - 98, 'right', '#ffcb4a', 19);
       if (info && info.fps) {
         ctx.textAlign = 'left'; ctx.fillStyle = '#7cff7c'; ctx.font = '700 18px monospace';
         ctx.fillText(`${info.fps.toFixed(0)} fps  怪 ${g.enemies.length}  弹 ${g.bullets.length}  粒 ${parts.length}`, 20, 112);

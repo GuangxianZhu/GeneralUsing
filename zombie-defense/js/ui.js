@@ -60,7 +60,7 @@
   const RES_ICO = { coin: 'ui_res_coin', coins: 'ui_res_coin', chips: 'ui_res_chip', parts: 'ui_res_parts', fuel: 'ui_res_fuel', tickets: 'ui_res_ticket' };
   const resTxt = (k, name) => RES_ICO[k] && UI_IMG[RES_ICO[k]] ? ico(RES_ICO[k], name, 'sm') : name;
   const REGION_MAP = { farm: 'ui_map_farm', highway: 'ui_map_highway', port: 'ui_map_port', chem: 'ui_map_chem', city: 'ui_map_city' };
-  if (UI_IMG.ui_bg_base) { $('base').classList.add('bgimg'); $('base').style.setProperty('--bg', 'url(assets/ui/ui_bg_base.webp)'); }
+  if (UI_IMG.ui_bg_base) { $('base').classList.add('bgimg'); $('base').style.setProperty('--bg', 'url("' + new URL('assets/ui/ui_bg_base.webp', location.href).href + '")'); }   // 绝对地址：css/game.css 里用到它
   // 图鉴头像：用战斗里的僵尸贴图
   const PORTRAIT = { walker: 'z_walker_farmer', runner: 'z_runner', shield: 'z_shield', flyer: 'z_flyer', bloater: 'z_bloater', dog: 'z_dog', rammer: 'z_rammer', toxic: 'z_toxic', spitter: 'z_spitter', drowner: 'z_drowner' };
   const segBar = (cur, act, list) => '<div class="seg">' + list.map(([v, t, dot]) => `<button class="${cur === v ? '' : 'alt'}${dot ? ' dot' : ''}" data-act="${act}" data-v="${v}">${t}</button>`).join('') + '</div>';

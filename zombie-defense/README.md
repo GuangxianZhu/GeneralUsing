@@ -126,7 +126,9 @@
 ## 文件
 
 ```
-index.html             页面和样式
+index.html             页面和布局样式
+css/game.css           界面皮肤（军用工业风：钢板、铆钉、警示条、黄漆按钮），只改外观不改布局
+fonts/                 界面字体 dy.woff2（得意黑按用字裁的子集，OFL-1.1）
 sw.js                  离线缓存（改了文件要把 CACHE 版本号加 1）
 js/data.js             技能、卡牌、品质、进化、怪物、地形、难度（局内平衡只改这里）
 js/engine.js           战斗逻辑，不依赖浏览器
@@ -153,6 +155,7 @@ tools/art_jobs.js      按清单出本地生图任务：node tools/art_jobs.js <
 tools/art_post.py      挑中的原图 → 游戏贴图（抠图、去底、无缝、缩放）
 tools/rig_auto.py      自动估计角色切件线和英雄枪口，写 assets/rigs.js
 tools/asset_index.js   扫描 assets/ 和 assets/ui/ 生成两份清单：node tools/asset_index.js（加减贴图后必须跑）
+tools/font_subset.py   重裁界面字体：python3 tools/font_subset.py <SmileySans-Oblique.ttf>
 ```
 
 ## 规则
@@ -160,5 +163,7 @@ tools/asset_index.js   扫描 assets/ 和 assets/ui/ 生成两份清单：node t
 - 改局内数值后跑 `node tools/sim.js 20`；改局外数值后跑 `node tools/progress.js 1`～`3`，目标：农场 BOSS 2~3 天、高速 BOSS 5~7 天、港口 BOSS 10~14 天、化工 BOSS 20~28 天、市中心 BOSS 40~60 天（每天 10 局）
 - 据点血量由推荐战力换算：`hp = 区域 hp70[波数] × (推荐战力 / 1000)^1.3`；新区域先用 calibrate.js 量 hp70
 - 深渊：2 倍速下一局 2~5 分钟（`node tools/abyss.js`）
+- 界面新增了文字（js/*.js、index.html）就重跑 `tools/font_subset.py`，没裁进去的字会退回系统字体
+- css/game.css 里 url() 相对 css/ 目录；JS 往 CSS 变量里塞图片地址要写成绝对地址
 - 存档 key：`zd_profile_v2`（局外）、`zd_run_v1`（进行中的一局）、`zd_settings_v1`；存档结构变了就升版本并写迁移
 - 网址加 `?stress=1` 进性能压测；加 `?dev=1` 打开开发面板（各技能 DPS、跳波、加选卡、城墙无敌）

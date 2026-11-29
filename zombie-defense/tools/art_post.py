@@ -7,6 +7,7 @@ picks.json：
   {"z_dog": ["z_dog__123.png"],
    "bg_plain": [{"file": "bg_plain__456.png", "crop": [180, 716]}],   # crop = 保留的 x 范围（原图像素）
    "hero_sniper": [{"file": "hero_sniper__789.png", "flip": true}],     # flip = 先左右镜像
+   "ui_tex_steel": [{"file": "ui_tex_steel__1.png", "inset": 0.05}],   # inset = 四边各裁掉的比例（去掉生成图边框）
    "fx_fireball": ["a.png", "b.png", "c.png"]}
   原图在 <原图目录> 下按文件名递归查找。
 
@@ -17,7 +18,7 @@ import argparse, json, sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = json.loads((ROOT / 'art' / 'manifest.json').read_text(encoding='utf-8'))
@@ -101,7 +102,7 @@ def fit(img, px):
 
 
 # ---------------------------------------------------------------- 单张处理
-def process(it, src, crop=None, flip=False):
+def process(it, src, crop=None, flip=False, inset=0):
     post = it['post']
     px = it['px']
     img = Image.open(src)
@@ -109,6 +110,9 @@ def process(it, src, crop=None, flip=False):
         img = img.transpose(Image.FLIP_LEFT_RIGHT)
     if crop:
         img = img.crop((crop[0], 0, crop[1], img.height))
+    if inset:
+        dx, dy = round(img.width * inset), round(img.height * inset)
+        img = img.crop((dx, dy, img.width - dx, img.height - dy))
     trim = not isinstance(px, list)
 
     if 'cutout' in post or 'keywhite' in post:
@@ -138,6 +142,11 @@ def process(it, src, crop=None, flip=False):
         mask = out[..., 3] > 0.04
     else:                               # 满幅纹理
         out, mode, mask = to_f(img, 'RGB'), 'RGB', None
+        if 'flat' in post:              # 去掉大块明暗起伏，只留细节，细节对比 ×1.6
+            r = max(img.size) / 12
+            low = to_f(img.convert('RGB').filter(ImageFilter.GaussianBlur(r)), 'RGB')
+            mean = low.reshape(-1, 3).mean(axis=0)
+            out = np.clip(mean + (out - low) * 1.6, 0, 1)
 
     if 'tile_v' in post or 'tile_hv' in post:
         out = seam(out, 0)
@@ -212,7 +221,7 @@ def main():
                 errors.append(f"{iid}: 找不到 {p['file']}")
                 continue
             name = iid if len(lst) == 1 else f'{iid}_{k + 1}'
-            im = process(it, src, p.get('crop'), p.get('flip', False))
+            im = process(it, src, p.get('crop'), p.get('flip', False), p.get('inset', 0))
             im.save(out / f'{name}.webp', 'WEBP', quality=90, method=6)
             results.append((name, im, it))
             print(f'{name}.webp  {im.width}x{im.height}', flush=True)
