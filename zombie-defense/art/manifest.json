@@ -313,7 +313,7 @@
         480,
         128
       ],
-      "prompt": "A heavily damaged defensive wall of reinforced concrete blocks, large cracks and missing chunks, exposed bent rebar, collapsed sandbags, soot and smoke stains."
+      "prompt": "A heavily damaged but still standing defensive wall of reinforced concrete blocks running across the full width, large cracks and missing chunks, exposed bent rebar, collapsed sandbags, soot and smoke stains. The wall body stays solid from the left edge to the right edge."
     },
     {
       "id": "base_floor",
@@ -1394,6 +1394,370 @@
       ],
       "px": 384,
       "prompt": "A radial burst of golden light rays and sparkles from the center."
+    },
+    {
+      "id": "z_rammer",
+      "name": "撞车尸",
+      "pri": "P0",
+      "group": "enemy",
+      "style": "char",
+      "view": "front_high",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 192,
+      "draw": 90,
+      "prompt": "A burly zombie car-crash victim, gaunt human face with hollow cheeks and narrow sunken eyes, shards of broken glass stuck in grey-green skin, torn black leather jacket, a cut seat belt strap hanging across the chest, head lowered and shoulders hunched forward, charging toward the camera."
+    },
+    {
+      "id": "z_drowner",
+      "name": "水鬼",
+      "pri": "P0",
+      "group": "enemy",
+      "style": "char",
+      "view": "front_high",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 192,
+      "draw": 82,
+      "prompt": "A drowned zombie, gaunt human face with hollow cheeks and narrow sunken eyes, bloated waterlogged pale blue-grey skin, long wet hair plastered to the face, tangled river weeds and dripping water on torn dock worker clothes, walking toward the camera."
+    },
+    {
+      "id": "z_toxic",
+      "name": "毒尸",
+      "pri": "P0",
+      "group": "enemy",
+      "style": "char",
+      "view": "front_high",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 192,
+      "draw": 90,
+      "prompt": "A zombie chemical plant worker in a torn yellow hazmat suit, gaunt human face with hollow cheeks and narrow sunken eyes, a cracked gas mask hanging at the neck, glowing green toxic blisters on the skin, green ooze dripping from the mouth and wounds, walking toward the camera."
+    },
+    {
+      "id": "z_spitter",
+      "name": "狙击尸",
+      "pri": "P0",
+      "group": "enemy",
+      "style": "char",
+      "view": "front_high",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 192,
+      "draw": 82,
+      "prompt": "A thin hunched zombie with a grotesquely swollen throat sac and a distended open jaw, gaunt human face with hollow cheeks and narrow sunken eyes, mottled brown-grey skin, torn long brown coat, standing still and leaning back as if about to spit, facing the camera."
+    },
+    {
+      "id": "hero_shotgun",
+      "name": "英雄（背影持霰弹枪）",
+      "pri": "P0",
+      "group": "hero",
+      "style": "char",
+      "view": "back_high",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 192,
+      "draw": 118,
+      "prompt": "A modern soldier in a tactical helmet, olive plate carrier vest and a small backpack, holding a pump-action combat shotgun with a short barrel, raised and aimed forward, away from the camera, steady stance."
+    },
+    {
+      "id": "hero_sniper",
+      "name": "英雄（背影持狙击枪）",
+      "pri": "P0",
+      "group": "hero",
+      "style": "char",
+      "view": "back_high",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 192,
+      "draw": 118,
+      "prompt": "A modern soldier in a tactical helmet, olive plate carrier vest and a small backpack, holding a long bolt-action sniper rifle with a large scope, raised and aimed forward, away from the camera, steady stance."
+    },
+    {
+      "id": "hero_gatling",
+      "name": "英雄（背影持加特林）",
+      "pri": "P0",
+      "group": "hero",
+      "style": "char",
+      "view": "back_high",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 192,
+      "draw": 118,
+      "prompt": "A modern soldier in a tactical helmet, olive plate carrier vest and a small backpack, holding a heavy six-barrel rotary minigun with an ammo belt running into the backpack, raised and aimed forward, away from the camera, steady stance."
+    },
+    {
+      "id": "hero_flamer",
+      "name": "英雄（背影持喷火器）",
+      "pri": "P0",
+      "group": "hero",
+      "style": "char",
+      "view": "back_high",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 192,
+      "draw": 118,
+      "prompt": "A modern soldier in a tactical helmet and olive plate carrier vest with two fuel tanks strapped on the back, holding a flamethrower wand with a small pilot flame, raised and aimed forward, away from the camera, steady stance."
+    },
+    {
+      "id": "hero_railgun",
+      "name": "英雄（背影持电磁炮）",
+      "pri": "P0",
+      "group": "hero",
+      "style": "char",
+      "view": "back_high",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 192,
+      "draw": 118,
+      "prompt": "A modern soldier in a tactical helmet, olive plate carrier vest and a small backpack, holding a bulky futuristic electromagnetic railgun with glowing cyan coils along the barrel, raised and aimed forward, away from the camera, steady stance."
+    },
+    {
+      "id": "bg_highway",
+      "name": "地面·高速公路（高速）",
+      "pri": "P0",
+      "group": "tile",
+      "style": "ground",
+      "post": [
+        "tile_v"
+      ],
+      "gen": [
+        896,
+        1280
+      ],
+      "px": [
+        900,
+        1280
+      ],
+      "prompt": "A straight four-lane concrete highway running vertically from the top edge to the bottom edge, dashed white lane lines and solid white edge lines, tire skid marks, oil stains and scattered small debris, narrow gravel shoulders with dry grass at the far left and right edges. Close aerial view: the road surface fills about 80 percent of the image width."
+    },
+    {
+      "id": "bg_dock",
+      "name": "地面·码头栈桥（码头）",
+      "pri": "P0",
+      "group": "tile",
+      "style": "ground",
+      "post": [
+        "tile_v"
+      ],
+      "gen": [
+        896,
+        1280
+      ],
+      "px": [
+        900,
+        1280
+      ],
+      "prompt": "A wide weathered concrete harbor pier running vertically from the top edge to the bottom edge, concrete slabs with expansion joints, painted yellow safety lines, rusty mooring bollards along both edges, dark green harbor water at the far left and right edges. Close aerial view: the pier surface fills about 70 percent of the image width."
+    },
+    {
+      "id": "bg_chemical",
+      "name": "地面·化工园区道路（化工厂）",
+      "pri": "P0",
+      "group": "tile",
+      "style": "ground",
+      "post": [
+        "tile_v"
+      ],
+      "gen": [
+        896,
+        1280
+      ],
+      "px": [
+        900,
+        1280
+      ],
+      "prompt": "A cracked concrete road inside a chemical plant running vertically from the top edge to the bottom edge, green and yellow chemical stains and small toxic puddles, metal drainage grates, yellow and black hazard stripes painted along both road edges, pipe racks and gravel at the far left and right edges. Close aerial view: the road surface fills about 80 percent of the image width."
+    },
+    {
+      "id": "bg_ruins",
+      "name": "地面·城市废墟街道（废墟）",
+      "pri": "P0",
+      "group": "tile",
+      "style": "ground",
+      "post": [
+        "tile_v"
+      ],
+      "gen": [
+        896,
+        1280
+      ],
+      "px": [
+        900,
+        1280
+      ],
+      "prompt": "A destroyed city street running vertically from the top edge to the bottom edge, cracked broken asphalt covered with dust, scattered bricks and concrete chunks, rubble of collapsed buildings along the far left and right edges, ash and burnt patches. Close aerial view: the street surface fills about 80 percent of the image width."
+    },
+    {
+      "id": "prop_chem_drum",
+      "name": "化工油桶（会爆炸）",
+      "pri": "P0",
+      "group": "prop",
+      "style": "sprite",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 96,
+      "draw": 52,
+      "prompt": "A bright red steel chemical drum with a yellow and black hazard band around the middle and a flame warning diamond, slightly dented, clean silhouette."
+    },
+    {
+      "id": "v_apc",
+      "name": "载具·装甲车",
+      "pri": "P0",
+      "group": "unit",
+      "style": "sprite",
+      "view": "top",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 128,
+      "draw": 96,
+      "prompt": "A military eight-wheeled armored personnel carrier, olive drab hull with a small remote weapon turret, front pointing to the top of the image."
+    },
+    {
+      "id": "v_tank_hull",
+      "name": "载具·坦克车体",
+      "pri": "P0",
+      "group": "unit",
+      "style": "sprite",
+      "view": "top",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 128,
+      "draw": 80,
+      "prompt": "A main battle tank hull without its turret, olive drab, wide tracks on both sides, engine deck at the bottom, an empty round turret ring in the middle, front pointing to the top of the image."
+    },
+    {
+      "id": "v_tank_turret",
+      "name": "载具·坦克炮塔",
+      "pri": "P0",
+      "group": "unit",
+      "style": "sprite",
+      "view": "top",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 112,
+      "draw": 76,
+      "prompt": "A tank turret alone, olive drab, a rounded turret body in the lower third of the image and a long main gun barrel pointing straight up to the top of the image."
+    },
+    {
+      "id": "v_heli",
+      "name": "载具·武装直升机",
+      "pri": "P0",
+      "group": "unit",
+      "style": "sprite",
+      "view": "top",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 160,
+      "draw": 110,
+      "prompt": "A military attack helicopter, dark olive green fuselage and long tail boom, stub wings with rocket pods, nose pointing to the top of the image, no main rotor blades."
+    },
+    {
+      "id": "fx_rail",
+      "name": "电磁炮光束",
+      "pri": "P0",
+      "group": "vfx",
+      "style": "vfx_strip",
+      "post": [
+        "additive",
+        "tile_v"
+      ],
+      "gen": [
+        384,
+        1536
+      ],
+      "px": [
+        48,
+        128
+      ],
+      "prompt": "A straight vertical energy beam from the top edge to the bottom edge, white-hot core with bright cyan electric glow and faint crackling arcs along it, uniform along its length."
+    },
+    {
+      "id": "fx_flamejet",
+      "name": "喷火器火焰",
+      "pri": "P0",
+      "group": "vfx",
+      "style": "vfx",
+      "post": [
+        "additive"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 256,
+      "prompt": "A roaring flamethrower jet of fire, starting narrow at the bottom center of the image and widening upward into a long cone of orange and yellow flame with a white-hot core and dark red edges, pointing straight up."
     }
   ]
 }

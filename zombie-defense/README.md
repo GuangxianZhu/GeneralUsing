@@ -7,6 +7,9 @@
 1. 用 Safari 打开 `https://guangxianzhu.github.io/GeneralUsing/zombie-defense/`
 2. 分享 → **添加到主屏幕**，以后从主屏幕图标打开（全屏、离线可玩，存档不会被 Safari 清掉）
 3. 设置页里定期「复制存档」存到备忘录
+4. 设置页可以开关：贴图画面（关掉换回几何画法，旧手机卡的时候用）、音效、震动
+
+音效跟随手机静音键。震动在安卓上随战斗触发；iPhone 只在点卡牌等点击操作时有触感。
 
 在电脑上：直接双击 `index.html` 也能玩（离线缓存只在网址打开时生效）。
 
@@ -123,7 +126,9 @@ sw.js                  离线缓存（改了文件要把 CACHE 版本号加 1）
 js/data.js             技能、卡牌、品质、进化、怪物、地形、难度（局内平衡只改这里）
 js/engine.js           战斗逻辑，不依赖浏览器
 js/meta.js             局外：实验室、城防、装备、地图、奖励、存档（局外数值只改这里）
-js/render.js           Canvas 绘制
+js/render.js           Canvas 绘制：有贴图用贴图，没有或没加载完退回几何画法
+js/sprites.js          贴图加载、染色副本、角色切件缓存
+js/audio.js            音效（WebAudio 现场合成）和震动
 js/ui.js               基地界面、选卡、结算、主循环
 tools/sim.js           局内平衡：node tools/sim.js 20 [balanced|gun|boom|elem]
 tools/calibrate.js     各区域、地形、波数下无养成 70% 胜率的血量倍率：node tools/calibrate.js 12 - [farm|highway|port|chem|city]
@@ -134,13 +139,14 @@ tools/power_check.js   战力公式和实测对比：SNAP=目录 node tools/prog
 tools/browser_test.py  无头浏览器全流程测试（playwright）
 rig-editor.html        角色切件编辑器：调切件线、关节点、动画参数，导出 assets/rigs.js
 js/rig.js              角色切件动画（游戏和编辑器共用）
-assets/                处理好的贴图（WebP）和 rigs.js
+assets/                处理好的贴图（WebP）、index.js（贴图清单）、rigs.js（切件参数）
 art/manifest.json      贴图清单（生成脚本读它），规则见 设计-美术资源.md
 art/picks.json         每项选中的生成原图
 tools/art_list.js      校验贴图清单、打印统计：node tools/art_list.js [--md | --prompt <id>]
 tools/art_jobs.js      按清单出本地生图任务：node tools/art_jobs.js <目录> [--ids a,b] [--n 3]
 tools/art_post.py      挑中的原图 → 游戏贴图（抠图、去底、无缝、缩放）
-tools/rig_auto.py      自动估计角色切件线，写 assets/rigs.js
+tools/rig_auto.py      自动估计角色切件线和英雄枪口，写 assets/rigs.js
+tools/asset_index.js   扫描 assets/ 生成 assets/index.js：node tools/asset_index.js（加减贴图后必须跑）
 ```
 
 ## 规则

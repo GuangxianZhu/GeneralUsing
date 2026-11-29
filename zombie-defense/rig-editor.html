@@ -85,11 +85,12 @@ try {
 } catch (e) { /* 浏览器不让存就不用草稿 */ }
 
 const NAMES = { z_walker_farmer:'行尸·农民', z_walker_worker:'行尸·工人', z_walker_woman:'行尸·女性', z_runner:'疾跑者',
-  z_shield:'持盾僵尸', z_bloater:'肥尸', z_dog:'疯狗', z_flyer:'飞行尸', hero:'英雄' };
+  z_shield:'持盾僵尸', z_bloater:'肥尸', z_dog:'疯狗', z_flyer:'飞行尸', z_rammer:'撞车尸', z_drowner:'水鬼', z_toxic:'毒尸', z_spitter:'狙击尸',
+  hero:'英雄·步枪', hero_shotgun:'英雄·霰弹枪', hero_sniper:'英雄·狙击枪', hero_gatling:'英雄·加特林', hero_flamer:'英雄·喷火器', hero_railgun:'英雄·电磁炮' };
 const CUT_LABEL = { neck:'脖子', sh:'手臂上沿', hip:'胯（腿上沿）', armBot:'手臂下沿', tx0:'躯干左边', tx1:'躯干右边', split:'两腿分界' };
 const CUT_COLOR = { neck:'#ffd400', sh:'#ff8a00', armBot:'#ff8a00', hip:'#00d8ff', tx0:'#ff4fc8', tx1:'#ff4fc8', split:'#2cff7a' };
 const CUT_KEYS = { humanoid:['neck','sh','hip','armBot','tx0','tx1','split'], quad:['neck','hip','split'], winged:['tx0','tx1'], static:[] };
-const PIVOT_LABEL = { head:'头', armL:'左臂', armR:'右臂', legL:'左腿', legR:'右腿' };
+const PIVOT_LABEL = { muzzle:'枪口', head:'头', armL:'左臂', armR:'右臂', legL:'左腿', legR:'右腿' };
 const PART_COLOR = { head:'#ffd400', torso:'#7aa2ff', armL:'#ff4fc8', armR:'#c86bff', legL:'#2cff7a', legR:'#00d8ff' };
 const ANIM_RANGE = {
   freq:[0.3,5,0.05,'步频（圈/秒）'], lift:[0,0.12,0.002,'抬腿'], legRot:[0,25,0.5,'腿摆角°'], armSwing:[0,40,0.5,'手臂摆角°'],

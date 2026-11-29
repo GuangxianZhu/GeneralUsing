@@ -22,6 +22,8 @@ CHARS = {
     'z_walker_farmer': 'humanoid', 'z_walker_worker': 'humanoid', 'z_walker_woman': 'humanoid',
     'z_runner': 'humanoid', 'z_shield': 'humanoid', 'z_bloater': 'humanoid',
     'z_dog': 'quad', 'z_flyer': 'winged', 'hero': 'static',
+    'z_rammer': 'humanoid', 'z_drowner': 'humanoid', 'z_toxic': 'humanoid', 'z_spitter': 'humanoid',
+    'hero_shotgun': 'static', 'hero_sniper': 'static', 'hero_gatling': 'static', 'hero_flamer': 'static', 'hero_railgun': 'static',
 }
 
 # 动画参数默认值（编辑器里可调）
@@ -35,6 +37,9 @@ OVERRIDE = {
     'z_runner': dict(freq=2.6, lift=0.05, armSwing=18, sway=5),
     'z_bloater': dict(freq=0.9, bob=0.02, sway=6, armSwing=6),
     'z_shield': dict(freq=1.1, armSwing=4),
+    'z_rammer': dict(freq=1.5, armSwing=5, sway=4),
+    'z_toxic': dict(freq=1.2, sway=4),
+    'z_spitter': dict(freq=1.2, armSwing=6, lunge=0.03, armRaise=20),
 }
 
 
@@ -55,7 +60,12 @@ def estimate(name, kind):
     r = dict(type=kind, img=f'assets/{name}.webp', w=W, h=H, draw=draw, anim=dict(ANIM[kind], **OVERRIDE.get(name, {})))
     if kind == 'static':
         r['cut'] = dict(neck=0, hip=1, sh=0, armBot=0, tx0=0, tx1=1, split=0.5)
-        r['pivot'] = {}
+        # 枪口：最上面几行里最靠右的不透明像素（英雄举枪朝上），编辑器里拖「枪口」点微调
+        ys = np.nonzero(a.any(axis=1))[0]
+        y0 = int(ys.min()) if len(ys) else 0
+        band = a[y0:y0 + max(2, int(H * 0.03))]
+        xs = np.nonzero(band.any(axis=0))[0]
+        r['pivot'] = dict(muzzle=[round(float(xs.max()) / W, 3) if len(xs) else 0.5, round(y0 / H, 3)])
         return r
     if kind == 'winged':
         # 身体 = 下半部分（爪子、躯干）占的列，翅膀在上半部分两侧

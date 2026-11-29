@@ -97,6 +97,8 @@
       this.state = 'run';   // run | choose | win | lose
       this.shake = 0;
       this.dmgBySkill = {};
+      // 画面用：vis 由渲染器打开；dead 收集本帧死掉的怪，shotT 最近一次开枪的时间
+      this.vis = false; this.dead = []; this.shotT = -1; this.shots = 0;
       this.front = null;
 
       if (opt.startSkill && this.B.startSkill && DATA.SKILLS[opt.startSkill] && opt.startSkill !== 'gun') {
@@ -359,7 +361,8 @@
           }
         } else if (e.def.ram) {
           // 撞墙自爆
-          e.alive = false;
+          e.alive = false; e.lastDmg = 'ram';
+          if (this.vis && this.dead.length < 200) this.dead.push(e);
           if (!this.stress) { this.wallHp -= e.atk * this.B.armor; this.shake = 10; }
           this.fx.booms.push({ x: e.x, y: e.y, r: 70, t: 0, T: 0.45, c: '#ff5a3a' });
           continue;
@@ -452,6 +455,7 @@
       if (d <= 0) return;
       if (e.frozenT > 0 && this.S.ice.evo) d *= 1.6;
       e.hp -= d;
+      e.hitT = this.time; e.lastDmg = type;
       this.dmgBySkill[src] = (this.dmgBySkill[src] || 0) + d;
       if (this.showNumbers) this.addNum(e.x + (this.rand() - 0.5) * e.r, e.y - e.r * 0.5, d, crit ? 1 : (type === 'burn' ? 2 : 0));
       if (e.hp <= 0) this.kill(e);
@@ -459,6 +463,7 @@
 
     kill(e) {
       e.alive = false;
+      if (this.vis && this.dead.length < 200) this.dead.push(e);
       this.kills++;
       this.killsByType[e.type] = (this.killsByType[e.type] || 0) + 1;
       if (!this.stress) this.xp += e.xp * this.xpMult;
@@ -505,7 +510,7 @@
       const g = this.S.gun;
       const ox = this.heroX, oy = this.heroY - 30;
       const ang = Math.atan2(t.y - oy, t.x - ox);
-      this.aimAng = ang;
+      this.aimAng = ang; this.shotT = this.time; this.shots++;
       if (Wp.kind === 'rail') return this.fireRail(ox, oy, ang);
       const multi = Wp.pellets > 1;
       const total = Wp.pellets + (g.spread - 1);

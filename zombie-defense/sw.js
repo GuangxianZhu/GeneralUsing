@@ -1,9 +1,19 @@
 // 离线缓存：先用缓存秒开，同时后台拉新版本，下次打开生效
-const CACHE = 'zd-v5';
+const CACHE = 'zd-v6';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png',
-  './js/data.js', './js/engine.js', './js/meta.js', './js/render.js', './js/ui.js',
+  './js/data.js', './js/engine.js', './js/meta.js', './js/rig.js', './js/sprites.js', './js/render.js', './js/audio.js', './js/ui.js',
+  './assets/index.js', './assets/rigs.js',
 ];
+// 贴图：按 assets/index.js 的清单一起缓存，路上没网也有画面
+try {
+  importScripts('./assets/index.js');
+  for (const id in self.ZD_ASSETS) {
+    const n = self.ZD_ASSETS[id];
+    if (n < 0) for (let k = 1; k <= -n; k++) FILES.push(`./assets/${id}_${k}.webp`);
+    else FILES.push(`./assets/${id}.webp`);
+  }
+} catch (e) { /* 没有清单就只缓存代码 */ }
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

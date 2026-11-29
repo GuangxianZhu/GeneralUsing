@@ -373,7 +373,7 @@ window.ZD_RIGS = {
   "img": "assets/hero.webp",
   "w": 98,
   "h": 192,
-  "draw": 96,
+  "draw": 118,
   "anim": {
    "recoil": 0.04
   },
@@ -386,6 +386,11 @@ window.ZD_RIGS = {
    "tx1": 1,
    "split": 0.5
   },
-  "pivot": {}
+  "pivot": {
+   "muzzle": [
+    0.92,
+    0.04
+   ]
+  }
  }
 };

@@ -1,7 +1,7 @@
 // 界面：基地（地图、深渊、养成、装备、补给、任务、设置）、局内选卡、暂停、结算、存档、主循环
 (function () {
   'use strict';
-  const DATA = window.ZD_DATA, { Game } = window.ZD_ENGINE, M = window.ZD_META;
+  const DATA = window.ZD_DATA, { Game } = window.ZD_ENGINE, M = window.ZD_META, AUD = window.ZD_AUDIO;
   const { SKILLS, RARITY, BUILDS, TERRAIN, WEAPONS, VEHICLES, ENEMIES } = DATA;
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -12,7 +12,7 @@
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 存储满或被禁用 */ } };
   const del = k => { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } };
 
-  const settings = Object.assign({ diff: 3, custom: false, cHp: 100, cCount: 100, cWall: 100, auto: true, speed2: false, nums: true, fps: false, build: 'balanced', startSkill: 'lance', sup1: '', sup2: '' }, load(KEY_SET, {}));
+  const settings = Object.assign({ diff: 3, custom: false, cHp: 100, cCount: 100, cWall: 100, auto: true, speed2: false, nums: true, fps: false, art: true, sound: true, vibe: true, build: 'balanced', startSkill: 'lance', sup1: '', sup2: '' }, load(KEY_SET, {}));
   let P = M.load(localStorage);
   const saveP = () => M.save(localStorage, P);
   const saveSettings = () => save(KEY_SET, settings);
@@ -488,7 +488,11 @@
     let h = `<div class="sw">
       <label><input type="checkbox" data-set="speed2" ${settings.speed2 ? 'checked' : ''}>2 倍速</label>
       <label><input type="checkbox" data-set="nums" ${settings.nums ? 'checked' : ''}>伤害数字</label>
-      <label><input type="checkbox" data-set="fps" ${settings.fps ? 'checked' : ''}>显示帧率</label></div>`;
+      <label><input type="checkbox" data-set="fps" ${settings.fps ? 'checked' : ''}>显示帧率</label>
+      <label><input type="checkbox" data-set="art" ${settings.art ? 'checked' : ''}>贴图画面</label>
+      <label><input type="checkbox" data-set="sound" ${settings.sound ? 'checked' : ''}>音效</label>
+      <label><input type="checkbox" data-set="vibe" ${settings.vibe ? 'checked' : ''}>震动</label></div>
+      <div class="muted">手机卡顿可以关掉「贴图画面」，换回几何画法。震动只在安卓上有效。</div>`;
     h += `<h3>存档备份</h3><div class="muted">存档在这台手机的浏览器里。定期复制下面这段文字存到备忘录，换手机或丢档时导入。</div>
       <textarea id="expTxt" readonly>${esc(M.exportText(P))}</textarea><button class="alt" data-act="copy">复制存档</button>`;
     h += `<h3>导入存档</h3><textarea id="impTxt" placeholder="粘贴以 ZD2: 开头的存档文字"></textarea>
@@ -590,6 +594,7 @@
     const k = el.dataset.set;
     settings[k] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value;
     saveSettings();
+    if (k === 'sound' || k === 'vibe') { AUD.set(settings); if (k === 'sound' && settings.sound) { AUD.unlock(); AUD.play('pick'); } }
     if (['diff', 'custom', 'cHp', 'cCount', 'cWall'].indexOf(k) >= 0) refreshFree();
     if ((k === 'sup1' || k === 'sup2') && e.type === 'change') renderBase();
   }
@@ -717,6 +722,7 @@
     clearTimeout(autoTimer);
     const el = $('cardRow').children[i];
     if (el) el.classList.add('chosen');
+    AUD.play('pick'); AUD.vibe(10);
     setTimeout(() => {
       choosing = false;
       if (!game || game.state !== 'choose') return;
@@ -734,6 +740,8 @@
     ended = true; clearTimeout(autoTimer);
     show('cards', false); show('hudBtns', false); show('devPanel', false);
     const win = game.state === 'win';
+    AUD.stopAll();
+    if (!game.stress) { AUD.play(win || (game.ctx && game.ctx.mode === 'abyss') ? 'win' : 'lose'); if (!win) AUD.vibe([80, 50, 80]); }
     let R = null;
     if (!game.stress) { del(KEY_RUN); R = M.finishRun(P, game, game.ctx, Math.random, Date.now()); saveP(); }
     const c = game.ctx, node = c && c.mode === 'node' ? M.NODES[c.id] : null, abyss = !!(c && c.mode === 'abyss');
@@ -814,7 +822,8 @@
       if (game.state === 'choose' && !cardsShown && !paused) showCards();
       if ((game.state === 'win' || game.state === 'lose') && !ended) endRun();
       devTick(raw);
-      renderer.draw(game, { fps: (settings.fps || game.stress) ? fps : 0 });
+      const live = !paused && !ended && game.state === 'run';
+      renderer.draw(game, { fps: (settings.fps || game.stress) ? fps : 0, art: settings.art, sfx: live ? AUD : null });
       saveT += raw;
       if (saveT > 3) { saveT = 0; if (!paused) saveRun(); }
     }
@@ -825,6 +834,10 @@
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     try { navigator.serviceWorker.register('sw.js').catch(() => { /* 不支持就算了 */ }); } catch (e) { /* ignore */ }
   }
+
+  // 音效：手机要在第一次点击时解锁
+  AUD.set(settings);
+  document.addEventListener('pointerdown', () => AUD.unlock(), true);
 
   if (stressMode) {
     show('base', false);
