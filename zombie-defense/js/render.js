@@ -439,10 +439,27 @@
       const sy = g.shake ? (Math.random() - 0.5) * g.shake : 0;
       K = v.scale * v.dpr; TX = (v.ox + sx) * v.dpr; TY = (v.oy + sy) * v.dpr;
       base();
-      ctx.save();
-      ctx.beginPath(); ctx.rect(0, 0, W, v.H); ctx.clip();
       const key = `${v.H}|${g.terrain}|${(g.ctx && g.ctx.id) || ''}|${A.progress >= 1}|${artOn}`;
       if (key !== bgKey) { bg = buildBackground(v.H, g); bgKey = key; }
+      // 宽屏：战场两侧接着铺镜像的地面并压暗，不留黑边
+      if (v.ox > 30) {
+        const n = Math.ceil(v.ox / (W * v.scale));
+        for (let i = 1; i <= n; i++) {
+          for (const side of [-1, 1]) {
+            ctx.save();
+            const x0 = side < 0 ? -W * (i - 1) : W * (i + 1);
+            ctx.translate(i % 2 ? x0 : (side < 0 ? -W * i : W * i), 0);
+            if (i % 2) ctx.scale(-1, 1);
+            ctx.drawImage(bg, 0, 0);
+            ctx.restore();
+          }
+        }
+        const ext = W * (n + 1);
+        ctx.fillStyle = 'rgba(8,10,12,0.72)';
+        ctx.fillRect(-ext, 0, ext, v.H); ctx.fillRect(W, 0, ext, v.H);
+      }
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, W, v.H); ctx.clip();
       ctx.drawImage(bg, 0, 0);
       const F = g.fx;
       addFx.length = 0;

@@ -25,6 +25,22 @@
   const renderer = window.ZD_RENDER.createRenderer(canvas);
   let view = renderer.resize();
 
+  // ================= 电脑版：宽屏时基地用左侧导航 + 多栏，战斗两侧加信息栏 =================
+  const FW = window.ZD_ENGINE.W;
+  let desk = false, sideOk = false;
+  function layoutDesk() {
+    const was = desk;
+    desk = window.innerWidth >= 1000 && window.innerWidth > window.innerHeight * 1.05;
+    document.body.classList.toggle('desk', desk);
+    const fw = FW * view.scale, fx = view.ox, gap = 14, sw = Math.min(560, fx - gap * 2);
+    const st = document.documentElement.style;
+    st.setProperty('--z', Math.max(1, Math.min(1.6, window.innerHeight / 1000)).toFixed(3));
+    st.setProperty('--sw', sw + 'px'); st.setProperty('--lx', (fx - gap - sw) + 'px'); st.setProperty('--rx', (fx + fw + gap) + 'px');
+    sideOk = desk && sw >= 240;
+    return was !== desk;
+  }
+  layoutDesk();
+
   let game = null, paused = false, cardsShown = false, ended = false, autoTimer = 0, saveT = 0;
   let tab = 'map', growTab = 'lab', taskTab = 'daily', selNode = null, regionIdx = -1, importArmed = false, rebirthArmed = false;
 
@@ -53,6 +69,7 @@
 
   function showBase() {
     game = null;
+    document.body.classList.remove('inGame'); show('sideL', false); show('sideR', false);
     const now = Date.now();
     M.updateSieges(P, now); M.dailyEnsure(P, now); saveP();
     show('base', true); show('hudBtns', false); show('devPanel', false);
@@ -109,7 +126,7 @@
       const open = region.nodes.filter(n => M.nodeOpen(P, n.id));
       selNode = (open.filter(n => !P.nodes[n.id] || P.nodes[n.id].stars < 3).pop() || open.pop() || region.nodes[0]).id;
     }
-    let h = '';
+    let h = '';   // 顶部提示（继续上局、反扑、产出、轮回说明）
     if (run) h += `<button class="green" style="margin:0 0 10px" data-act="resume">继续上局（${esc(runLabel(run))}）</button>`;
     // 反扑警报
     for (const sg of P.sieges) {
@@ -127,18 +144,20 @@
         <button data-act="collect" ${pd.coin + pd.parts + pd.fuel + pd.chips > 0 ? '' : 'disabled'} style="margin-top:8px">收取</button></div>`;
     }
     if (P.cycle > 1) h += `<div class="muted" style="color:#ffb35a;margin-bottom:6px">第 ${P.cycle} 轮回：怪物血量 ×${M.cycleHp(P).toFixed(2)}，每个据点带一个词条；伤害 +${20 * (P.cycle - 1)}%、城墙 +${10 * (P.cycle - 1)}%；前哨产出和据点金币 ×${M.cycleGain(P).toFixed(1)}</div>`;
-    h += '<div class="seg">' + M.REGIONS.map(r => {
+    let m = '<div class="seg">' + M.REGIONS.map(r => {
       const open = M.regionOpen(P, r);
       return `<button class="${r.idx === regionIdx ? '' : 'alt'}" data-act="region" data-r="${r.idx}" ${open ? '' : 'disabled'}>${r.name}${open ? '' : '🔒'}</button>`;
     }).join('') + '</div>';
-    h += `<div class="muted" style="margin-bottom:8px">特色怪：${region.specialName}（${region.specialDesc}）</div>`;
+    m += `<div class="muted" style="margin-bottom:8px">特色怪：${region.specialName}（${region.specialDesc}）</div>`;
     const bgm = uimg(REGION_MAP[region.id]);
-    h += `<div class="mapWrap${bgm ? ' img' : ''}"${bgm ? ` style="background-image:linear-gradient(rgba(10,12,10,0.35),rgba(10,12,10,0.45)),url(${bgm})"` : ''}>${mapSvg(region, now)}</div>`;
-    h += nodeCard(M.NODES[selNode], !!run, now);
-    h += abyssCard(!!run, now);
-    if (M.canRebirth(P)) h += rebirthCard();
-    h += freeBlock(!!run);
-    return h;
+    m += `<div class="mapWrap${bgm ? ' img' : ''}"${bgm ? ` style="background-image:linear-gradient(rgba(10,12,10,0.35),rgba(10,12,10,0.45)),url(${bgm})"` : ''}>${mapSvg(region, now)}</div>`;
+    let r = nodeCard(M.NODES[selNode], !!run, now);
+    r += abyssCard(!!run, now);
+    if (M.canRebirth(P)) r += rebirthCard();
+    r += freeBlock(!!run);
+    // 电脑版：左边地图，右边提示和据点详情；手机：从上到下
+    if (desk) return `<div class="cols"><div class="colA sticky">${m}</div><div class="colB">${h}${r}</div></div>`;
+    return h + m + r;
   }
 
   function abyssCard(hasRun, now) {
@@ -299,9 +318,9 @@
     if (growTab === 'veh') return h + pageHangar();
     if (growTab === 'lab') {
       h += '<div class="muted">研究立即生效。芯片来自精英、BOSS、据点星级、雷达站类前哨和补给箱。</div>';
-      for (const br of ['火力', '战术']) h += `<h3>${br}</h3>` + M.RESEARCH.filter(r => r.br === br).map(r => upRow(r, 'research')).join('');
+      for (const br of ['火力', '战术']) h += `<h3>${br}</h3><div class="grid">` + M.RESEARCH.filter(r => r.br === br).map(r => upRow(r, 'research')).join('') + '</div>';
     } else {
-      h += '<div class="muted">城防只花金币，立即生效。</div>' + M.DEFENSE.map(d => upRow(d, 'defense')).join('');
+      h += '<div class="muted">城防只花金币，立即生效。</div><div class="grid">' + M.DEFENSE.map(d => upRow(d, 'defense')).join('') + '</div>';
     }
     return h;
   }
@@ -314,7 +333,7 @@
     return `每秒 ${(1 / d.interval).toFixed(1)} 次${d.pellets > 1 ? ' × ' + d.pellets + ' 发' : ''} · 单发 ×${d.dmg}${d.pierce ? ' · 穿透 ' + d.pierce : ''}`;
   }
   function pageArmory() {
-    let h = '<div class="muted">主武器决定射速、弹道和伤害方式。等级花金币，每级伤害 +4%；星级花零件和蓝图，每星伤害 +15%。蓝图：BOSS 掉给出战的那把，补给箱和扫荡随机给已解锁的。</div>';
+    let h = '<div class="muted">主武器决定射速、弹道和伤害方式。等级花金币，每级伤害 +4%；星级花零件和蓝图，每星伤害 +15%。蓝图：BOSS 掉给出战的那把，补给箱和扫荡随机给已解锁的。</div><div class="grid">';
     for (const id of Object.keys(WEAPONS)) {
       const d = WEAPONS[id], w = M.weaponState(P, id), un = M.weaponUnlocked(P, id), on = P.weapon === id || (!P.weapon && id === 'rifle');
       h += `<div class="card2" style="margin-top:8px;${on ? 'border-color:#ffd34a' : ''}"><div class="title">${d.name}${on ? ' <span class="tagE">出战中</span>' : ''}
@@ -334,10 +353,10 @@
         <button class="small alt" data-act="wLv" data-id="${id}" ${!lvFull && P.coins >= lc.coin ? '' : 'disabled'}>${lvFull ? '等级满' : '升级<small>' + costSpan(P.coins, lc.coin, '金币') + '</small>'}</button>
         <button class="small alt" data-act="wStar" data-id="${id}" ${!stFull && P.parts >= sc.parts && w.bp >= sc.bp ? '' : 'disabled'}>${stFull ? '星级满' : '升星<small>' + costSpan(P.parts, sc.parts, '零件') + ' · ' + costSpan(w.bp, sc.bp, '蓝图') + '</small>'}</button></div></div>`;
     }
-    return h;
+    return h + '</div>';
   }
   function pageHangar() {
-    let h = '<div class="muted">带 1 辆载具进战斗，冷却好了自动出击，不用操作。建造和升级花零件和金币，每级载具伤害 +8%。</div>';
+    let h = '<div class="muted">带 1 辆载具进战斗，冷却好了自动出击，不用操作。建造和升级花零件和金币，每级载具伤害 +8%。</div><div class="grid">';
     for (const id of Object.keys(VEHICLES)) {
       const d = VEHICLES[id], v = P.garage[id], on = P.vehicle === id;
       h += `<div class="card2" style="margin-top:8px;${on ? 'border-color:#ffd34a' : ''}"><div class="title">${d.name}${on ? ' <span class="tagE">出战中</span>' : ''}${v ? `<span class="lv">Lv ${v.lv} / ${M.VEH_LV_MAX}</span>` : ''}</div>
@@ -351,12 +370,12 @@
       h += `<div class="btnRow"><button class="small${on ? ' alt' : ''}" data-act="vEquip" data-id="${on ? '' : id}">${on ? '不带' : '出战'}</button>
         <button class="small alt" data-act="vLv" data-id="${id}" ${!full && P.parts >= c.parts && P.coins >= c.coin ? '' : 'disabled'}>${full ? '等级满' : '升级<small>' + costSpan(P.parts, c.parts, '零件') + ' · ' + costSpan(P.coins, c.coin, '金币') + '</small>'}</button></div></div>`;
     }
-    return h;
+    return h + '</div>';
   }
 
   // ---------- 装备 ----------
   function pageGear() {
-    let h = '<div class="slots">';
+    let h = '<div class="cols even"><div class="colA"><div class="slots">';
     for (const s of M.SLOTS) {
       const it = M.itemById(P, P.equip[s.k]);
       h += `<div class="slot" data-act="${it ? 'item' : ''}" data-id="${it ? it.id : ''}" style="border-color:${it ? rarColor(it.rar) : '#30353b'}">
@@ -364,12 +383,12 @@
     }
     h += '</div>';
     h += `<div class="btnRow"><button data-act="autoEquip">一键穿最好的</button><button class="alt" data-act="merge">一键合成</button><button class="alt" data-act="salvageLow">拆解白绿</button></div>`;
-    h += `<div class="muted">背包 ${P.bag.length} / ${M.BAG_MAX}。3 件同品质（未装备）合成 1 件高一档的。背包满了新掉的装备直接拆成金币。</div>`;
+    h += `<div class="muted">背包 ${P.bag.length} / ${M.BAG_MAX}。3 件同品质（未装备）合成 1 件高一档的。背包满了新掉的装备直接拆成金币。</div></div><div class="colB">`;
     const list = P.bag.slice().sort((a, b) => b.rar - a.rar || M.itemScore(b) - M.itemScore(a));
     h += '<div class="bag">' + (list.length ? list.map(it => `<div class="it" data-act="item" data-id="${it.id}">
       ${UI_IMG['ui_g_' + it.slot] ? `<img class="bico" src="${uimg('ui_g_' + it.slot)}" style="border-color:${rarColor(it.rar)}" alt="">` : `<span class="dot" style="background:${rarColor(it.rar)}"></span>`}<span class="nm" style="color:${rarColor(it.rar)}">${esc(itemName(it))}</span>
       ${M.isEquipped(P, it) ? '<span class="tagE">已装备</span>' : ''}${it.isNew ? '<span class="tagN">新</span>' : ''}
-      <span class="m">${M.mainText(it)}<br>${it.aff.length} 条词条</span></div>`).join('') : '<div class="muted" style="padding:12px 0">还没有装备。打据点、杀精英、开补给箱会掉。</div>') + '</div>';
+      <span class="m">${M.mainText(it)}<br>${it.aff.length} 条词条</span></div>`).join('') : '<div class="muted" style="padding:12px 0">还没有装备。打据点、杀精英、开补给箱会掉。</div>') + '</div></div></div>';
     return h;
   }
 
@@ -423,7 +442,7 @@
   // ---------- 补给：补给站 + 补给箱 ----------
   function pageSupply() {
     const now = Date.now();
-    let h = '<h3 style="margin-top:0">补给站</h3><div class="muted">出战前在据点详情里选，最多带 2 种，开局时消耗。零件来自工厂类前哨、补给箱。</div>';
+    let h = '<div class="cols even"><div class="colA"><h3 style="margin-top:0">补给站</h3><div class="muted">出战前在据点详情里选，最多带 2 种，开局时消耗。零件来自工厂类前哨、补给箱。</div>';
     for (const s of M.SUPPLIES) {
       const can = P.parts >= s.parts && P.coins >= s.coin;
       h += `<div class="up">${ico('ui_s_' + s.id, '', 'uico')}<div class="info"><div class="n">${s.name}<small>库存 ${P.supplies[s.id] || 0}</small></div><div class="d">${s.text}</div>
@@ -431,12 +450,12 @@
         <button class="small" data-act="craft" data-id="${s.id}" ${can ? '' : 'disabled'}>制作</button></div>`;
     }
     const bx = P.box, free = M.boxFreeToday(P, now);
-    h += `<h3>补给箱</h3>${UI_IMG.ui_box ? `<img class="boxImg" src="${uimg('ui_box')}" alt="">` : ''}<div class="muted">掉装备、芯片、零件、燃料。补给券来自每日任务、BOSS 首通、守住反扑。</div>
+    h += `</div><div class="colB"><h3 class="boxH">补给箱</h3>${UI_IMG.ui_box ? `<img class="boxImg" src="${uimg('ui_box')}" alt="">` : ''}<div class="muted">掉装备、芯片、零件、燃料。补给券来自每日任务、BOSS 首通、守住反扑。</div>
       <div class="kv2"><span>补给券</span><span>${P.tickets}（开一次 ${M.BOX_COST} 张）</span></div>
       <div class="kv2"><span>保底</span><span>再开 ${10 - bx.pity10} 次必出史诗以上，再开 ${40 - bx.pity40} 次必出传说</span></div>
       <div class="btnRow"><button data-act="boxFree" ${free ? '' : 'disabled'}>${free ? '今日免费开 1 次' : '今日免费已用'}</button></div>
       <div class="btnRow"><button class="alt" data-act="box" data-n="1" ${P.tickets >= M.BOX_COST ? '' : 'disabled'}>开 1 次</button>
-        <button class="alt" data-act="box" data-n="10" ${P.tickets >= M.BOX_COST * 10 ? '' : 'disabled'}>开 10 次</button></div>`;
+        <button class="alt" data-act="box" data-n="10" ${P.tickets >= M.BOX_COST * 10 ? '' : 'disabled'}>开 10 次</button></div></div></div>`;
     return h;
   }
 
@@ -456,18 +475,18 @@
     return h0 + pageDaily(now, d);
   }
   function pageAch() {
-    let h = '<div class="muted">一次性的长期目标，完成后点领取。</div>';
+    let h = '<div class="muted">一次性的长期目标，完成后点领取。</div><div class="grid">';
     for (const a of M.ACH) {
       const done = !!P.ach[a.id], ok = a.check(P);
       const rw = [a.r.tickets ? '补给券 +' + a.r.tickets : '', a.r.chips ? '芯片 +' + a.r.chips : ''].filter(Boolean).join('、');
       h += `<div class="up">${ico('ui_badge', '', 'uico' + (done ? '' : ok ? '' : ' off'))}<div class="info"><div class="n">${a.t}</div><div class="c">${rw}</div></div>
         <button class="small" data-act="claimAch" data-id="${a.id}" ${ok && !done ? '' : 'disabled'}>${done ? '已领' : ok ? '领取' : '未完成'}</button></div>`;
     }
-    return h;
+    return h + '</div>';
   }
   function pageCodex() {
     const T = M.CODEX_TIERS;
-    let h = `<div class="muted">每种僵尸累计击杀 ${T.map(fmt).join(' / ')} 只，对它伤害永久 +${M.CODEX_VS.map(v => v * 100).join(' / ')}%。第一次拿到某个进化，芯片 +10。</div><h3>僵尸</h3>`;
+    let h = `<div class="muted">每种僵尸累计击杀 ${T.map(fmt).join(' / ')} 只，对它伤害永久 +${M.CODEX_VS.map(v => v * 100).join(' / ')}%。第一次拿到某个进化，芯片 +10。</div><h3>僵尸</h3><div class="grid">`;
     for (const k of Object.keys(ENEMIES)) {
       const e = ENEMIES[k], n = P.codex.kills[k] || 0, t = M.codexTier(n), goal = T[t];
       const pt = PORTRAIT[k] && window.ZD_ASSETS && window.ZD_ASSETS[PORTRAIT[k]] ? `<img class="uico face${n ? '' : ' off'}" src="assets/${PORTRAIT[k]}.webp" alt="">` : '';
@@ -475,7 +494,7 @@
         <div class="c">击杀 ${fmt(n)}${goal ? ' / ' + fmt(goal) : '（满）'}${t ? ' · 对它伤害 +' + M.CODEX_VS[t - 1] * 100 + '%' : ''}</div>
         ${goal ? `<div class="prog"><div style="width:${Math.min(100, n / goal * 100)}%"></div></div>` : ''}</div></div>`;
     }
-    h += `<h3>进化（${Object.keys(P.codex.evos).length} / ${DATA.EVOS.length}）</h3><div class="bag">`;
+    h += `</div><h3>进化（${Object.keys(P.codex.evos).length} / ${DATA.EVOS.length}）</h3><div class="bag grid">`;
     for (const ev of DATA.EVOS) {
       const got = !!P.codex.evos[ev.id];
       h += `<div class="it"><span class="dot" style="background:${got ? '#ffc23a' : '#444'}"></span><span class="nm" style="color:${got ? '#ffc23a' : '#888'}">${got ? ev.name : '？？？'}</span><span class="m">${got ? ev.text : SKILLS[ev.skill].name + '的进化'}</span></div>`;
@@ -641,7 +660,83 @@
     show('base', false); show('end', false); show('pause', false); show('cards', false); show('sheet', false);
     show('hudBtns', true); refreshHudBtns();
     show('devPanel', devMode);
+    document.body.classList.add('inGame');
+    buildSides();
   }
+
+  // ---------- 电脑版战斗两侧信息栏 ----------
+  const skillLv = (g, k) => { let lv = 0; for (const id in g.cardLv) if (id.indexOf(k === 'thermo' ? 'th_' : k + '_') === 0) lv += g.cardLv[id]; return lv; };
+  function buildSides() {
+    $('sideR').innerHTML = `<div class="sz"><div id="srInfo"></div><h4>操作</h4>
+      <div class="btns"><button data-sact="auto"></button><button data-sact="speed"></button><button data-sact="pause" class="alt">暂停</button></div>
+      <div class="keys"><b>1</b><b>2</b><b>3</b>选卡　<b>R</b>刷新卡牌<br><b>空格</b>暂停 / 继续　<b>A</b>自动选卡　<b>S</b>倍速</div></div>`;
+    sideT = 9;
+    updateSides(true);
+  }
+  $('sideR').addEventListener('click', e => {
+    const b = e.target.closest('[data-sact]');
+    if (!b) return;
+    ({ auto: 'btnAuto', speed: 'btnSpeed', pause: 'btnPause' })[b.dataset.sact] && $(({ auto: 'btnAuto', speed: 'btnSpeed', pause: 'btnPause' })[b.dataset.sact]).click();
+    updateSides(true);
+  });
+  let sideT = 0;
+  function updateSides(force) {
+    const on = !!game && sideOk;
+    show('sideL', on); show('sideR', on);
+    if (!on || (!force && sideT < 0.25)) return;
+    sideT = 0;
+    const g = game, c = g.ctx, T = TERRAIN[g.terrain] || {};
+    const where = g.stress ? '性能压测' : c && c.mode === 'node' && M.NODES[c.id] ? M.NODES[c.id].name : c && c.mode === 'abyss' ? '无尽深渊' : '自由挑战';
+    // 左栏：据点、技能、伤害占比
+    let h = `<h4>${esc(where)}</h4><div class="sub">${T.name || ''}${T.desc ? ' · ' + T.desc : ''}</div><h4>技能</h4>`;
+    for (const k of g.owned) {
+      const sk = SKILLS[k], lv = skillLv(g, k);
+      const name = k === 'gun' ? g.weapon.name : sk.name;
+      const cd = g.cd[k] !== undefined && g.S[k] && g.S[k].cd ? 1 - Math.max(0, Math.min(1, g.cd[k] / g.S[k].cd)) : -1;
+      h += `<div class="sk">${ico(k === 'gun' ? 'ui_w_' + g.weaponId : 'ui_sk_' + k, '', 'uico')}<div style="flex:1;min-width:0"><div class="nm">${name}${lv ? `<small>+${lv}</small>` : ''}${g.evolved(k) ? '<span class="evo">进化</span>' : ''}</div>
+        ${cd >= 0 ? `<div class="cdb"><div style="width:${cd * 100}%"></div></div>` : ''}</div></div>`;
+    }
+    const tot = Object.values(g.dmgBySkill).reduce((a, b) => a + b, 0);
+    if (tot > 0) {
+      h += '<h4>伤害占比</h4>' + Object.entries(g.dmgBySkill).sort((a, b) => b[1] - a[1]).slice(0, 9).map(([k, v]) => {
+        const p = v / tot * 100;
+        return `<div class="bar"><span class="n">${DMG_NAME[k] || k}</span><span class="b"><div style="width:${p}%;background:${DMG_COL[k] || '#aaa'}"></div></span><span class="p">${p.toFixed(0)}%</span></div>`;
+      }).join('');
+    }
+    $('sideL').innerHTML = '<div class="sz">' + h + '</div>';
+    // 右栏：波次、场面、城墙、载具
+    let alive = 0, elite = 0, boss = 0;
+    for (const e of g.enemies) if (e.alive) { alive++; if (e.boss) boss++; else if (e.elite) elite++; }
+    const m = Math.floor(g.time / 60), sec = Math.floor(g.time % 60), hp = g.wallHp / g.wallMax;
+    let r = `<div class="big2">${g.endless ? `深渊 · 第 ${g.wave} 波` : `第 ${g.wave} / ${g.waves} 波`}</div><div class="sub">用时 ${m}:${String(sec).padStart(2, '0')} · Lv ${g.level}${settings.speed2 ? ' · 2 倍速' : ''}</div>
+      <h4>战场</h4><div class="kv2"><span>场上僵尸</span><span>${alive}${elite || boss ? `（精英 ${elite}${boss ? '，BOSS ' + boss : ''}）` : ''}</span></div>
+      <div class="kv2"><span>本波还没出来</span><span>${Math.max(0, g.spawnList.length - g.spawnIdx)}</span></div>
+      <div class="kv2"><span>击杀</span><span>${fmt(g.kills)}</span></div><div class="kv2"><span>${ico('ui_res_coin', '', 'sm')}金币</span><span>${fmt(g.coins)}</span></div>
+      <h4>城墙</h4><div class="hpb"><div style="width:${hp * 100}%;background:${hp > 0.5 ? '#45c15a' : hp > 0.25 ? '#e0b23a' : '#e0473a'}"></div></div><div class="sub">${fmt(Math.ceil(g.wallHp))} / ${fmt(g.wallMax)}</div>`;
+    if (g.vehicle) {
+      const V = g.vehicle, rd = 1 - Math.max(0, Math.min(1, V.t / V.def.cd));
+      r += `<h4>载具</h4><div class="sk">${ico('ui_v_' + V.id, '', 'uico')}<div style="flex:1"><div class="nm">${V.def.name}</div><div class="cdb"><div style="width:${rd * 100}%"></div></div></div></div>`;
+    }
+    $('srInfo').innerHTML = r;
+    const bs = $('sideR').querySelectorAll('[data-sact]');
+    bs[0].textContent = settings.auto ? '自动选卡：开' : '自动选卡：关'; bs[0].className = settings.auto ? '' : 'alt';
+    bs[1].textContent = settings.speed2 ? '×2' : '×1'; bs[1].className = settings.speed2 ? '' : 'alt';
+  }
+
+  // ---------- 键盘（电脑） ----------
+  document.addEventListener('keydown', e => {
+    if (e.target.closest && e.target.closest('input, textarea, select')) return;
+    if (!game || ended) return;
+    const k = e.key.toLowerCase();
+    if (cardsShown && game.state === 'choose' && /^[1-4]$/.test(k)) {
+      if (+k <= game.cards.length) choose(+k - 1);
+      e.preventDefault(); return;
+    }
+    if (k === 'r' && cardsShown) { if ($('btnReroll').style.display !== 'none' && !$('btnReroll').disabled) $('btnReroll').click(); return; }
+    if (k === ' ' || k === 'escape' || k === 'p') { e.preventDefault(); if (paused) $('btnContinue').click(); else openPause(); return; }
+    if (k === 'a') { $('btnAuto').click(); updateSides(true); }
+    if (k === 's') { $('btnSpeed').click(); updateSides(true); }
+  });
 
   // ---------- 局内按钮 ----------
   function refreshHudBtns() {
@@ -706,7 +801,7 @@
       d.className = 'card' + (c.rar === DATA.GOLD ? ' gold' : '');
       d.style.borderColor = R.color;
       d.innerHTML = `${c.learn ? '<div class="tag">新</div>' : c.evo ? '<div class="tag evo">进化</div>' : ''}
-        <div class="name" style="background:${R.dark}">${c.name}</div>
+        <div class="key">${i + 1}</div><div class="name" style="background:${R.dark}">${c.name}</div>
         <div class="icon${cardImg(c) ? ' img' : ''}${cardImg(c) && c.skill === 'gun' ? ' wide' : ''}" style="${cardImg(c) ? `--ring:${sk ? sk.color : (c.id === 'repair' ? '#7fd17f' : '#ffd34a')}` : `background:${sk ? sk.color : (c.id === 'repair' ? '#7fd17f' : '#ffd34a')}`};${c.evo ? 'border-color:#ffc23a;border-width:5px' : ''}">${cardImg(c) ? `<img src="${cardImg(c)}" alt="">` : sk ? (c.skill === 'gun' ? game.weapon.short : sk.short) : (c.id === 'repair' ? '修' : '金')}</div>
         <div class="desc">${c.text}</div>
         <div class="lv">${cardLevelText(c)}</div>`;
@@ -825,7 +920,11 @@
     if (document.hidden && game && !ended) { saveRun(); if (!paused && !game.stress) openPause(); }
   });
   window.addEventListener('pagehide', saveRun);
-  window.addEventListener('resize', () => { view = renderer.resize(); if (game) game.setHeight(view.H); });
+  window.addEventListener('resize', () => {
+    view = renderer.resize(); if (game) game.setHeight(view.H);
+    if (layoutDesk() && !game) renderBase();
+    if (game) updateSides(true);
+  });
 
   // ---------- 主循环 ----------
   let last = performance.now(), fps = 60;
@@ -843,7 +942,8 @@
       devTick(raw);
       const live = !paused && !ended && game.state === 'run';
       renderer.draw(game, { fps: (settings.fps || game.stress) ? fps : 0, art: settings.art, sfx: live ? AUD : null });
-      saveT += raw;
+      saveT += raw; sideT += raw;
+      if (sideOk) updateSides();
       if (saveT > 3) { saveT = 0; if (!paused) saveRun(); }
     }
     requestAnimationFrame(frame);

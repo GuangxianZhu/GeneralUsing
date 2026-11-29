@@ -150,6 +150,82 @@
   #devPanel.show { display: flex; }
   #devPanel button { margin: 0; padding: 6px; font-size: 12px; }
   #devDps { white-space: pre; font-family: monospace; color: #9f9; }
+  /* 多列容器：手机上就是普通的上下排，电脑版才分列 */
+  .cols, .colA, .colB, .grid { display: block; }
+  .side { display: none; }
+
+  /* ================= 电脑版（宽屏，body.desk） ================= */
+  body.desk [data-act], body.desk #tabs div, body.desk .card, body.desk button, body.desk #hudBtns div { cursor: pointer; }
+  body.desk button:hover:not(:disabled) { filter: brightness(1.12); }
+  body.desk #base.show { display: grid; grid-template-columns: 210px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  body.desk #base.bgimg { background: linear-gradient(rgba(16,18,21,0.88), rgba(16,18,21,0.95)), var(--bg) center / cover no-repeat, #16181b; }
+  body.desk #resBar { grid-column: 1 / 3; padding: 10px 24px; font-size: 16px; gap: 6px 18px; }
+  body.desk #resBar .ico { width: 26px; height: 26px; }
+  body.desk #resLine { flex: 1 1 auto; gap: 6px 22px; }
+  body.desk #tabs { grid-column: 1; grid-row: 2; flex-direction: column; border-top: none; border-right: 1px solid #2a2e33; padding: 14px 0; background: rgba(15,17,19,0.92); }
+  body.desk #tabs div { flex: none; text-align: left; padding: 15px 28px; font-size: 18px; border-left: 4px solid transparent; }
+  body.desk #tabs div.on { border-left-color: #ffb13b; background: rgba(255,177,59,0.08); }
+  body.desk #tabs div:hover { color: #ddd; }
+  body.desk #tabs div.dot::after { top: 50%; right: 24px; margin-top: -4px; }
+  body.desk #page { grid-column: 2; grid-row: 2; padding: 20px 32px 40px; }
+  body.desk #page > * { max-width: 1500px; }
+  body.desk .seg { max-width: 900px; }
+  body.desk .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 0.85fr); gap: 0 28px; align-items: start; }
+  body.desk .cols.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  body.desk .colA.sticky { position: sticky; top: 0; }
+  body.desk .colB > .card2:first-child, body.desk .colB > .alert:first-child, body.desk .colB > button:first-child { margin-top: 0; }
+  body.desk .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 0 28px; align-items: start; }
+  body.desk .grid > .card2 { margin-top: 12px; }
+  body.desk .mapWrap { width: fit-content; max-width: 100%; margin: 0 auto; }
+  body.desk .mapWrap svg { height: calc(100vh / var(--z, 1) - 200px); min-height: 380px; width: auto; max-width: 100%; }
+  body.desk .slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body.desk .slot { min-height: 96px; }
+  body.desk .panel { width: min(520px, 100%); }
+  body.desk #sheet .panel, body.desk #end .panel, body.desk #pause .panel { max-height: 92vh; }
+  body.desk .card:hover { transform: translateY(-3px); box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
+  /* 大屏整体放大（--z 由 ui.js 按窗口高度算） */
+  body.desk #base { zoom: var(--z, 1); }
+  body.desk .side .sz { zoom: var(--z, 1); }
+  body.desk .overlay .panel { zoom: var(--z, 1); }
+  body.desk.inGame #cards .wrap { zoom: var(--z, 1); width: calc(var(--sw) / var(--z, 1)); }
+  body.desk .kv2, body.desk .up .n { font-size: 15px; } body.desk .up .d, body.desk .muted { font-size: 14px; }
+  body.desk .side { font-size: 16px; } body.desk .side .bar { font-size: 14px; } body.desk .side .bar .n { width: 84px; }
+
+  /* 战斗：战场居中，两侧信息栏；选卡放在右栏 */
+  body.desk.inGame .side.show { display: block; position: fixed; top: 12px; bottom: 12px; width: var(--sw); z-index: 4; overflow-y: auto;
+    background: rgba(14,16,19,0.82); border: 1px solid #2c3137; border-radius: 14px; padding: 16px 18px; font-size: 15px; }
+  body.desk.inGame #sideL { left: var(--lx); }
+  body.desk.inGame #sideR { left: var(--rx); }
+  body.desk.inGame #hudBtns { display: none; }
+  .side h4 { margin: 14px 0 8px; font-size: 14px; color: #ffcf5a; letter-spacing: 1px; }
+  .side h4:first-child { margin-top: 0; }
+  .side .big2 { font-size: 26px; font-weight: 900; }
+  .side .sub { color: #8a9099; font-size: 13px; }
+  .side .sk { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid #23272c; }
+  .side .sk .uico { width: 44px; height: 44px; }
+  .side .sk .nm { font-weight: 800; } .side .sk .nm small { color: #ffe17a; margin-left: 6px; font-weight: 700; }
+  .side .sk .evo { color: #ffc23a; font-size: 12px; font-weight: 900; margin-left: 4px; }
+  .side .sk .cdb { height: 5px; background: #23272c; border-radius: 3px; overflow: hidden; margin-top: 5px; }
+  .side .sk .cdb div { height: 100%; background: #ffd34a; }
+  .side .kv2 { font-size: 14px; }
+  .side .hpb { height: 16px; background: #1b1d20; border-radius: 8px; overflow: hidden; margin: 6px 0 2px; }
+  .side .hpb div { height: 100%; }
+  .side .btns { display: flex; gap: 8px; margin: 6px 0; }
+  .side .btns button { margin: 0; padding: 11px 6px; font-size: 15px; }
+  .side .keys { color: #7d838b; font-size: 12px; line-height: 1.9; }
+  .side .keys b { display: inline-block; min-width: 22px; text-align: center; background: #262a30; border: 1px solid #3a3f46; border-radius: 5px; padding: 0 5px; color: #ddd; margin-right: 4px; font-weight: 700; }
+  body.desk.inGame #cards.show { left: var(--rx); width: var(--sw); right: auto; top: 12px; bottom: auto; padding: 0; background: none; align-items: flex-start; z-index: 21; }
+  body.desk.inGame #cards .wrap { width: 100%; background: rgba(14,16,19,0.96); border: 2px solid #e8762c; border-radius: 14px; padding: 16px; }
+  body.desk.inGame #cardRow { flex-direction: column; gap: 10px; }
+  body.desk.inGame .card { display: grid; grid-template-columns: 92px minmax(0, 1fr); grid-template-areas: "icon name" "icon desc" "icon lv"; align-items: center; min-height: 0; text-align: left; }
+  body.desk.inGame .card .name { grid-area: name; text-align: left; padding: 6px 12px; }
+  body.desk.inGame .card .icon { grid-area: icon; margin: 8px; justify-self: center; }
+  body.desk.inGame .card .icon.wide { width: 80px; height: 56px; }
+  body.desk.inGame .card .desc { grid-area: desc; text-align: left; padding: 6px 12px 0; }
+  body.desk.inGame .card .lv { grid-area: lv; padding: 4px 12px 8px; margin: 0; }
+  body.desk.inGame .card .key { position: absolute; right: 8px; top: 6px; background: rgba(0,0,0,0.45); color: #fff; border-radius: 5px; padding: 0 6px; font-size: 12px; font-weight: 900; }
+  .card .key { display: none; }
+  body.desk.inGame .card .key { display: block; }
 </style>
 </head>
 <body>
@@ -168,6 +244,10 @@
   <button id="devGold">+1 次金卡选卡</button>
   <button id="devGod">城墙无敌：关</button>
 </div>
+
+<!-- 电脑版战斗两侧信息栏 -->
+<div id="sideL" class="side"></div>
+<div id="sideR" class="side"></div>
 
 <!-- 基地 -->
 <div id="base" class="show">

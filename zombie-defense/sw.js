@@ -1,5 +1,5 @@
 // 离线缓存：先用缓存秒开，同时后台拉新版本，下次打开生效
-const CACHE = 'zd-v8';
+const CACHE = 'zd-v9';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png',
   './js/data.js', './js/engine.js', './js/meta.js', './js/rig.js', './js/sprites.js', './js/render.js', './js/audio.js', './js/ui.js',
