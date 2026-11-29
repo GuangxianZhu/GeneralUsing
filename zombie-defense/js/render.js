@@ -1,0 +1,333 @@
+// Canvas 2D 渲染（几何占位画风）
+(function (root) {
+  'use strict';
+  const { SKILLS } = root.ZD_DATA;
+  const { PAD_ORDER, W } = root.ZD_ENGINE;
+  const TAU = Math.PI * 2;
+
+  // 数字图集：把 0-9 . K M 预先画好，伤害数字用 drawImage 拼，比 fillText 快很多
+  function buildAtlas(size, fill, stroke) {
+    const chars = '0123456789.KM';
+    const c = document.createElement('canvas');
+    const x = c.getContext('2d');
+    const font = `900 ${size}px "Arial Black", "Helvetica Neue", Arial, sans-serif`;
+    x.font = font;
+    const pad = Math.ceil(size * 0.12);
+    const glyphs = {};
+    let cur = 0;
+    for (const ch of chars) {
+      const w = Math.ceil(x.measureText(ch).width) + pad * 2;
+      glyphs[ch] = { sx: cur, w };
+      cur += w;
+    }
+    const h = Math.ceil(size * 1.3) + pad * 2;
+    c.width = cur; c.height = h;
+    x.font = font; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    x.lineWidth = Math.max(3, size * 0.16); x.strokeStyle = stroke; x.fillStyle = fill;
+    for (const ch of chars) {
+      const g = glyphs[ch];
+      x.strokeText(ch, g.sx + pad, h / 2);
+      x.fillText(ch, g.sx + pad, h / 2);
+    }
+    return { canvas: c, glyphs, h, pad };
+  }
+
+  function createRenderer(canvas) {
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const atlases = [
+      buildAtlas(26, '#ffffff', '#1a1a1a'),   // 普通
+      buildAtlas(38, '#ff4a3d', '#2a0505'),   // 暴击
+      buildAtlas(20, '#ffb066', '#2a1405'),   // 燃烧
+    ];
+    let view = { H: 1280, scale: 1, ox: 0, oy: 0, dpr: 1 };
+    let bg = null;
+
+    function resize() {
+      const cw = window.innerWidth, ch = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const H = Math.max(1100, Math.min(1650, Math.round(W * ch / cw)));
+      const scale = Math.min(cw / W, ch / H);
+      canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
+      canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
+      view = { H, scale, ox: (cw - W * scale) / 2, oy: (ch - H * scale) / 2, dpr };
+      bg = buildBackground(H);
+      return view;
+    }
+
+    function buildBackground(H) {
+      const c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const x = c.getContext('2d');
+      x.fillStyle = '#3a3d37'; x.fillRect(0, 0, W, H);
+      // 路面：中间沥青，两侧草地
+      x.fillStyle = '#2f3530'; x.fillRect(0, 0, 90, H); x.fillRect(W - 90, 0, 90, H);
+      x.fillStyle = '#44473f'; x.fillRect(90, 0, W - 180, H);
+      // 随机斑块，固定种子
+      let s = 7;
+      const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 260; i++) {
+        x.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.03)';
+        x.beginPath(); x.arc(rnd() * W, rnd() * H, 4 + rnd() * 22, 0, TAU); x.fill();
+      }
+      for (let i = 0; i < 40; i++) {
+        x.fillStyle = 'rgba(40,70,40,0.5)';
+        x.beginPath(); x.arc(rnd() < 0.5 ? rnd() * 80 : W - rnd() * 80, rnd() * H, 10 + rnd() * 26, 0, TAU); x.fill();
+      }
+      x.strokeStyle = 'rgba(220,210,170,0.18)'; x.lineWidth = 6; x.setLineDash([40, 50]);
+      x.beginPath(); x.moveTo(W / 2, 0); x.lineTo(W / 2, H); x.stroke();
+      x.setLineDash([]);
+      return c;
+    }
+
+    function drawNum(n, alpha) {
+      const A = atlases[n.style];
+      const s = n.s;
+      let tw = 0;
+      for (let i = 0; i < s.length; i++) tw += A.glyphs[s[i]].w - A.pad * 2;
+      let x = n.x - tw / 2 - A.pad;
+      const y = n.y - A.h / 2;
+      ctx.globalAlpha = alpha;
+      for (let i = 0; i < s.length; i++) {
+        const g = A.glyphs[s[i]];
+        ctx.drawImage(A.canvas, g.sx, 0, g.w, A.h, x, y, g.w, A.h);
+        x += g.w - A.pad * 2;
+      }
+    }
+
+    function draw(g, info) {
+      const v = view;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#111'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const sx = g.shake ? (Math.random() - 0.5) * g.shake : 0;
+      const sy = g.shake ? (Math.random() - 0.5) * g.shake : 0;
+      ctx.setTransform(v.scale * v.dpr, 0, 0, v.scale * v.dpr, (v.ox + sx) * v.dpr, (v.oy + sy) * v.dpr);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, W, v.H); ctx.clip();
+      ctx.drawImage(bg, 0, 0);
+      const F = g.fx;
+
+      // 燃烧区
+      for (const f of F.fires) {
+        const a = Math.min(1, f.t / 0.5) * 0.35;
+        ctx.globalAlpha = a; ctx.fillStyle = '#ff6a2a';
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, TAU); ctx.fill();
+        ctx.globalAlpha = a * 0.8; ctx.fillStyle = '#ffd04a';
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.45 + 0.1 * Math.sin(f.t * 12)), 0, TAU); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      // 冰爆
+      for (const o of F.ices) {
+        const p = o.t / o.T;
+        ctx.globalAlpha = 0.45 * (1 - p); ctx.fillStyle = '#9fe6ff';
+        ctx.beginPath(); ctx.arc(o.x, o.y, o.r * (0.6 + 0.4 * p), 0, TAU); ctx.fill();
+        ctx.globalAlpha = 0.9 * (1 - p); ctx.strokeStyle = '#e8fbff'; ctx.lineWidth = 3; ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      drawEnemies(g);
+
+      // 子弹
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#ffe58a'; ctx.lineWidth = 5; ctx.beginPath();
+      for (const b of g.bullets) if (b.primary) { ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.012, b.y - b.vy * 0.012); }
+      ctx.stroke();
+      ctx.strokeStyle = '#ff9d3c'; ctx.lineWidth = 4; ctx.beginPath();
+      for (const b of g.bullets) if (!b.primary) { ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.012, b.y - b.vy * 0.012); }
+      ctx.stroke();
+
+      // 温压弹弹体
+      ctx.fillStyle = '#ffcf7a';
+      for (const s of F.shells) {
+        if (s.t < 0) continue;
+        const p = Math.min(1, s.t / s.T);
+        const x = s.sx + (s.tx - s.sx) * p, y = s.sy + (s.ty - s.sy) * p - Math.sin(p * Math.PI) * 120;
+        ctx.beginPath(); ctx.arc(x, y, 11, 0, TAU); ctx.fill();
+      }
+      // 轰炸预警点
+      ctx.fillStyle = 'rgba(255,80,40,0.35)';
+      for (const b of F.bombs) { ctx.beginPath(); ctx.arc(b.x, b.y, 10, 0, TAU); ctx.fill(); }
+      // 爆炸
+      for (const o of F.booms) {
+        const p = o.t / o.T;
+        ctx.globalAlpha = 0.7 * (1 - p); ctx.fillStyle = o.c;
+        ctx.beginPath(); ctx.arc(o.x, o.y, o.r * (0.5 + 0.5 * p), 0, TAU); ctx.fill();
+        ctx.globalAlpha = 0.9 * (1 - p); ctx.fillStyle = '#fff6d0';
+        ctx.beginPath(); ctx.arc(o.x, o.y, o.r * 0.35 * (1 - p), 0, TAU); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      // 电矛
+      for (const o of F.lances) {
+        const a = 1 - o.t / o.T;
+        ctx.globalAlpha = a;
+        ctx.strokeStyle = '#4aa8ff'; ctx.lineWidth = 14;
+        polyline(o.pts); ctx.stroke();
+        ctx.strokeStyle = '#e6f4ff'; ctx.lineWidth = 4;
+        polyline(o.pts); ctx.stroke();
+      }
+      // 激光
+      ctx.strokeStyle = '#c8ff7a'; ctx.lineWidth = 3;
+      for (const o of F.lasers) {
+        ctx.globalAlpha = 1 - o.t / o.T;
+        ctx.beginPath(); ctx.moveTo(o.x1, o.y1); ctx.lineTo(o.x2, o.y2); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      // 飞机
+      ctx.fillStyle = '#d6dbe0';
+      for (const p of F.planes) {
+        const x = p.dir > 0 ? -80 + (W + 160) * (p.t / p.T) : W + 80 - (W + 160) * (p.t / p.T);
+        ctx.save(); ctx.translate(x, p.y - 30); ctx.scale(p.dir, 1);
+        ctx.beginPath(); ctx.moveTo(50, 0); ctx.lineTo(-40, -14); ctx.lineTo(-30, 0); ctx.lineTo(-40, 14); ctx.closePath(); ctx.fill();
+        ctx.fillRect(-10, -40, 18, 80);
+        ctx.restore();
+      }
+
+      drawWall(g);
+
+      // 伤害数字
+      for (const n of g.nums) if (n.t > 0) drawNum(n, Math.min(1, n.t / n.T * 1.6));
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+      if (info !== null) drawHud(g, info);
+    }
+
+    function polyline(p) {
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]);
+      for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
+    }
+
+    function drawEnemies(g) {
+      // 按状态+类型分批画，减少状态切换
+      const groups = new Map();
+      for (const e of g.enemies) {
+        if (!e.alive) continue;
+        let col = e.def.color;
+        if (e.frozenT > 0) col = '#a9e9ff';
+        else if (e.stunT > 0) col = '#c7d4ff';
+        const key = e.type + col;
+        let arr = groups.get(key);
+        if (!arr) { arr = [col, e.type]; groups.set(key, arr); }
+        arr.push(e);
+      }
+      for (const arr of groups.values()) {
+        const col = arr[0], type = arr[1];
+        ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let i = 2; i < arr.length; i++) {
+          const e = arr[i];
+          if (type === 'runner') {
+            ctx.moveTo(e.x, e.y + e.r); ctx.lineTo(e.x - e.r, e.y - e.r * 0.8); ctx.lineTo(e.x + e.r, e.y - e.r * 0.8); ctx.closePath();
+          } else {
+            ctx.moveTo(e.x + e.r, e.y); ctx.arc(e.x, e.y, e.r, 0, TAU);
+          }
+        }
+        ctx.fill(); ctx.stroke();
+        if (type === 'shield') {
+          ctx.fillStyle = '#4b535e'; ctx.beginPath();
+          for (let i = 2; i < arr.length; i++) { const e = arr[i]; ctx.rect(e.x - e.r * 1.1, e.y + e.r * 0.45, e.r * 2.2, e.r * 0.55); }
+          ctx.fill();
+        }
+      }
+      // 精英/BOSS：光圈 + 血条
+      for (const e of g.enemies) {
+        if (!e.alive || !e.elite) continue;
+        ctx.strokeStyle = e.boss ? '#ff3b3b' : '#ffb13b'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 6, 0, TAU); ctx.stroke();
+        const w = e.r * 2.4, p = Math.max(0, e.hp / e.maxHp);
+        ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(e.x - w / 2, e.y - e.r - 20, w, 8);
+        ctx.fillStyle = e.boss ? '#ff3b3b' : '#ffb13b'; ctx.fillRect(e.x - w / 2, e.y - e.r - 20, w * p, 8);
+      }
+      // 燃烧/冻结小标记省略，靠颜色区分
+    }
+
+    function drawWall(g) {
+      const y = g.wallY, H = view.H;
+      // 城墙
+      ctx.fillStyle = '#5b6168'; ctx.fillRect(0, y, W, 84);
+      ctx.fillStyle = '#6e757d';
+      for (let x = 0; x < W; x += 60) ctx.fillRect(x + 3, y + 4, 54, 34);
+      ctx.fillStyle = '#4a5056'; ctx.fillRect(0, y + 78, W, 6);
+      // 墙后
+      ctx.fillStyle = '#2b2f33'; ctx.fillRect(0, y + 84, W, H - y - 84);
+      // 技能位
+      for (let i = 0; i < 5; i++) {
+        const x = 120 + i * 120;
+        ctx.fillStyle = '#2d3238'; ctx.beginPath(); ctx.arc(x, g.padY, 30, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#8b939b'; ctx.lineWidth = 3; ctx.stroke();
+      }
+      g.owned.forEach((k, idx) => {
+        const x = 120 + PAD_ORDER[idx] * 120, sk = SKILLS[k];
+        let ready = 1;
+        if (g.cd[k] !== undefined) ready = 1 - Math.max(0, Math.min(1, g.cd[k] / g.S[k].cd));
+        ctx.fillStyle = sk.color; ctx.globalAlpha = 0.35 + 0.65 * ready;
+        ctx.beginPath(); ctx.arc(x, g.padY, 25, 0, TAU); ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#111'; ctx.font = '900 26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(sk.short, x, g.padY + 1);
+        let lv = 0;
+        for (const id in g.cardLv) if (id.indexOf(k === 'thermo' ? 'th_' : k + '_') === 0) lv += g.cardLv[id];
+        if (lv) {
+          ctx.fillStyle = '#ffe17a'; ctx.font = '700 18px sans-serif';
+          ctx.fillText('+' + lv, x + 26, g.padY - 22);
+        }
+      });
+      // 英雄
+      ctx.fillStyle = '#3d6fb6'; ctx.beginPath(); ctx.arc(g.heroX, g.heroY, 28, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#cfe0ff'; ctx.lineWidth = 3; ctx.stroke();
+      const t = g.front;
+      const ang = t ? Math.atan2(t.y - g.heroY, t.x - g.heroX) : -Math.PI / 2;
+      ctx.strokeStyle = '#d9d9d9'; ctx.lineWidth = 10; ctx.lineCap = 'butt';
+      ctx.beginPath(); ctx.moveTo(g.heroX, g.heroY); ctx.lineTo(g.heroX + Math.cos(ang) * 48, g.heroY + Math.sin(ang) * 48); ctx.stroke();
+      // 无人机
+      if (g.has('drone')) {
+        ctx.fillStyle = '#b6f06a';
+        for (let i = 0; i < g.S.drone.count; i++) {
+          const p = g.dronePos(i);
+          ctx.beginPath(); ctx.moveTo(p.x, p.y - 12); ctx.lineTo(p.x + 12, p.y); ctx.lineTo(p.x, p.y + 12); ctx.lineTo(p.x - 12, p.y); ctx.closePath(); ctx.fill();
+        }
+      }
+    }
+
+    function drawHud(g, info) {
+      const v = view;
+      ctx.setTransform(v.scale * v.dpr, 0, 0, v.scale * v.dpr, v.ox * v.dpr, v.oy * v.dpr);
+      const H = v.H;
+      // 顶部
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 0, W, 92);
+      ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#fff'; ctx.font = '700 30px sans-serif';
+      ctx.fillText(g.stress ? '压测模式' : `第 ${g.wave} / ${root.ZD_DATA.WAVES} 波`, 250, 30);
+      const m = Math.floor(g.time / 60), s = Math.floor(g.time % 60);
+      ctx.font = '500 20px sans-serif'; ctx.fillStyle = '#ccc'; ctx.textAlign = 'left';
+      ctx.fillText(`${m}:${String(s).padStart(2, '0')}`, 20, 30);
+      ctx.textAlign = 'center';
+      // 经验条
+      const p = Math.min(1, g.xp / g.need());
+      ctx.fillStyle = '#222'; ctx.fillRect(20, 62, W - 40, 16);
+      ctx.fillStyle = '#4fa3ff'; ctx.fillRect(20, 62, (W - 40) * p, 16);
+      ctx.fillStyle = '#fff'; ctx.font = '700 15px sans-serif';
+      ctx.fillText(`Lv ${g.level}`, W / 2, 70);
+      // 底部：城墙血量
+      const hp = g.wallHp / g.wallMax;
+      const by = H - 56;
+      ctx.fillStyle = '#1b1d20'; ctx.fillRect(60, by, W - 120, 26);
+      ctx.fillStyle = hp > 0.5 ? '#45c15a' : hp > 0.25 ? '#e0b23a' : '#e0473a';
+      ctx.fillRect(60, by, (W - 120) * hp, 26);
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.strokeRect(60, by, W - 120, 26);
+      ctx.fillStyle = '#fff'; ctx.font = '700 18px sans-serif';
+      ctx.fillText(`城墙 ${Math.ceil(g.wallHp)} / ${g.wallMax}`, W / 2, by + 14);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#ffd34a'; ctx.font = '700 20px sans-serif';
+      ctx.fillText(`金币 ${Math.floor(g.coins)}`, W - 20, H - 96);
+      ctx.textAlign = 'left'; ctx.fillStyle = '#ddd';
+      ctx.fillText(`击杀 ${g.kills}`, 20, H - 96);
+      if (info && info.fps) {
+        ctx.textAlign = 'left'; ctx.fillStyle = '#7cff7c'; ctx.font = '700 18px monospace';
+        ctx.fillText(`${info.fps.toFixed(0)} fps  怪 ${g.enemies.length}  弹 ${g.bullets.length}`, 20, 112);
+      }
+    }
+
+    return { resize, draw, get view() { return view; } };
+  }
+
+  root.ZD_RENDER = { createRenderer };
+})(window);

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="尸潮防线">
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>尸潮防线</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #111; color: #eee; overflow: hidden;
+    font-family: -apple-system, "PingFang SC", "Hiragino Sans", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    overscroll-behavior: none; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  canvas { position: fixed; left: 0; top: 0; display: block; touch-action: none; }
+  .overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  .overlay.show { display: flex; }
+  .dim { background: rgba(0,0,0,0.6); }
+  .panel { width: min(440px, 100%); max-height: 100%; overflow-y: auto; background: #1e2125; border: 2px solid #3a3f46;
+    border-radius: 14px; padding: 18px 18px 14px; }
+  h1 { margin: 0 0 4px; font-size: 30px; text-align: center; letter-spacing: 4px; color: #ffcf5a; }
+  .sub { text-align: center; color: #8a9099; font-size: 13px; margin-bottom: 14px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; font-size: 16px; }
+  .row input[type=range] { flex: 1; accent-color: #ffb13b; height: 28px; }
+  .val { min-width: 64px; text-align: right; color: #ffd34a; font-weight: 700; }
+  .mult { font-size: 13px; color: #a6adb6; background: #15171a; border-radius: 8px; padding: 8px 10px; line-height: 1.6; }
+  .mult b { color: #ffd34a; }
+  .sw { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .sw label { flex: 1 1 45%; display: flex; align-items: center; gap: 8px; background: #15171a; border-radius: 8px; padding: 10px; font-size: 15px; }
+  .sw input { width: 20px; height: 20px; accent-color: #ffb13b; }
+  button { font: inherit; border: none; border-radius: 10px; padding: 14px; font-size: 18px; font-weight: 700; width: 100%; margin-top: 10px; color: #1a1a1a; background: #ffb13b; }
+  button.alt { background: #3a3f46; color: #eee; }
+  button.green { background: #59c36a; }
+  .stats { margin-top: 12px; font-size: 13px; color: #8a9099; text-align: center; line-height: 1.7; }
+  .stats b { color: #ffd34a; }
+  #custom { display: none; }
+  #hudBtns { position: fixed; top: 8px; right: 8px; display: none; gap: 6px; z-index: 5; }
+  #hudBtns.show { display: flex; }
+  #hudBtns div { background: rgba(0,0,0,0.55); border: 1px solid #555; color: #fff; border-radius: 8px; padding: 6px 10px; font-size: 14px; font-weight: 700; }
+  #hudBtns div.on { background: #ffb13b; color: #111; border-color: #ffb13b; }
+  /* 选卡 */
+  #cards .wrap { width: min(520px, 100%); }
+  #cards .title { text-align: center; margin-bottom: 12px; }
+  #cards .title span { display: inline-block; background: #e8762c; color: #fff; font-weight: 900; font-size: 22px; padding: 6px 26px; transform: skew(-8deg); letter-spacing: 4px; }
+  #cards .left { text-align: center; color: #ffd34a; font-size: 14px; margin-top: 6px; min-height: 18px; }
+  #cardRow { display: flex; gap: 8px; }
+  .card { flex: 1; background: #f1ead8; color: #2a2a2a; border-radius: 8px; border: 3px solid #6b5333; min-height: 220px;
+    display: flex; flex-direction: column; align-items: center; position: relative; transition: transform .12s, box-shadow .12s; }
+  .card .name { width: 100%; background: #6b5333; color: #fff; font-weight: 900; font-size: 16px; text-align: center; padding: 7px 2px; }
+  .card .icon { width: 64px; height: 64px; border-radius: 50%; margin: 16px 0 10px; display: flex; align-items: center; justify-content: center;
+    font-size: 30px; font-weight: 900; color: #111; border: 3px solid rgba(0,0,0,0.3); }
+  .card .desc { font-size: 14px; font-weight: 700; text-align: center; padding: 0 8px; line-height: 1.45; }
+  .card .lv { margin-top: auto; padding: 8px; font-size: 12px; color: #6b5333; }
+  .card .tag { position: absolute; top: -12px; left: -8px; background: #57b33e; color: #fff; font-size: 13px; font-weight: 900; padding: 2px 8px; border-radius: 6px; transform: rotate(-10deg); }
+  .card.rare { border-color: #7a4bc4; } .card.rare .name { background: #7a4bc4; }
+  .card.chosen { transform: scale(1.06); box-shadow: 0 0 0 4px #ffd34a; }
+  #autoBar { height: 4px; background: #333; margin-top: 10px; border-radius: 2px; overflow: hidden; }
+  #autoBar div { height: 100%; width: 0; background: #ffd34a; }
+  /* 结算 */
+  .big { font-size: 34px; font-weight: 900; text-align: center; margin: 4px 0 10px; }
+  .kv { display: flex; justify-content: space-between; padding: 6px 2px; border-bottom: 1px solid #2c3036; font-size: 16px; }
+  .bar { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 4px 0; }
+  .bar .n { width: 72px; color: #ccc; } .bar .b { flex: 1; height: 10px; background: #15171a; border-radius: 5px; overflow: hidden; }
+  .bar .b div { height: 100%; } .bar .p { width: 40px; text-align: right; color: #aaa; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="hudBtns">
+  <div id="btnAuto">自动</div>
+  <div id="btnSpeed">×1</div>
+  <div id="btnPause">暂停</div>
+</div>
+
+<!-- 主菜单 -->
+<div id="menu" class="overlay show">
+  <div class="panel">
+    <h1>尸潮防线</h1>
+    <div class="sub">守住城墙，打完 20 波</div>
+
+    <div class="row"><span>难度</span><input id="diff" type="range" min="1" max="10" step="1" value="3"><span class="val" id="diffVal">3</span></div>
+    <div class="sw" style="margin-top:0"><label><input type="checkbox" id="useCustom">自定义倍率</label></div>
+    <div id="custom">
+      <div class="row"><span>怪物血量</span><input id="cHp" type="range" min="30" max="500" step="10" value="100"><span class="val" id="cHpV"></span></div>
+      <div class="row"><span>怪物数量</span><input id="cCount" type="range" min="50" max="300" step="10" value="100"><span class="val" id="cCountV"></span></div>
+      <div class="row"><span>城墙血量</span><input id="cWall" type="range" min="30" max="300" step="10" value="100"><span class="val" id="cWallV"></span></div>
+    </div>
+    <div class="mult" id="multInfo"></div>
+
+    <div class="sw">
+      <label><input type="checkbox" id="optAuto">自动选卡</label>
+      <label><input type="checkbox" id="optSpeed">2 倍速</label>
+      <label><input type="checkbox" id="optNums">伤害数字</label>
+      <label><input type="checkbox" id="optFps">显示帧率</label>
+    </div>
+
+    <button id="btnResume" class="green" style="display:none">继续上局</button>
+    <button id="btnStart">开始新的一局</button>
+    <button id="btnStress" class="alt" style="font-size:14px;padding:10px">性能压测（300 只怪）</button>
+    <div class="stats" id="stats"></div>
+  </div>
+</div>
+
+<!-- 选卡 -->
+<div id="cards" class="overlay dim">
+  <div class="wrap">
+    <div class="title"><span>选择技能</span></div>
+    <div id="cardRow"></div>
+    <div class="left" id="cardsLeft"></div>
+    <div id="autoBar"><div></div></div>
+  </div>
+</div>
+
+<!-- 暂停 -->
+<div id="pause" class="overlay dim">
+  <div class="panel">
+    <div class="big">已暂停</div>
+    <div class="mult" id="pauseInfo"></div>
+    <button id="btnContinue">继续</button>
+    <button id="btnToMenu" class="alt">回主菜单（进度保留）</button>
+    <button id="btnGiveUp" class="alt">放弃本局</button>
+  </div>
+</div>
+
+<!-- 结算 -->
+<div id="end" class="overlay dim">
+  <div class="panel">
+    <div class="big" id="endTitle"></div>
+    <div id="endKv"></div>
+    <div style="margin-top:12px;font-size:14px;color:#aaa">伤害占比</div>
+    <div id="endBars"></div>
+    <button id="btnAgain">再来一局</button>
+    <button id="btnEndMenu" class="alt">回主菜单</button>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
