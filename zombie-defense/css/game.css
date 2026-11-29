@@ -102,18 +102,63 @@ summary { font-family: var(--dy); font-weight: 400; font-size: 21px; color: var(
 
 /* ---------- 基地 ---------- */
 #base { background: radial-gradient(ellipse at 50% 0, rgba(70, 78, 52, 0.45), transparent 60%), var(--plate-dark); }
-#base.bgimg { background: linear-gradient(rgba(14, 15, 11, 0.5), rgba(14, 15, 11, 0.88) 38%, rgba(14, 15, 11, 0.97) 70%), var(--bg) center top / 100% auto no-repeat, linear-gradient(rgba(10, 11, 8, 0.6), rgba(10, 11, 8, 0.75)), var(--tex-dark) center / 256px, #16170f; }
+#base.bgimg { background: linear-gradient(rgba(14, 15, 11, 0.4), rgba(14, 15, 11, 0.55) 38%, rgba(14, 15, 11, 0.6) 70%), var(--bg) center top / cover no-repeat, linear-gradient(rgba(10, 11, 8, 0.6), rgba(10, 11, 8, 0.75)), var(--tex-dark) center / 256px, #16170f; }
 #resBar { background: linear-gradient(rgba(60, 64, 48, 0.5), rgba(14, 15, 11, 0.85)), var(--tex-dark) center / 256px, #1c1d17;
   border-bottom: 3px solid #060705; box-shadow: inset 0 -1px 0 rgba(255, 255, 230, 0.12), 0 4px 10px rgba(0, 0, 0, 0.6); }
 #resLine span { font-family: var(--dy); font-size: 18px; color: var(--ink); text-shadow: 0 1px 0 #000;
   background: rgba(0, 0, 0, 0.45); border: 1px solid #000; border-radius: 12px; padding: 1px 10px 1px 3px; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 255, 230, 0.1); }
 #resBar .pw { font-family: var(--dy); font-size: 19px; color: #9fe0ff; text-shadow: 0 1px 0 #000, 0 0 8px rgba(110, 200, 255, 0.4); }
-#btnSet { font-family: var(--dy); font-size: 16px; color: var(--ink); background: var(--plate); border: 1px solid #000; border-radius: 3px; box-shadow: var(--bevel); }
+#btnSet { color: var(--ink); background: var(--plate); border: 2px solid #0a0b08; box-shadow: var(--bevel); }
 #tabs { background: var(--plate-canvas); border-top: 3px solid #060705; box-shadow: inset 0 1px 0 rgba(255, 255, 230, 0.12), 0 -4px 10px rgba(0, 0, 0, 0.55); }
-#tabs div { font-family: var(--dy); font-weight: 400; font-size: 21px; color: #9a9a82; text-shadow: 0 1px 0 #000; letter-spacing: 1px; }
+#tabs div { font-family: var(--dy); font-weight: 400; font-size: 15px; color: #9a9a82; text-shadow: 0 1px 0 #000; letter-spacing: 1px; }
+#tabs .tic img { filter: grayscale(0.55) brightness(0.8) drop-shadow(0 2px 2px #000); }
+#tabs div.on .tic img { filter: drop-shadow(0 2px 2px #000) drop-shadow(0 0 6px rgba(255, 203, 74, 0.6)); }
+#tabs div.go { color: var(--yellow); font-size: 16px; }
+#tabs div.go.on { background: none; box-shadow: none; }
+#tabs div.go .tic { background: var(--plate-yellow); border: 3px solid #2a1e05; box-shadow: inset 0 3px 0 rgba(255, 245, 190, 0.75), inset 0 -4px 0 rgba(110, 60, 0, 0.75), 0 4px 0 #120d03, 0 7px 12px rgba(0, 0, 0, 0.6); }
+#tabs div.go .tic img, #tabs div.go.on .tic img { filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6)); }
+#tabs div.go:active .tic { transform: translateY(2px); }
 #tabs div.on { color: var(--yellow); background: linear-gradient(rgba(255, 203, 74, 0.18), transparent); box-shadow: inset 0 3px 0 var(--yellow); }
 #tabs div.dot::after { box-shadow: 0 0 6px #ff4a3a; }
-.mapWrap { border: 3px solid #0a0b08; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(255, 255, 230, 0.12), 0 6px 16px rgba(0, 0, 0, 0.6); background-color: #20251d; }
+
+/* ---------- 出战页 ---------- */
+.rgPlate { background: var(--plate); border: 2px solid #0a0b08; border-radius: 4px; box-shadow: var(--bevel), 0 4px 10px rgba(0, 0, 0, 0.6); font-family: var(--dy); color: var(--ink); text-shadow: 0 2px 0 #000; }
+.rgPlate small { color: var(--yellow); }
+.rgPlate .arr { color: var(--khaki); }
+.pill { font-family: var(--dy); color: var(--ink); background: rgba(8, 9, 6, 0.8); border: 1px solid #000; box-shadow: inset 0 1px 0 rgba(255, 255, 230, 0.12); text-shadow: 0 1px 0 #000; }
+.pill b { color: var(--yellow); font-weight: 400; }
+.pill.red { background: linear-gradient(#8a2018, #3a0b08); border: 2px solid #1a0504; color: #ffe2d8; box-shadow: 0 0 10px rgba(255, 60, 40, 0.5); }
+.pill.gold { background: var(--plate-yellow); color: #221a06; border: 2px solid #2a1e05; text-shadow: none; }
+.fb { font-family: var(--dy); color: var(--ink); text-shadow: 0 1px 0 #000, 0 0 6px #000; }
+.fb .fc { background: radial-gradient(#5a6048, #1c1e16 78%); border: 3px solid #0a0b08; box-shadow: inset 0 2px 0 rgba(255, 255, 230, 0.25), 0 4px 8px rgba(0, 0, 0, 0.7); }
+.fb .fc b { font-size: 24px; font-weight: 400; }
+.fb .bub { font-family: var(--dy); background: var(--plate-yellow); color: #221a06; border: 2px solid #2a1e05; text-shadow: none; box-shadow: 0 2px 0 #120d03; }
+.fb .bub.g { background: #7ab83a; border-color: #0e1a08; color: #0d1606; }
+.fb .bub.red { background: #d8362a; border-color: #1a0504; color: #fff; }
+.fb:active .fc { transform: translateY(2px); }
+.goBar { background: var(--plate); border: 2px solid var(--line); border-radius: 6px; box-shadow: var(--bevel), 0 8px 18px rgba(0, 0, 0, 0.7); }
+.goBar .nm { font-family: var(--dy); color: var(--ink); text-shadow: 0 2px 0 #000; }
+.goBar .rec { color: var(--khaki); }
+.goBar .rec b { font-family: var(--dy); font-weight: 400; text-shadow: 0 1px 0 #000; }
+.goBar .cfg { color: var(--khaki); background: rgba(8, 9, 6, 0.5); border: 1px solid #000; }
+.goBar .st .no { color: #ff8a7a; }
+.goBar .st .hi { color: var(--yellow); }
+.goBar .st b { font-family: var(--dy); font-weight: 400; }
+.ld { background: radial-gradient(#4a4f3d, #191a14 75%); border: 2px solid #000; box-shadow: inset 0 1px 0 rgba(255, 255, 230, 0.14); color: var(--ink); }
+.ld img { filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.7)); }
+.ld em { color: var(--khaki); background: rgba(0, 0, 0, 0.6); }
+.ld.add { border-style: dashed; border-color: #6a6d58; background: rgba(0, 0, 0, 0.3); color: var(--yellow); }
+.ld.lock { color: #7b7e6a; border-color: #3a3c30; }
+.ld:active { transform: translateY(2px); }
+.pk { background: var(--plate-dark); border: 2px solid #070806; box-shadow: inset 0 1px 0 rgba(255, 255, 230, 0.1), 0 3px 0 rgba(0, 0, 0, 0.5); }
+.pk img { filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.7)); }
+.pk .n { font-family: var(--dy); color: var(--ink); text-shadow: 0 1px 0 #000; }
+.pk .s { color: var(--khaki); }
+.pk .ph { color: var(--khaki); font-family: var(--dy); }
+.pk .ct { font-family: var(--dy); background: var(--plate-yellow); color: #221a06; border: 1px solid #2a1e05; }
+.pk.on { border-color: var(--yellow); box-shadow: 0 0 12px rgba(255, 203, 74, 0.5); }
+.goMid .nn { font-family: var(--dy); }
+.goMid .nl { font-family: var(--dy); paint-order: stroke; stroke: #0c0d0a; stroke-width: 3px; stroke-linejoin: round; }
 .slot { border-width: 2px; }
 .slot .s { color: var(--khaki); font-family: var(--dy); font-size: 15px; }
 .bag .it { border-bottom: 1px dashed rgba(190, 185, 150, 0.2); }
@@ -199,7 +244,8 @@ summary { font-family: var(--dy); font-weight: 400; font-size: 21px; color: var(
 
 /* ---------- 电脑版 ---------- */
 body.desk #tabs { background: var(--plate-canvas); border-right: 3px solid #060705; border-top: none; }
-body.desk #tabs div { font-size: 23px; }
+body.desk #tabs div { font-size: 21px; }
+body.desk #tabs div.go .tic { background: none; border: none; box-shadow: none; }
 body.desk #tabs div.on { box-shadow: inset 5px 0 0 var(--yellow); border-left-color: transparent; background: linear-gradient(90deg, rgba(255, 203, 74, 0.2), transparent); }
 body.desk.inGame .side.show { border: 2px solid var(--line); border-radius: 6px; box-shadow: var(--bevel), 0 8px 20px rgba(0, 0, 0, 0.6);
   background: radial-gradient(ellipse at 50% 0, rgba(110, 120, 85, 0.3), transparent 55%), linear-gradient(rgba(38, 42, 30, 0.82), rgba(12, 13, 10, 0.94)), var(--tex-steel) center / 256px, #23261c; }
@@ -219,7 +265,7 @@ body.desk.inGame .side.show { border: 2px solid var(--line); border-radius: 6px;
 .side .keys b { background: var(--plate-dark); border-color: #000; box-shadow: 0 2px 0 #000; font-family: var(--dy); font-weight: 400; }
 body.desk.inGame #cards .wrap { background: linear-gradient(rgba(38, 42, 30, 0.85), rgba(12, 13, 10, 0.95)), var(--tex-steel) center / 256px, #23261c; border: 2px solid var(--line); box-shadow: var(--bevel), 0 10px 24px rgba(0, 0, 0, 0.7); }
 body.desk #sheet .panel, body.desk #end .panel, body.desk #pause .panel { box-shadow: var(--bevel), 0 12px 30px rgba(0, 0, 0, 0.75); }
-body.desk #base.bgimg { background: linear-gradient(rgba(14, 15, 11, 0.86), rgba(14, 15, 11, 0.94)), var(--bg) center / cover no-repeat, #16170f; }
+body.desk #base.bgimg { background: linear-gradient(rgba(14, 15, 11, 0.55), rgba(14, 15, 11, 0.6)), var(--bg) center / cover no-repeat, #16170f; }
 
 /* ---------- 动效 ---------- */
 @keyframes zdFade { from { opacity: 0; } to { opacity: 1; } }

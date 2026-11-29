@@ -43,7 +43,7 @@
 
   /* 基地 */
   #base { position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column; background: #16181b; }
-  #base.bgimg { background: linear-gradient(rgba(16,18,21,0.55), rgba(16,18,21,0.93) 38%, #16181b 70%), var(--bg) center top / 100% auto no-repeat, #16181b; }
+  #base.bgimg { background: linear-gradient(rgba(16,18,21,0.4), rgba(16,18,21,0.55) 38%, rgba(16,18,21,0.6) 70%), var(--bg) center top / cover no-repeat, #16181b; }
   #page .card2, #page .up, #page details { backdrop-filter: none; }
   .ico { width: 22px; height: 22px; object-fit: contain; vertical-align: -6px; margin-right: 3px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.7)); }
   .ico.sm { width: 18px; height: 18px; vertical-align: -4px; }
@@ -61,16 +61,17 @@
   .bag .it .bico { width: 36px; height: 36px; flex: none; object-fit: contain; border: 2px solid; border-radius: 8px; background: #15171a; padding: 2px; }
   .bigico { display: block; width: 96px; height: 96px; margin: 0 auto 4px; object-fit: contain; border: 3px solid; border-radius: 14px; background: radial-gradient(#323840, #15171a 75%); padding: 6px; }
   .boxImg { display: block; width: 150px; height: 150px; margin: 4px auto; object-fit: contain; filter: drop-shadow(0 0 14px rgba(255,200,80,.35)); }
-  .mapWrap.img { background-size: cover; background-position: center; }
   .card .icon.img { background: radial-gradient(#3a3f46, #15171a 72%); border: 3px solid var(--ring); overflow: hidden; padding: 4px; }
   .card .icon img { width: 100%; height: 100%; object-fit: contain; }
   .card .icon.wide { width: 96px; border-radius: 12px; padding: 2px; }
   #base.show { display: flex; }
-  #resBar { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 8px 12px; background: #0f1113; border-bottom: 1px solid #2a2e33; font-size: 14px; font-weight: 700; }
-  #resLine { display: flex; flex-wrap: wrap; gap: 4px 12px; flex: 1 1 100%; }
+  /* 顶栏：战力靠左；资源只放这一页用得到的（点一下看全部）；设置是齿轮 */
+  #resBar { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; padding: 7px 10px; background: #0f1113; border-bottom: 1px solid #2a2e33; font-size: 14px; font-weight: 700; position: relative; z-index: 3; }
+  #resLine { display: flex; flex-wrap: nowrap; gap: 6px; flex: 1 1 auto; min-width: 0; overflow: hidden; }
   #resLine span b { color: #8a9099; font-weight: 400; margin-right: 3px; }
-  #resBar .pw { color: #8fd3ff; }
-  #btnSet { margin-left: auto; background: #2b2f34; border-radius: 6px; padding: 3px 10px; font-size: 13px; color: #ccc; }
+  #resBar .pw { color: #8fd3ff; flex: none; }
+  #btnSet { margin-left: auto; flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: #2b2f34; color: #ccc; }
+  #btnSet svg, .cfg svg { width: 20px; height: 20px; display: block; }
   #tabs div { position: relative; }
   #tabs div.dot::after { content: ''; position: absolute; top: 8px; right: 24%; width: 8px; height: 8px; border-radius: 50%; background: #ff4a3a; }
   .seg { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
@@ -80,11 +81,75 @@
   .prog { height: 8px; background: #15171a; border-radius: 4px; overflow: hidden; margin-top: 4px; }
   .prog div { height: 100%; background: #59c36a; }
   #page { flex: 1; overflow-y: auto; padding: 12px 14px 24px; -webkit-overflow-scrolling: touch; }
-  #tabs { display: flex; background: #0f1113; border-top: 1px solid #2a2e33; padding-bottom: env(safe-area-inset-bottom); }
-  #tabs div { flex: 1; text-align: center; padding: 12px 0; font-size: 15px; color: #8a9099; font-weight: 700; }
+  /* 底部导航：图标 + 文字，出战在正中凸起 */
+  #tabs { display: flex; align-items: stretch; background: #0f1113; border-top: 1px solid #2a2e33; padding-bottom: env(safe-area-inset-bottom); position: relative; z-index: 3; }
+  #tabs div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px; min-height: 62px; padding: 5px 0 6px; font-size: 14px; color: #8a9099; font-weight: 700; }
+  #tabs .tic { width: 40px; height: 38px; display: grid; place-items: center; flex: none; }
+  #tabs .tic img { width: 38px; height: 38px; object-fit: contain; }
   #tabs div.on { color: #ffb13b; }
-  .mapWrap { background: #20251d; border-radius: 12px; border: 1px solid #343b2e; }
-  .mapWrap svg { width: 100%; display: block; }
+  #tabs div.go { flex: 1.2; }
+  #tabs div.go .tic { width: 70px; height: 70px; margin-top: -22px; border-radius: 50%; }
+  #tabs div.go .tic img { width: 50px; height: 50px; }
+
+  /* 出战页：地图铺满不滚动，界面浮在四边 */
+  #page.goPage { padding: 0; overflow: hidden auto; display: flex; }   /* 屏幕够高就不滚；横屏手机这种太矮的才滚 */
+  .goWrap { position: relative; flex: 1; min-width: 0; width: 100%; max-width: 760px; min-height: 430px; margin: 0 auto; display: flex; flex-direction: column; }
+  .goMap { position: absolute; inset: 0; background: #20251d center / cover no-repeat; }
+  .goMap::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.1) 18%, rgba(0,0,0,0.1) 58%, rgba(0,0,0,0.72)); }
+  .goTop { position: relative; z-index: 2; padding: 8px 78px 0; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .rgPlate { display: flex; align-items: center; white-space: nowrap; font-size: 20px; }
+  .rgPlate > span { padding: 5px 4px; }
+  .rgPlate small { font-size: 14px; margin-left: 6px; }
+  .rgPlate .arr { width: 32px; height: 34px; display: grid; place-items: center; font-size: 15px; font-weight: 400; }
+  .rgPlate .arr.none { visibility: hidden; }
+  .rgPlate .arr.off { opacity: 0.3; }
+  .pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+  .pill { white-space: nowrap; font-size: 13px; padding: 2px 10px; border-radius: 12px; }
+  .goMid { position: relative; z-index: 1; flex: 1; min-height: 0; }
+  .goMid svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .goFl { position: absolute; z-index: 3; display: flex; gap: 4px; }
+  .goFl.tl { left: 6px; top: 14px; } .goFl.tr { right: 6px; top: 14px; }
+  .goFl.bl { left: 6px; bottom: 2px; } .goFl.br { right: 6px; bottom: 2px; }
+  .fb { position: relative; width: 66px; text-align: center; font-size: 13px; }
+  .fb .fc { display: grid; place-items: center; width: 60px; height: 60px; margin: 0 auto; border-radius: 50%; overflow: hidden; }
+  .fb .fc img { width: 48px; height: 48px; object-fit: contain; }
+  .fb em { display: block; font-style: normal; margin-top: 1px; }
+  .fb .bub { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); z-index: 1; white-space: nowrap; font-style: normal; font-size: 12px; line-height: 16px; padding: 0 7px; border-radius: 9px; }
+  .fb.off .fc { filter: grayscale(1) brightness(0.6); }
+  .goBar { position: relative; z-index: 2; margin: 4px 8px 22px; padding: 8px 10px 10px; }
+  .goBar .resume { display: block; width: 100%; margin: 0 0 8px; }
+  .goBar .r1 { display: flex; align-items: center; gap: 6px; min-height: 32px; white-space: nowrap; }
+  .goBar .nm { font-size: 22px; }
+  .goBar .nm i { font-style: normal; margin-left: 3px; opacity: 0.6; }
+  .goBar .sp { flex: 1; }
+  .goBar .rec { font-size: 12px; }
+  .goBar .rec b { font-size: 18px; margin-left: 4px; }
+  .goBar .sweep { padding: 4px 8px; font-size: 14px; display: inline-flex; align-items: center; }
+  .goBar .cfg { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; flex: none; }
+  .goBar .cfg svg { width: 18px; height: 18px; }
+  .goBar .st { font-size: 12px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .goBar .r2 { display: flex; align-items: stretch; gap: 6px; margin-top: 8px; }
+  .ld { position: relative; width: 56px; height: 56px; flex: none; display: grid; place-items: center; border-radius: 5px; overflow: hidden; }
+  .ld img { width: 50px; height: 50px; object-fit: contain; margin-bottom: 6px; }
+  .ld em { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-style: normal; font-size: 10px; line-height: 14px; }
+  .ld b { font-size: 24px; font-weight: 400; margin-bottom: 12px; }
+  .ld b.t { font-size: 12px; } .ld.lock b { font-size: 15px; }
+  .goBtn { flex: 1; min-width: 0; margin: 0; padding: 4px 6px; font-size: 28px; letter-spacing: 4px; }
+  .goBtn.sm { font-size: 17px; letter-spacing: 0; }
+  .goBtn small { display: block; font-size: 11px; letter-spacing: 0; margin-top: 1px; opacity: 0.85; }
+  /* 选择弹卡：图块格 */
+  .pkGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+  .pk { position: relative; text-align: center; padding: 6px 4px; border-radius: 6px; min-height: 58px; }
+  .pk img { width: 100%; height: 62px; object-fit: contain; display: block; }
+  .pk .ph { display: grid; place-items: center; height: 62px; font-size: 26px; font-weight: 400; }
+  .pk .n { font-size: 15px; }
+  .pk .s { font-size: 11px; line-height: 1.3; margin-top: 1px; }
+  .pk .ct { position: absolute; right: 4px; top: 3px; font-style: normal; font-size: 13px; padding: 0 6px; border-radius: 8px; }
+  .pk.off { opacity: 0.45; }
+  .pk.rg img { height: 78px; object-fit: cover; border-radius: 4px; }
+  .pk.txt { display: flex; flex-direction: column; justify-content: center; }
+  #sheetBody > .card2 { background: none; border: none; box-shadow: none; padding: 0; margin: 0; }
+  #sheetBody > .card2::before, #sheetBody > .card2::after { display: none; }
   .card2 { background: #1e2125; border: 1px solid #30353b; border-radius: 12px; padding: 12px 14px; margin-top: 12px; }
   .card2 .title { font-size: 19px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
   .kv2 { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 14px; border-bottom: 1px solid #2a2e33; }
@@ -193,12 +258,19 @@
   body.desk [data-act], body.desk #tabs div, body.desk .card, body.desk button, body.desk #hudBtns div { cursor: pointer; }
   body.desk button:hover:not(:disabled) { filter: brightness(1.12); }
   body.desk #base.show { display: grid; grid-template-columns: 210px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  body.desk #base.bgimg { background: linear-gradient(rgba(16,18,21,0.88), rgba(16,18,21,0.95)), var(--bg) center / cover no-repeat, #16181b; }
+  body.desk #base.bgimg { background: linear-gradient(rgba(16,18,21,0.55), rgba(16,18,21,0.6)), var(--bg) center / cover no-repeat, #16181b; }
   body.desk #resBar { grid-column: 1 / 3; padding: 10px 24px; font-size: 16px; gap: 6px 18px; }
   body.desk #resBar .ico { width: 26px; height: 26px; }
   body.desk #resLine { flex: 1 1 auto; gap: 6px 22px; }
   body.desk #tabs { grid-column: 1; grid-row: 2; flex-direction: column; border-top: none; border-right: 1px solid #2a2e33; padding: 14px 0; background: rgba(15,17,19,0.92); }
-  body.desk #tabs div { flex: none; text-align: left; padding: 15px 28px; font-size: 18px; border-left: 4px solid transparent; }
+  body.desk #tabs div { flex: none; flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 0; text-align: left; padding: 10px 20px; font-size: 18px; border-left: 4px solid transparent; }
+  body.desk #tabs div.go { order: -1; flex: none; }
+  body.desk #tabs div.go .tic { width: 40px; height: 38px; margin: 0; border-radius: 0; }
+  body.desk #tabs div.go .tic img { width: 38px; height: 38px; }
+  body.desk #page.goPage { padding: 0; }
+  body.desk #page.goPage > .goWrap { max-width: none; }
+  body.desk .goBar { width: min(720px, calc(100% - 16px)); margin: 4px auto 14px; }
+  body.desk .fb, body.desk .ld, body.desk .pk, body.desk .rgPlate .arr, body.desk .pill, body.desk #resLine, body.desk #rPow, body.desk #btnSet { cursor: pointer; }
   body.desk #tabs div.on { border-left-color: #ffb13b; background: rgba(255,177,59,0.08); }
   body.desk #tabs div:hover { color: #ddd; }
   body.desk #tabs div.dot::after { top: 50%; right: 24px; margin-top: -4px; }
@@ -211,8 +283,6 @@
   body.desk .colB > .card2:first-child, body.desk .colB > .alert:first-child, body.desk .colB > button:first-child { margin-top: 0; }
   body.desk .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 0 28px; align-items: start; }
   body.desk .grid > .card2 { margin-top: 12px; }
-  body.desk .mapWrap { width: fit-content; max-width: 100%; margin: 0 auto; }
-  body.desk .mapWrap svg { height: calc(100vh / var(--z, 1) - 200px); min-height: 380px; width: auto; max-width: 100%; }
   body.desk .slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   body.desk .slot { min-height: 96px; }
   body.desk .panel { width: min(520px, 100%); }
@@ -289,13 +359,13 @@
 <div id="title" class="overlay"><div class="tBg"></div><div class="tWrap"><div class="tLogo">尸潮防线</div><div class="tBar"></div><div class="tSub">守住城墙 · 撑过尸潮</div><div class="tTap">点击开始</div><div class="tFoot"><span class="tVer" data-tact="log"></span><span class="tBy">由 Anthropic 的 Claude Opus 5.5 制作</span></div></div>
   <div id="tLog"><div class="panel"><div class="big">更新记录</div><div id="tLogBody"></div><button class="alt" data-tact="close">返回</button></div></div></div>
 <div id="base" class="show">
-  <div id="resBar"><div id="resLine"></div><span class="pw" id="rPow"></span><span id="btnSet">设置</span></div>
+  <div id="resBar"><span class="pw" id="rPow"></span><div id="resLine"></div><span id="btnSet" title="设置"><svg viewBox="1 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L15 3.5h-4l-.3 2.5a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.3 2.5h4l.3-2.5a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></span></div>
   <div id="page"></div>
   <div id="tabs">
-    <div data-tab="map" class="on">地图</div>
     <div data-tab="base">基地</div>
-    <div data-tab="people">人员</div>
     <div data-tab="gear">装备</div>
+    <div data-tab="map" class="go on">出战</div>
+    <div data-tab="people">人员</div>
     <div data-tab="task">任务</div>
   </div>
 </div>
