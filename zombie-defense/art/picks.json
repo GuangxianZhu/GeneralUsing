@@ -569,5 +569,19 @@
  ],
  "ui_title_wide": [
   "ui_title_wide__169906990.png"
+ ],
+ "st_barricade": [
+  "st_barricade__1360348058.png",
+  "st_barricade_dmg__1931229615.png"
+ ],
+ "convoy_front": [
+  "convoy_front__1934876617.png",
+  "convoy_front_dmg__2119621583.png"
+ ],
+ "st_nest": [
+  "st_nest__216184620.png"
+ ],
+ "st_core": [
+  "st_core__1887740586.png"
  ]
 }

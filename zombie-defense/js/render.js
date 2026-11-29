@@ -149,6 +149,8 @@
     let Amb = null;   // 环境音（暂停、选卡时也响），没开就是 null
     let heard = new WeakSet(), groanT = 1.5, ambT = 5, bossStepT = 0, hbT = 0;
     let lastScroll = 0, scrollStep = 0, lastCp = 0, coreSeen = false;   // 攻城：地面滚动、检查点和核心的提示
+    let wrecks = [], later = [], SS = new WeakMap();   // 攻城：倒塌中的建筑和路上的残骸、延时特效、建筑的画面状态
+    let cvSmokeT = 0, cvDustT = 0, cvHurtT = 0;        // 攻城：车头排气、履带扬尘、残血冒烟
     const SHOT = { rifle: 'shot_rifle', shotgun: 'shot_shotgun', sniper: 'shot_sniper', gatling: 'shot_gatling', railgun: 'shot_rail' };
     function reset(g) {
       G = g; lastT = g.time; AS = new WeakMap(); seen = new WeakSet();
@@ -158,6 +160,7 @@
       lastShots = g.shots || 0; lastLevel = g.level; lastWall = g.wallHp; lowWarned = false; apcRun = false;
       lastWave = g.time < 1 ? 0 : g.wave; banner = null;
       lastScroll = g.scrollY || 0; scrollStep = 0; lastCp = g.cp ? g.cp.sec : 0; coreSeen = !!g.coreDead;
+      wrecks = []; later = []; SS = new WeakMap(); cvSmokeT = cvDustT = cvHurtT = 0;
       heard = new WeakSet(); for (const e of g.enemies) heard.add(e);   // 读档时场上已有的怪不再叫
       groanT = 1.5; ambT = 4 + Math.random() * 6; bossStepT = 0; hbT = 0;
       for (const k in g.fx) for (const o of g.fx[k]) seen.add(o);
@@ -343,13 +346,7 @@
     }
 
     function onDeath(e) {
-      if (e.struct) {   // 建筑：烟、碎块、几枚金币
-        for (let i = 0; i < 4; i++) part('fx_smoke', i, e.x + (i - 1.5) * e.r * 0.6, e.y, { vx: (i - 1.5) * 30, vy: -20, s0: e.r * 1.2, s1: e.r * 2.6, T: 1.2, a: 0.7, rot: i, tint: e.type === 'barricade' ? null : ['#7a2f4a', 0.6] });
-        for (let i = 0; i < 6; i++) part('fx_gib', i % 4, e.x + (Math.random() - 0.5) * e.r * 2, e.y, { z: 20, vx: (Math.random() - 0.5) * 320, vy: (Math.random() - 0.5) * 120, vz: 180 + Math.random() * 240, g: 900, vr: (Math.random() - 0.5) * 14, s0: 18, s1: 18, T: 1.1 });
-        if (e.type !== 'barricade') decal('dc_blood', e.x, e.y, e.r * 2.2, BLOOD);
-        for (let i = 0; i < 3 && pickups.length < 30; i++) pickups.push({ id: 'drop_coin', x0: e.x + (i - 1) * 24, y0: e.y, tx: W - 70, ty: view.H - 96, t: -i * 0.08, T: 0.75, s: 28 });
-        return;
-      }
+      if (e.struct) { structDeath(e); return; }
       const s = AS.get(e) || stOf(e);
       const kind = deathKind(e.lastDmg);
       const foot = e.y + e.r - (e.fly ? 28 : 0);
@@ -386,7 +383,7 @@
     }
 
     function onBoom(o) {
-      const fire = !/^#(5fb8d8|7fd43a|6fe08a)/.test(o.c);
+      const fire = !/^#(5fb8d8|7fd43a|6fe08a|b0507a)/.test(o.c);
       if (o.c === '#7fd43a') return;   // 毒雾：死亡时已出烟
       if (!fire) return;
       if (o.r >= 110) decal('dc_crater', o.x, o.y, o.r * 0.9, { rot: 0, a: 0.85 });
@@ -415,27 +412,32 @@
         for (const d of decals) d.y += scrollStep;
         for (const p of parts) p.y += scrollStep;
         for (const b of bursts) b.y += scrollStep;
+        for (const w of wrecks) w.y += scrollStep;
+        for (const l of later) if (l.y !== undefined) l.y += scrollStep;
         if (decals.length && decals[0].y > g.wallY + 40) decals = decals.filter(d => d.y <= g.wallY + 40);
       }
       const D = g.dead;
       if (D.length) {
         const kinds = { shot: 0, blast: 0, ice: 0, burn: 0 };
         let big = 0, px = 0;
+        let nz = 0;
         for (let i = Math.max(0, D.length - 40); i < D.length; i++) {
-          const e = D[i]; onDeath(e); kinds[deathKind(e.lastDmg)]++; px = e.x;
+          const e = D[i]; onDeath(e);
+          if (e.struct) continue;   // 建筑倒塌有自己的声音
+          kinds[deathKind(e.lastDmg)]++; px = e.x; nz++;
           if (e.boss) big = 2; else if (e.elite && !big) big = 1;
         }
         D.length = 0;
         let k = 'shot';
         for (const x in kinds) if (kinds[x] > kinds[k]) k = x;
-        snd(k === 'shot' ? 'death' : 'death_' + k, 1, panOf(px));
+        if (nz) snd(k === 'shot' ? 'death' : 'death_' + k, 1, panOf(px));
         if (big === 2) { snd('boss_die'); if (S) S.vibe([120, 60, 220]); } else if (big) snd('death_big', 1, panOf(px));
       }
       const F = g.fx;
       for (const o of F.booms) if (!seen.has(o)) {
         seen.add(o); onBoom(o);
         if (o.c === '#7fd43a') snd('gas'); else if (o.c === '#5fb8d8') snd('splash'); else if (o.c === '#6fe08a') snd('heal');
-        else if (o.c === '#b0507a') snd('gas', 0.35, panOf(o.x));   // 尸巢吐怪
+        else if (o.c === '#b0507a') snd('nest_spit', 1, panOf(o.x));   // 尸巢吐怪
         else if (o.r >= 60) snd('boom', o.r / 100); else snd('boom_small');
       }
       for (const o of F.ices) if (!seen.has(o)) { seen.add(o); onIce(o); snd('ice'); }
@@ -489,6 +491,7 @@
       if (S) {
         S.loop('flame', g.flameT > 0 && g.weapon.kind === 'flame');
         S.loop('heli', !!(V && V.id === 'heli' && V.active > 0));
+        S.loop('convoy', !!g.attack && g.state === 'run' && dt > 0, g.blocked ? 1 : 0.5);   // 车队引擎：顶路障时吼起来
       }
       if (V && V.id === 'apc') { if (V.run && !apcRun) snd('engine'); apcRun = !!V.run; }
       heroStep(g);
@@ -510,6 +513,15 @@
       parts = parts.filter(p => p.t < p.T);
       for (const b of bursts) RIG.stepBurst(b.st, b.b, dt);
       bursts = bursts.filter(b => b.st.t < b.life);
+      if (later.length) {
+        const now = g.time, due = later.filter(l => l.at <= now);
+        if (due.length) { later = later.filter(l => l.at > now); for (const l of due) l.fn(l); }
+      }
+      if (wrecks.length) {
+        for (const w of wrecks) w.t += dt;
+        wrecks = wrecks.filter(w => w.t < w.T && w.y < g.wallY + 140);
+      }
+      if (g.attack && dt > 0) convoyFx(g);
       for (const p of pickups) p.t += dt;
       pickups = pickups.filter(p => p.t < p.T);
     }
@@ -626,6 +638,8 @@
       drawWeather(g);
       if (g.attack) drawDusk(g);
       drawWall(g);
+      drawParts(true);
+      flushAdd();
       drawHeli(g);
       drawPickups();
 
@@ -789,6 +803,7 @@
       let structs = null;
       for (const e of g.enemies) if (e.alive) { if (e.struct) { (structs || (structs = [])).push(e); continue; } sorted.push(e); alive++; }
       sorted.sort((a, b) => (a.y + a.r) - (b.y + b.r));
+      if (wrecks.length) drawWrecks(g);
       if (structs) drawStructs(g, structs);
       const lod = alive > 200;   // 怪太多：整张图画，不切件
       sparksLeft = 6;
@@ -826,21 +841,118 @@
     }
 
     // ---------------------------------------------------------------- 攻城：建筑
-    // 有贴图（st_barricade / st_nest / st_core）就用贴图，没有就画几何占位
+    // 有贴图（st_barricade / st_nest / st_core）就用贴图，没有就画几何占位；两张图时血量 > 50% 用第 1 张
+    // 动画：受击抖动 + 碎块，被车头顶时扬尘；尸巢呼吸、肉须蠕动、吐怪前鼓起、吐的时候喷一圈黏液；核心按心跳发光；
+    // 残血：路障熏黑、冒烟、起火，尸巢变暗、渗液、抽搐；倒塌见 structDeath
+    const CONC = ['#8d8e86', '#6f7069', '#a9a89e', '#5e4a3a'];   // 水泥渣、锈铁
+    const FLESH = ['#5a1424', '#7a2a3a', '#3c0e18', '#8a4050'];
+    function sOf(e) {
+      let s = SS.get(e);
+      if (!s) { s = { lh: e.hitT, lb: e.brood || 0, chipT: -9, fxT: 0 }; SS.set(e, s); }
+      return s;
+    }
+    function barSpan(g) { return [g.T.road[0] - 10, g.T.road[1] + 10]; }
+    const BAR_H = 86;   // 路障贴图画多高（几何占位 70）
+    const NEST_K = 3.2, CORE_K = 2.8;   // 尸巢、核心贴图的最长边 = 半径 × 这个倍数
+    // 横向平铺一张条带图，最后一段按比例裁掉
+    function tileX(im, L, R, y0, h) {
+      const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, tw = iw * h / ih;
+      for (let x = L; x < R; x += tw) { const ww = Math.min(tw, R - x); ctx.drawImage(im, 0, 0, iw * ww / tw, ih, x, y0, ww + 0.5, h); }
+    }
+    function imgK(id, p) { return A.img(id, 1) && p <= 0.5 ? 1 : 0; }
+    // 建筑每帧：受击碎块、吐怪、残血冒烟
+    function structEvents(g, e, s, p) {
+      const bar = e.type === 'barricade';
+      if (e.hitT !== s.lh) {
+        s.lh = e.hitT;
+        if (g.time - s.chipT > 0.1) {
+          s.chipT = g.time;
+          if (bar) {
+            const [L, R] = barSpan(g), ram = e.lastDmg === 'ram';
+            const x = ram ? L + Math.random() * (R - L) : e.x + (Math.random() - 0.5) * (R - L) * 0.7;
+            chips(ram ? 6 : 2, x, e.y + 12, CONC, { size: 8 });
+            if (ram) {
+              for (let i = 0; i < 3; i++) part('fx_smoke', i, L + Math.random() * (R - L), e.y + 30, { vy: -15, vx: (Math.random() - 0.5) * 40, s0: 30, s1: 90, T: 0.9, a: 0.6, rot: Math.random() * TAU, tint: ['#9a8f7a', 0.6] });
+              snd('st_ram');
+            } else snd('st_hit', 1, panOf(x));
+            if (e.lastDmg === 'ballistic' && sparksLeft > 0) { sparksLeft--; part('fx_hitspark', e.uid, x, e.y - 5, { s0: 22, s1: 30, T: 0.1, add: true, rot: Math.random() * TAU }); }
+          } else {
+            const a = Math.random() * TAU;
+            chips(2, e.x + Math.cos(a) * e.r * 0.5, e.y + Math.sin(a) * e.r * 0.4, FLESH, { size: 7, vz: 150 });
+            if (Math.random() < 0.4) part('fx_bloodmist', e.uid, e.x + Math.cos(a) * e.r * 0.4, e.y + Math.sin(a) * e.r * 0.3, { s0: e.r * 0.3, s1: e.r * 0.7, T: 0.3, rot: a, tint: ['#3a0510', 0.35] });
+            snd('st_hit_flesh', 1, panOf(e.x));
+          }
+        }
+      }
+      const b = e.brood || 0;
+      if (b !== s.lb) { s.lb = b; spitFx(e); }
+      // 残血：路障冒烟，尸巢渗液；核心一直往上飘火星
+      if (g.time >= s.fxT) {
+        if (bar && p < 0.4) {
+          s.fxT = g.time + (p < 0.2 ? 0.22 : 0.4);
+          const [L, R] = barSpan(g), i = (Math.random() * 3) | 0;
+          part('fx_smoke', i, barFire(e, L, R, i), e.y - 10, { vy: -35, vx: 8, s0: 26, s1: 110, T: 1.6, a: 0.55, rot: Math.random() * TAU, tint: ['#2e2a26', 0.75] });
+        } else if (!bar && p < 0.5) {
+          s.fxT = g.time + (p < 0.25 ? 0.35 : 0.7);
+          const a = Math.random() * TAU;
+          chips(1, e.x + Math.cos(a) * e.r * 0.6, e.y + Math.sin(a) * e.r * 0.5, ['#4a0c1a', '#6b1e2e'], { size: 6, vz: 60, sp: 40, T: 0.6 });
+        } else if (e.type === 'core') {
+          s.fxT = g.time + 0.3;
+          part('fx_ember', 0, e.x + (Math.random() - 0.5) * e.r * 0.8, e.y - e.r * 0.2, { vx: (Math.random() - 0.5) * 30, vy: -50 - Math.random() * 40, s0: 10, s1: 4, T: 1.1, add: true, a: 0.8 });
+        } else s.fxT = g.time + 0.3;
+      }
+    }
+    function barFire(e, L, R, i) { return L + (0.17 + 0.33 * i) * (R - L) + (hash(e.uid + i) - 0.5) * 60; }
+    // 尸巢吐怪：洞口喷一圈黏液
+    function spitFx(e) {
+      const y = e.y + e.r * 0.15;
+      ring(e.x, y, e.r * 0.3, e.r * 1.5, 'rgba(190,80,120,0.8)', 6, 0.45);
+      chips(5, e.x, y, ['#6b1e3a', '#8a3a5a', '#4a1028'], { size: 7, vz: 260, sp: 120, T: 0.8 });
+      part('fx_bloodmist', e.uid, e.x, y, { s0: e.r * 0.6, s1: e.r * 1.5, T: 0.35, rot: Math.random() * TAU, tint: ['#5a1030', 0.5] });
+    }
+    // 肉须：从肉瘤底下伸出去，慢慢蠕动
+    function tendrils(g, e, cx, cy, r, core, spr) {
+      const arms = core ? 8 : 5, t = g.time;
+      ctx.lineCap = 'round';
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.strokeStyle = pass ? (core ? '#6a2638' : '#73304a') : '#2a0c16';
+        ctx.lineWidth = (core ? 12 : 7) * (spr ? 0.8 : 1) * (pass ? 0.42 : 1);
+        ctx.beginPath();
+        for (let i = 0; i < arms; i++) {
+          const a = i / arms * TAU + hash(e.uid + i) * 0.6 + 0.1 * Math.sin(t * 1.3 + i * 1.7);
+          const l = r * 1.2 * (1 + hash(e.uid * 3 + i) * 0.45) * (1 + 0.07 * Math.sin(t * 2.1 + i * 2.3));
+          const wig = r * 0.28 * Math.sin(t * 2.4 + i * 1.9);
+          const ex = cx + Math.cos(a) * l, ey = cy + Math.sin(a) * l * 0.8;
+          const mx = cx + Math.cos(a) * l * 0.55 - Math.sin(a) * wig, my = cy + Math.sin(a) * l * 0.45 + Math.cos(a) * wig * 0.8;
+          ctx.moveTo(cx + Math.cos(a) * r * 0.4, cy + Math.sin(a) * r * 0.35); ctx.quadraticCurveTo(mx, my, ex, ey);
+        }
+        ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
+    }
     function drawStructs(g, list) {
       list.sort((a, b) => a.y - b.y);
       for (const e of list) {
         if (e.y < -160) continue;
+        const s = sOf(e);
         const ht = e.hitT === undefined ? 9 : g.time - e.hitT, hit = ht < 0.12 ? 1 - ht / 0.12 : 0;
         const p = Math.max(0, e.hp / e.maxHp);
-        const im = A.img('st_' + e.type, p > 0.5 ? 0 : 1) || A.img('st_' + e.type);
+        structEvents(g, e, s, p);
+        const ram = e.lastDmg === 'ram' && ht < 0.3 ? 1 - ht / 0.3 : 0;   // 被车头顶了一下
+        const shk = (hit * 2.5 + ram * 5) * Math.sin(g.time * 80 + e.uid);
+        const id = 'st_' + e.type, ik = imgK(id, p);
+        let im = A.img(id, ik);
         let top = e.y - e.r;
         if (e.type === 'barricade') {
-          const L = g.T.road[0] - 10, R = g.T.road[1] + 10, w = R - L, h = 70, y0 = e.y - h / 2;
+          const [L, R] = barSpan(g), w = R - L, h = im ? BAR_H : 70, y0 = e.y - h / 2 + ram * 3;
           top = y0;
           ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(L + 6, y0 + h - 6, w, 14);
-          if (im) { const tw = im.naturalWidth * h / im.naturalHeight; for (let x = L; x < R; x += tw) ctx.drawImage(im, x, y0, Math.min(tw, R - x) + 0.5, h); }
-          else {
+          ctx.save(); ctx.translate(shk, 0);
+          if (im) {
+            if (p < 0.3) im = A.tinted(id, ik, '#1a1410', 0.3) || im;   // 熏黑
+            tileX(im, L, R, y0, h);
+            if (hit > 0.3) { const wi = A.tinted(id, ik, '#ffffff', 0.6); if (wi) { ctx.globalAlpha = hit * 0.22; tileX(wi, L, R, y0, h); ctx.globalAlpha = 1; } }
+          } else {
             // 水泥墩一排 + 废车壳 + 拒马
             const n = Math.max(3, Math.round(w / 110)), bw = w / n;
             for (let i = 0; i < n; i++) {
@@ -865,33 +977,54 @@
               for (let i = 0; i < (p < 0.3 ? 7 : 3); i++) { const x = L + hash(e.uid * 7 + i) * w, yy = y0 + 14 + hash(e.uid + i * 3) * 30; ctx.moveTo(x, yy); ctx.lineTo(x + 14, yy + 16); ctx.lineTo(x + 4, yy + 30); }
               ctx.stroke();
             }
+            if (hit) { ctx.fillStyle = `rgba(255,255,255,${hit * 0.14})`; ctx.fillRect(L, y0, w, h); }
           }
-          if (hit) { ctx.fillStyle = `rgba(255,255,255,${hit * 0.14})`; ctx.fillRect(L, y0, w, h); }
+          // 快塌了：两三处起火
+          if (p < 0.2) for (let i = 0; i < 3; i++) {
+            const f = A.img('fx_flame', ((g.time * 10) | 0) + i * 3);
+            if (f) add(f, barFire(e, L, R, i) + shk, y0 + h * 0.35, 26, 52, 0, 0.8 + 0.2 * Math.sin(g.time * 17 + i));
+          }
+          ctx.restore();
         } else {
-          // 尸巢 / 核心：一团会鼓动的肉瘤，快吐怪时鼓起来
-          const core = e.type === 'core';
+          // 尸巢 / 核心：一团会呼吸的肉瘤，快吐怪时鼓起来；核心按「咚-咚」心跳发光
+          const core = e.type === 'core', r = e.r;
           const sw = e.def.spawn && e.spawnT < 0.5 ? 1 - e.spawnT / 0.5 : 0;
-          const r = e.r * (1 + 0.04 * Math.sin(g.time * 3 + e.uid) + 0.1 * sw);
-          top = e.y - r;
-          ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(e.x + 6, e.y + r * 0.55, r * 1.15, r * 0.5, 0, 0, TAU); ctx.fill();
-          if (im) { const [w, h] = fit(im, r * 2.6); img(im, e.x, e.y, w, h, 0.5, 0.5); }
-          else {
-            // 伸出去的肉须
-            ctx.strokeStyle = '#4a1c2c'; ctx.lineWidth = core ? 12 : 7; ctx.lineCap = 'round'; ctx.beginPath();
-            const arms = core ? 8 : 5;
-            for (let i = 0; i < arms; i++) { const a = i / arms * TAU + hash(e.uid + i) * 0.6, l = r * (1.25 + hash(e.uid * 3 + i) * 0.5); ctx.moveTo(e.x, e.y); ctx.quadraticCurveTo(e.x + Math.cos(a + 0.5) * l * 0.6, e.y + Math.sin(a + 0.5) * l * 0.5, e.x + Math.cos(a) * l, e.y + Math.sin(a) * l * 0.8); }
-            ctx.stroke(); ctx.lineCap = 'butt';
-            ctx.fillStyle = core ? '#5e1f33' : '#6b2a40'; ctx.strokeStyle = 'rgba(20,6,10,0.8)'; ctx.lineWidth = 4;
-            ctx.beginPath(); ctx.ellipse(e.x, e.y, r, r * 0.86, 0, 0, TAU); ctx.fill(); ctx.stroke();
+          const t = g.time + hash(e.uid) * 7;
+          const br = Math.sin(t * (p < 0.3 ? 6 : 2.8)) * 0.035;
+          const ph = (t * 0.85) % 1, beat = core ? Math.max(0, 1 - ph / 0.08) + 0.7 * Math.max(0, 1 - Math.abs(ph - 0.22) / 0.08) : 0;
+          const tw = p < 0.3 ? (hash(((g.time * 20) | 0) + e.uid) - 0.5) * 3 : 0;   // 残血抽搐
+          const sx = 1 + br + 0.08 * sw + 0.05 * beat, sy = 1 - br * 0.8 + 0.14 * sw + 0.06 * beat;
+          const cx = e.x + shk + tw, cy = e.y;
+          top = cy - r * sy;
+          ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(cx + 6, cy + r * 0.55, r * 1.15 * sx, r * 0.5, 0, 0, TAU); ctx.fill();
+          if (!im) tendrils(g, e, cx, cy, r, core, false);
+          if (im) {
+            if (p < 0.5) im = A.tinted(id, ik, '#14040a', p < 0.25 ? 0.4 : 0.22) || im;
+            const [w, h] = fit(im, r * (core ? CORE_K : NEST_K));
+            ctx.drawImage(im, cx - w * sx / 2, cy + h * 0.45 - h * sy, w * sx, h * sy);
+            if (hit > 0.3) { const wi = A.tinted(id, ik, '#ffffff', 0.6); if (wi) { ctx.globalAlpha = hit * 0.25; ctx.drawImage(wi, cx - w * sx / 2, cy + h * 0.45 - h * sy, w * sx, h * sy); ctx.globalAlpha = 1; } }
+          } else {
+            const rx = r * sx, ry = r * 0.86 * sy, oy = r * 0.86 * (1 - sy) * 0.5;
+            ctx.fillStyle = p < 0.3 ? '#4a1626' : core ? '#5e1f33' : '#6b2a40'; ctx.strokeStyle = 'rgba(20,6,10,0.8)'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.ellipse(cx, cy + oy, rx, ry, 0, 0, TAU); ctx.fill(); ctx.stroke();
             ctx.fillStyle = core ? '#8a3350' : '#94455f';
-            for (let i = 0; i < (core ? 9 : 5); i++) { const a = hash(e.uid * 5 + i) * TAU, d = r * (0.3 + hash(e.uid + i * 11) * 0.45), pr = r * (0.14 + hash(e.uid * 2 + i) * 0.12); ctx.beginPath(); ctx.arc(e.x + Math.cos(a) * d, e.y + Math.sin(a) * d * 0.86, pr, 0, TAU); ctx.fill(); }
-            // 洞口：核心是一颗发亮的心
-            const glow = core ? 0.6 + 0.4 * Math.sin(g.time * 5) : sw;
-            ctx.fillStyle = '#1a070d'; ctx.beginPath(); ctx.ellipse(e.x, e.y, r * 0.38, r * 0.3, 0, 0, TAU); ctx.fill();
-            ctx.fillStyle = core ? `rgba(255,${(90 + 60 * glow) | 0},60,${0.55 + 0.4 * glow})` : `rgba(210,90,120,${0.25 + 0.6 * glow})`;
-            ctx.beginPath(); ctx.ellipse(e.x, e.y, r * (core ? 0.26 : 0.22), r * (core ? 0.2 : 0.17), 0, 0, TAU); ctx.fill();
+            for (let i = 0; i < (core ? 9 : 5); i++) { const a = hash(e.uid * 5 + i) * TAU, d = r * (0.3 + hash(e.uid + i * 11) * 0.45), pr = r * (0.14 + hash(e.uid * 2 + i) * 0.12) * (1 + 0.12 * Math.sin(t * 3 + i)); ctx.beginPath(); ctx.arc(cx + Math.cos(a) * d * sx, cy + oy + Math.sin(a) * d * 0.86 * sy, pr, 0, TAU); ctx.fill(); }
+            ctx.fillStyle = '#1a070d'; ctx.beginPath(); ctx.ellipse(cx, cy + oy, r * 0.38 * sx, r * 0.3 * sy, 0, 0, TAU); ctx.fill();
+            ctx.fillStyle = core ? `rgba(255,${(90 + 60 * beat) | 0},60,${0.55 + 0.4 * beat})` : `rgba(210,90,120,${0.25 + 0.6 * sw})`;
+            ctx.beginPath(); ctx.ellipse(cx, cy + oy, r * (core ? 0.26 : 0.22) * (1 + 0.15 * beat), r * (core ? 0.2 : 0.17) * (1 + 0.15 * beat), 0, 0, TAU); ctx.fill();
+            if (hit) { ctx.fillStyle = `rgba(255,220,230,${hit * 0.16})`; ctx.beginPath(); ctx.ellipse(cx, cy + oy, rx, ry, 0, 0, TAU); ctx.fill(); }
           }
-          if (hit) { ctx.fillStyle = `rgba(255,220,230,${hit * 0.16})`; ctx.beginPath(); ctx.ellipse(e.x, e.y, r, r * 0.86, 0, 0, TAU); ctx.fill(); }
+          // 洞口的光：核心跟着心跳，尸巢快吐怪时亮
+          const glow = core ? 0.3 + 0.7 * beat : sw;
+          if (glow > 0.02) {
+            const gr0 = r * (core ? 0.8 : 0.55) * (1 + 0.2 * beat);
+            const gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, gr0);
+            gr.addColorStop(0, core ? `rgba(255,140,60,${0.55 * glow})` : `rgba(230,90,150,${0.5 * glow})`);
+            gr.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gr;
+            ctx.beginPath(); ctx.arc(cx, cy, gr0, 0, TAU); ctx.fill();
+            ctx.globalCompositeOperation = 'source-over';
+          }
         }
         // 血条 + 名字
         if (e.y > 60 && (p < 1 || e.def.block)) {
@@ -902,6 +1035,103 @@
         }
       }
       base();
+    }
+
+    // 建筑倒塌：路障分段倒下、压扁成一地碎渣留在路上（车队开过去）；尸巢先胀一下再瘪掉；核心连着炸几下再炸开
+    // 核心被打掉时剩下的尸巢一个接一个塌（engine 同一帧全部判死，这里错开 0.15~0.7 秒）
+    function structDeath(e) {
+      const delay = G.coreDead && e.type === 'nest' && e.lastDmg === 'explosive' ? 0.15 + hash(e.uid) * 0.55 : 0;
+      const w = { kind: e.type, uid: e.uid, x: e.x, y: e.y, r: e.r, t: -delay, T: e.type === 'barricade' ? 60 : e.type === 'core' ? 12 : 7 };
+      if (e.type === 'barricade') {
+        const [L, R] = barSpan(G), n = Math.max(4, Math.round((R - L) / 95));
+        w.L = L; w.R = R; w.segs = [];
+        for (let i = 0; i < n; i++) w.segs.push({ x0: L + i * (R - L) / n, w: (R - L) / n, dir: hash(e.uid * 13 + i) < 0.5 ? -1 : 1, d: hash(e.uid * 7 + i) * 0.2, f: 0.55 + hash(e.uid + i * 5) * 0.45 });
+      }
+      wrecks.push(w);
+      if (e.type === 'nest') for (const o of G.fx.booms) if (o.x === e.x && o.y === e.y && o.c === '#ffd27a') { o.skip = true; seen.add(o); }
+      if (delay) later.push({ at: G.time + delay, fn: () => collapseFx(w) }); else collapseFx(w);
+      for (let i = 0; i < 3 && pickups.length < 30; i++) pickups.push({ id: 'drop_coin', x0: e.x + (i - 1) * 24, y0: e.y, tx: W - 70, ty: view.H - 96, t: -i * 0.08 - delay, T: 0.75, s: 28 });
+    }
+    function collapseFx(w) {
+      const x = w.x, y = w.y, r = w.r;
+      if (w.kind === 'barricade') {
+        const L = w.L, R = w.R;
+        for (let i = 0; i < 7; i++) part('fx_smoke', i, L + (i + 0.5) / 7 * (R - L), y + 10, { vx: (Math.random() - 0.5) * 50, vy: -20 - Math.random() * 20, s0: 50, s1: 150, T: 1.5, a: 0.75, rot: Math.random() * TAU, tint: ['#968a74', 0.6] });
+        for (let i = 0; i < 6; i++) chips(3, L + Math.random() * (R - L), y, CONC, { size: 12, vz: 260, sp: 200, T: 1.1 });
+        for (let i = 0; i < 5; i++) part('fx_ember', 0, L + Math.random() * (R - L), y, { vx: (Math.random() - 0.5) * 260, vy: (Math.random() - 0.5) * 80, vz: 120 + Math.random() * 200, g: 600, s0: 12, s1: 5, T: 0.6, add: true });
+        snd('st_break');
+        return;
+      }
+      const core = w.kind === 'core';
+      decal('dc_blood', x, y, r * (core ? 2.2 : 2), { a: 0.7, tint: ['#2a0306', 0.6] });
+      part('fx_bloodmist', w.uid, x, y, { s0: r, s1: r * 2.4, T: 0.45, rot: Math.random() * TAU, tint: ['#3a0510', 0.35] });
+      ring(x, y, r * 0.4, r * (core ? 4.5 : 2.2), core ? 'rgba(255,170,100,0.85)' : 'rgba(170,60,90,0.8)', core ? 12 : 7, core ? 0.6 : 0.45);
+      chips(core ? 22 : 10, x, y, FLESH, { size: core ? 12 : 9, vz: 320, sp: core ? 300 : 200, spread: r, T: 1.2 });
+      for (let i = 0; i < (core ? 8 : 4); i++) part('fx_gib', i % 4, x + (Math.random() - 0.5) * r, y, { z: 20, vx: (Math.random() - 0.5) * 360, vy: (Math.random() - 0.5) * 140, vz: 200 + Math.random() * 260, g: 900, vr: (Math.random() - 0.5) * 14, s0: 20, s1: 20, T: 1.2 });
+      for (let i = 0; i < (core ? 4 : 2); i++) part('fx_smoke', i, x + (i - 1) * r * 0.5, y, { vx: (i - 1) * 25, vy: -20, s0: r, s1: r * 2.4, T: 1.3, a: 0.6, rot: i, tint: ['#4a2030', 0.6] });
+      if (core) {
+        for (let i = 0; i < 4; i++) later.push({ at: G.time + 0.05 + i * 0.11, fn: () => {
+          const a = Math.random() * TAU, d = r * (0.2 + Math.random() * 0.6);
+          part('fx_fireball', i, w.x + Math.cos(a) * d, w.y + Math.sin(a) * d * 0.7, { s0: r * 0.5, s1: r * 1.4, T: 0.45, add: true, rot: Math.random() * TAU });
+        } });
+        decal('dc_crater', x, y, r * 1.8, { rot: 0, a: 0.8 });
+        snd('core_die'); if (S) S.vibe([80, 40, 200]);
+      } else snd('nest_burst', 1, panOf(x));
+    }
+    function drawWrecks(g) {
+      for (const w of wrecks) {
+        if (w.y < -200) continue;
+        if (w.kind === 'barricade') drawBarWreck(w); else drawNestWreck(g, w);
+      }
+      ctx.globalAlpha = 1; base();
+    }
+    function drawBarWreck(w) {
+      const ik = imgK('st_barricade', 0), im = A.img('st_barricade', ik), dark = im && A.tinted('st_barricade', ik, '#1c1814', 0.5);
+      const h = im ? BAR_H : 70, y0 = w.y - h / 2, L = w.L, R = w.R;
+      for (const sg of w.segs) {
+        const k = Math.max(0, Math.min(1, (w.t - sg.d) / 0.45)), e2 = 1 - Math.pow(1 - k, 3);
+        const cx = sg.x0 + sg.w / 2;
+        ctx.save();
+        ctx.translate(cx + sg.dir * 10 * e2, y0 + h + 6 * e2);
+        ctx.rotate(sg.dir * 0.25 * e2 * sg.f);
+        ctx.scale(1 - 0.08 * e2, 1 - 0.62 * e2 * sg.f);
+        ctx.beginPath(); ctx.rect(-sg.w / 2 - 1, -h, sg.w + 2, h); ctx.clip();
+        if (im) {
+          tileX(k >= 1 && dark ? dark : im, L - cx, R - cx, -h, h);
+          if (k > 0.3 && k < 1 && dark) { ctx.globalAlpha = (k - 0.3) / 0.7; tileX(dark, L - cx, R - cx, -h, h); ctx.globalAlpha = 1; }
+        } else {
+          ctx.fillStyle = k >= 1 ? '#55564f' : '#8b8c84'; ctx.fillRect(-sg.w / 2 + 4, -h + 14, sg.w - 8, h - 22);
+          ctx.fillStyle = k >= 1 ? '#3a3b36' : '#62635c'; ctx.fillRect(-sg.w / 2 + 4, -16, sg.w - 8, 8);
+        }
+        ctx.restore();
+      }
+    }
+    function drawNestWreck(g, w) {
+      const core = w.kind === 'core', r = w.r, id = 'st_' + w.kind, ik = imgK(id, 0), im = A.img(id, ik);
+      let sx = 1, sy = 1, dark = 0, jit = 0;
+      if (w.t < 0) jit = (Math.random() - 0.5) * 5;                                   // 等着连锁塌：抖
+      else if (w.t < 0.12) sx = sy = 1 + 0.15 * w.t / 0.12;                           // 先胀一下
+      else { const k = Math.min(1, (w.t - 0.12) / 0.4), e2 = 1 - (1 - k) * (1 - k); sx = 1.15 - 0.05 * e2; sy = 1.15 - 0.78 * e2; dark = e2; }
+      ctx.globalAlpha = w.t > w.T - 2 ? Math.max(0, (w.T - w.t) / 2) : 1;
+      const cx = w.x + jit, cy = w.y;
+      if (w.t < 0 && !im) tendrils(g, w, cx, cy, r, core, false);
+      if (im) {
+        const src = dark > 0.5 ? (A.tinted(id, ik, '#120306', 0.6) || im) : im;
+        const [ww, hh] = fit(im, r * (core ? CORE_K : NEST_K));
+        ctx.drawImage(src, cx - ww * sx / 2, cy + hh * 0.45 - hh * sy, ww * sx, hh * sy);
+      } else {
+        ctx.fillStyle = dark > 0.5 ? '#2a0c14' : core ? '#5e1f33' : '#6b2a40';
+        ctx.beginPath(); ctx.ellipse(cx, cy + r * 0.86 * (1 - sy) * 0.5, r * sx, r * 0.86 * sy, 0, 0, TAU); ctx.fill();
+      }
+      if (core && w.t >= 0 && w.t < 0.6) {   // 心最后亮几下
+        const k = 1 - w.t / 0.6, gr0 = r * 1.2;
+        const gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, gr0);
+        gr.addColorStop(0, `rgba(255,190,110,${k * (0.6 + 0.4 * Math.random())})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gr;
+        ctx.beginPath(); ctx.arc(cx, cy, gr0, 0, TAU); ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      ctx.globalAlpha = 1;
     }
 
     // 攻城：天色跟着时限变暗，最后一段时间发红
@@ -1088,6 +1318,7 @@
 
     function drawBooms(F) {
       for (const o of F.booms) {
+        if (o.skip || (o.c === '#b0507a' && A.count('fx_bloodmist'))) continue;   // 尸巢吐怪、尸巢被打爆：特效在 spitFx / collapseFx 里
         const p = o.t / o.T;
         const fire = !/^#(5fb8d8|7fd43a|6fe08a)/.test(o.c);
         const im = fire && A.img('fx_fireball', (o.x * 7 + o.y) | 0);
@@ -1154,9 +1385,12 @@
       ctx.globalAlpha = 1;
     }
 
-    function drawParts(addOnly) {
+    // top：画在车头、城墙上面的一层（排气、扬尘）
+    function drawParts(top) {
       for (const p of parts) {
+        if (!p.top !== !top) continue;
         if (p.t < 0 || (p.delay && p.t < p.delay)) continue;
+        if (p.id === 'chip' || p.id === 'ring') { codePart(p); continue; }
         const im = p.tint ? A.tinted(p.id, p.k, p.tint[0], p.tint[1]) : A.img(p.id, p.k);
         if (!im) continue;
         const k = p.t / p.T, s = p.s0 + (p.s1 - p.s0) * k;
@@ -1167,6 +1401,45 @@
         rimg(im, p.x, p.y - p.z, w, h, p.rot, 0.5, 0.5);
       }
       ctx.globalAlpha = 1; base();
+    }
+
+    // 代码画的粒子：碎块（水泥渣、血肉块）、冲击波环。不靠贴图，关了贴图也有
+    function codePart(p) {
+      const k = p.t / p.T, a = p.a * (k < 1 - p.fade ? 1 : Math.max(0, (1 - k) / p.fade));
+      ctx.globalAlpha = a;
+      if (p.id === 'ring') {
+        const r = p.s0 + (p.s1 - p.s0) * (1 - (1 - k) * (1 - k));
+        ctx.strokeStyle = p.col; ctx.lineWidth = p.lw * (1 - k * 0.7);
+        ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * 0.62, 0, 0, TAU); ctx.stroke();
+        ctx.globalAlpha = 1;
+        return;
+      }
+      const s = p.s0, h = p.k;
+      ctx.save(); ctx.translate(p.x, p.y - p.z); ctx.rotate(p.rot);
+      ctx.fillStyle = p.col; ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.5, -s * (0.15 + 0.3 * hash(h)));
+      ctx.lineTo(s * (0.1 + 0.35 * hash(h + 1)), -s * 0.5);
+      ctx.lineTo(s * 0.5, s * (0.05 + 0.35 * hash(h + 2)));
+      ctx.lineTo(-s * (0.05 + 0.35 * hash(h + 3)), s * 0.45);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    }
+    // 碎块：n 块，颜色在 cols 里挑，从 (x, y) 往外崩
+    function chips(n, x, y, cols, o) {
+      o = o || {};
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * TAU, sp = (o.sp || 160) * (0.4 + Math.random() * 0.8);
+        part('chip', (Math.random() * 1e6) | 0, x + (Math.random() - 0.5) * (o.spread || 20), y, {
+          z: o.z || 10, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.45 + (o.vy || 0), vz: (o.vz || 200) * (0.6 + Math.random() * 0.7), g: 900,
+          vr: (Math.random() - 0.5) * 16, s0: (o.size || 9) * (0.6 + Math.random() * 0.8), T: o.T || 0.9, fade: 0.3,
+          col: cols[(Math.random() * cols.length) | 0], top: o.top,
+        });
+      }
+    }
+    function ring(x, y, r0, r1, col, lw, T, o) {
+      part('ring', 0, x, y, Object.assign({ s0: r0, s1: r1, col, lw, T, fade: 0.6 }, o));
     }
 
     function drawPickups() {
@@ -1447,11 +1720,14 @@
     }
 
     // 攻城：城墙的位置换成车队的车头（装甲撞角）。有贴图 convoy_front 就平铺，没有画几何占位
+    // 动画：开着时轻微抖；被路障、核心挡住时发动机吼着往前顶（每次顶撞往前一冲）；残血冒烟、起火、车灯闪
     function drawConvoyFront(g, y, hp) {
-      const moving = !g.blocked && g.state === 'run', jig = moving ? Math.sin(g.time * 40) * 0.8 : 0;
+      const run = g.state === 'run', push = g.blocked && run, moving = !g.blocked && run;
+      const since = push ? 0.6 - (g.ramT || 0) : 9, lurch = since >= 0 && since < 0.2 ? -7 * Math.sin(since / 0.2 * Math.PI) : 0;
+      const jig = (moving ? Math.sin(g.time * 40) * 0.8 : push ? Math.sin(g.time * 55) * 1.5 : 0) + lurch;
       const im = A.img('convoy_front', hp > 0.5 ? 0 : 1) || A.img('convoy_front');
       ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(0, y - 6 + jig, W, 12);
-      if (im) { const th = 96, tw = im.naturalWidth * th / im.naturalHeight; for (let x = 0; x < W; x += tw) ctx.drawImage(im, x, y - 12 + jig, tw + 0.5, th); }
+      if (im) { cvDraw(im, y + jig); if (hp <= 0.25) { const d = A.tinted('convoy_front', A.img('convoy_front', 1) ? 1 : 0, '#140c08', 0.35); if (d) cvDraw(d, y + jig); } }
       else {
         const yy = y + jig;
         // 撞角：前沿一排斜钢板
@@ -1469,19 +1745,56 @@
           for (let i = 0; i < (hp <= 0.25 ? 8 : 4); i++) { ctx.beginPath(); ctx.ellipse(40 + hash(i * 7 + 3) * (W - 80), yy + 30 + hash(i * 5) * 26, 26 + hash(i) * 20, 10 + hash(i * 3) * 8, 0, 0, TAU); ctx.fill(); }
         }
       }
-      // 两侧履带跟着路面转
+      // 两侧履带跟着路面转（几何占位才画，贴图自带履带）
       const o = (g.scrollY || 0) % 24;
-      for (const x of [0, W - 26]) {
+      if (!im) for (const x of [0, W - 26]) {
         ctx.fillStyle = '#15171a'; ctx.fillRect(x, y + 4, 26, 80);
         ctx.fillStyle = '#3b4046'; for (let t = -24 + o; t < 80; t += 24) { const a = Math.max(y + 4, y + 4 + t), b = Math.min(y + 84, y + 4 + t + 10); if (b > a) ctx.fillRect(x + 3, a, 20, b - a); }
       }
-      // 车灯光柱（天色暗下来更明显）
+      // 快散架了：车头几处起火
+      if (hp < 0.2) for (let i = 0; i < 3; i++) {
+        const f = A.img('fx_flame', ((G.time * 10) | 0) + i * 3);
+        if (f) add(f, cvSpot(i), y + 24 + jig, 26, 52, 0, 0.75 + 0.25 * Math.sin(G.time * 15 + i));
+      }
+      // 车灯光柱（天色暗下来更明显；残血时一闪一闪）
       const dusk = g.timeLimit ? Math.max(0, g.clock / g.timeLimit - 0.5) * 2 : 0;
+      const flick = hp < 0.25 && hash(((G.time * 12) | 0) * 7) < 0.25 ? 0.25 : 1;
       if (dusk > 0) {
-        ctx.fillStyle = `rgba(255,236,170,${0.09 * dusk})`;
+        ctx.fillStyle = `rgba(255,236,170,${0.09 * dusk * flick})`;
         for (const x of [150, W - 150]) { ctx.beginPath(); ctx.moveTo(x - 14, y + 30); ctx.lineTo(x - 90, y - 380); ctx.lineTo(x + 90, y - 380); ctx.lineTo(x + 14, y + 30); ctx.closePath(); ctx.fill(); }
       }
       if (hp <= 0.25) { ctx.fillStyle = `rgba(40,6,2,${0.18 + 0.12 * Math.sin(G.time * 6)})`; ctx.fillRect(0, y - 4, W, 88); }
+    }
+
+    function cvSpot(i) { return 90 + hash(i * 17 + 5) * (W - 180); }
+    // 车头贴图：比较短的（宽高比 < 6）画两辆并排各占半屏、保持比例，右边那辆镜像；底边对齐 y + 86
+    function cvDraw(im, y) {
+      const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, n = iw / ih < 6 ? 2 : 1, w = W / n, h = w * ih / iw;
+      for (let i = 0; i < n; i++) {
+        if (i % 2) { ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(im, W - (i + 1) * w, y + 86 - h, w + 0.5, h); ctx.restore(); }
+        else ctx.drawImage(im, i * w, y + 86 - h, w + 0.5, h);
+      }
+    }
+    // 攻城：车队的排气（顶撞时冒黑烟）、履带扬尘、残血冒烟；画在车头上面那层，开着的时候被甩到后面
+    function convoyFx(g) {
+      if (g.state !== 'run') return;
+      const y = g.wallY, hp = g.wallHp / g.wallMax, push = g.blocked;
+      cvSmokeT -= dt; cvDustT -= dt; cvHurtT -= dt;
+      if (cvSmokeT <= 0) {
+        cvSmokeT = push ? 0.07 : 0.16;
+        for (const x of [44, W - 44]) part('fx_smoke', (Math.random() * 4) | 0, x + (Math.random() - 0.5) * 6, y + 96, {
+          top: true, vx: (x < W / 2 ? -1 : 1) * (10 + Math.random() * 20), vy: push ? 25 : 10, s0: push ? 22 : 16, s1: push ? 95 : 60, T: push ? 1.2 : 0.9,
+          a: push ? 0.6 : 0.3, rot: Math.random() * TAU, tint: push ? ['#141210', 0.85] : ['#6e6a66', 0.6] });
+      }
+      if (!push && cvDustT <= 0) {
+        cvDustT = 0.12;
+        for (const x of [13, W - 13]) part('fx_smoke', (Math.random() * 4) | 0, x, y + 86, { top: true, vx: (x < W / 2 ? -1 : 1) * 15, s0: 18, s1: 64, T: 0.7, a: 0.4, rot: Math.random() * TAU, tint: ['#8b7d66', 0.65] });
+      }
+      if (hp < 0.4 && cvHurtT <= 0) {
+        cvHurtT = hp < 0.2 ? 0.16 : 0.3;
+        const i = (Math.random() * 3) | 0;
+        part('fx_smoke', i, cvSpot(i) + (Math.random() - 0.5) * 16, y + 30, { top: true, vx: 6, vy: -28, s0: 20, s1: 90, T: 1.4, a: 0.5, rot: Math.random() * TAU, tint: ['#22201e', 0.8] });
+      }
     }
 
     function drawWall(g) {

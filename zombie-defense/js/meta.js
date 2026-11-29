@@ -169,7 +169,7 @@
         ['隧道口', 'fog', 6500, 'coin'], ['立交枢纽', 'highway', 8000, 'coin'],
       ] },
     { id: 'port', pre: 'p', name: '港口', special: 'drowner', specialName: '水鬼', specialDesc: '从场地中段的水里冒出来，跳过逼近区；怕电',
-      hp70: { 10: 1.75, 20: 1.98 }, hp70a: { 10: 1.18, 20: 1.06 }, prodMul: 3, mirror: false, nodes: [
+      hp70: { 10: 1.75, 20: 1.98 }, hp70a: { 10: 0.95, 20: 0.85 }, prodMul: 3, mirror: false, nodes: [
         ['渔码头', 'dock', 10000, 'coin'], ['集装箱堆场', 'dock', 11500, 'parts'], ['油库', 'rain', 13000, 'fuel'],
         ['跨海大桥', 'bridge', 15000, 'coin'], ['发电厂', 'night', 17000, 'chips', { k: 'el_electric', v: 0.1, text: '电伤害 +10%' }],
         ['灯塔', 'fog', 19000, 'coin'], ['机场', 'rain', 22000, 'fuel', { k: 'planes', v: 1, text: '空投轰炸每次多 1 架' }], ['港务大楼', 'dock', 25000, 'coin'],

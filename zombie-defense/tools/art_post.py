@@ -119,7 +119,8 @@ def process(it, src, crop=None, flip=False, inset=0):
         if 'keywhite' in post:            # 白底按颜色抠：和纯白差得多的算不透明（rembg 把浅色主体抠掉时用）
             rgb = to_f(img, 'RGB')
             d = (1.0 - rgb).max(axis=-1)
-            alpha = np.clip((d - 0.06) / 0.12, 0, 1)[..., None]
+            k0, kw = it.get('key', [0.06, 0.12])   # 清单里可写 key: [起点, 宽度]，起点调高能去掉白底上的浅灰地面阴影
+            alpha = np.clip((d - k0) / kw, 0, 1)[..., None]
             a = defringe_white(np.concatenate([rgb, alpha], -1))
         else:
             a = defringe_white(to_f(rembg_cut(img), 'RGBA'))

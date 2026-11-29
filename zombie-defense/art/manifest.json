@@ -16,7 +16,8 @@
     "icon": "Dark semi-realistic digital painting, game item concept art, gritty survival mood. {subject} Realistic materials, worn and weathered surfaces, detailed painterly brush strokes, muted desaturated colors with one strong accent, crisp dark edge outline for a clear silhouette. {view} Soft key light from the upper left. One object only, centered, filling most of the frame with a small empty margin. Plain flat white background, no frame, no border, no badge, no ground, no cast shadow, no text, no letters, no numbers, no watermark.",
     "map": "Hand-painted top-down strategy game map, semi-realistic painterly style, muted post-apocalyptic colors, soft even lighting, seen straight from above. {subject} No text, no labels, no letters, no icons, no markers, no people, no watermark.",
     "scene": "Dark semi-realistic digital matte painting for a mobile zombie survival game, painterly brush strokes, muted desaturated colors, moody cinematic lighting. {subject} No people in the foreground, no text, no letters, no watermark.",
-    "uitex": "Seamless tileable texture, highly detailed macro photograph of a material surface seen straight on, uniform brightness across the whole image with no light gradient and no vignette. {subject} No objects, no text, no letters, no numbers, no logo, no watermark."
+    "uitex": "Seamless tileable texture, highly detailed macro photograph of a material surface seen straight on, uniform brightness across the whole image with no light gradient and no vignette. {subject} No objects, no text, no letters, no numbers, no logo, no watermark.",
+    "organic": "Dark semi-realistic digital painting for a mobile zombie defense game, gritty survival horror mood. {subject} Realistic wet organic textures, detailed painterly brush strokes, muted desaturated colors, crisp dark edge outline for a clear silhouette. {view} Soft key light from the upper left. One subject only, centered, entirely inside the frame with empty margin. Plain flat white background, no ground, no cast shadow, no text, no watermark."
   },
   "views": {
     "front": "Three-quarter top-down view, camera about 45 degrees above, the subject faces the camera.",
@@ -333,18 +334,21 @@
       "style": "strip",
       "view": "wall",
       "post": [
-        "cutout",
+        "keywhite",
         "tile_h"
       ],
       "gen": [
         1536,
         448
       ],
-      "px": [
-        480,
-        128
-      ],
-      "prompt": "A makeshift road barricade: a row of concrete jersey barriers with faded yellow and black hazard stripes, rusted burnt-out car wrecks wedged between them, welded steel anti-vehicle hedgehogs and coils of razor wire in front."
+      "px": 1000,
+      "prompt": "A makeshift road barricade: a row of concrete jersey barriers with faded yellow and black hazard stripes, rusted burnt-out car wrecks wedged between them, welded steel anti-vehicle hedgehogs and coils of razor wire in front.",
+      "pick": 2,
+      "prompt2": "A wrecked makeshift road barricade after heavy fighting: cracked and broken concrete jersey barriers with chunks blown off and exposed rebar, faded yellow and black hazard stripes scorched black, crushed burnt-out car wrecks, bent steel anti-vehicle hedgehogs and torn razor wire, chunks of rubble scattered in front.",
+      "key": [
+        0.16,
+        0.12
+      ]
     },
     {
       "id": "convoy_front",
@@ -354,26 +358,24 @@
       "style": "strip",
       "view": "wall",
       "post": [
-        "cutout",
-        "tile_h"
+        "cutout"
       ],
       "gen": [
         1536,
         448
       ],
-      "px": [
-        480,
-        128
-      ],
-      "prompt": "The front edge of a huge armored military convoy vehicle: a heavy riveted steel ram plow with a yellow and black hazard stripe along its lower edge, welded armor plates, tow hooks and mesh-covered headlights, scratched olive drab paint."
+      "px": 1000,
+      "prompt": "The front bulwark of a huge armored military convoy: a long symmetrical riveted steel armor wall in scratched olive drab paint, angled armor plates, a yellow and black hazard stripe along its lower edge, round mesh-covered headlights near both ends, tow hooks and bolted hatches.",
+      "pick": 2,
+      "prompt2": "The front bulwark of a huge armored military convoy, battered after heavy fighting: a long symmetrical riveted steel armor wall in scratched olive drab paint, dented and torn angled armor plates with black scorch marks and bullet holes, a chipped yellow and black hazard stripe along its lower edge, one smashed mesh-covered headlight, dried blood splatter."
     },
     {
       "id": "st_nest",
       "name": "攻城·尸巢",
       "pri": "P1",
       "group": "prop",
-      "style": "sprite",
-      "view": "top",
+      "style": "organic",
+      "view": "front",
       "post": [
         "cutout"
       ],
@@ -383,15 +385,15 @@
       ],
       "px": 192,
       "draw": 100,
-      "prompt": "A zombie hive mound growing on asphalt: a pulsating heap of dark red flesh and grey sinew with a wet open pit in the center, thick fleshy tendrils spreading outward along the ground, scattered bones around it."
+      "prompt": "A grotesque zombie hive mound: a low lumpy heap of glistening dark crimson flesh, grey sinew and pale fatty membranes, a wet dark open pit in the middle, ropey fleshy tendrils creeping outward along the ground, a few bones and torn rags stuck in it. No face, no eyes, no teeth."
     },
     {
       "id": "st_core",
       "name": "攻城·尸巢核心",
       "pri": "P1",
       "group": "prop",
-      "style": "sprite",
-      "view": "top",
+      "style": "organic",
+      "view": "front",
       "post": [
         "cutout"
       ],
@@ -401,7 +403,7 @@
       ],
       "px": 320,
       "draw": 230,
-      "prompt": "A giant zombie hive core growing on a road: a huge mound of dark red flesh fused with wrecked car parts, a glowing orange heart-like organ exposed in the center pit, thick fleshy tendrils spreading outward in all directions."
+      "prompt": "A huge grotesque zombie hive core: a massive lumpy mound of glistening dark crimson flesh, grey sinew and pale membranes fused with crushed rusted car wrecks, a large swollen organ glowing dull orange from inside a wet central pit, dark veins radiating from it, thick ropey tendrils creeping outward along the ground. No face, no eyes, no teeth."
     },
     {
       "id": "base_floor",

@@ -228,6 +228,33 @@
     death_burn: [0.08, 3.3, () => { noise({ type: 'highpass', f0: 2500, dur: 0.5, gain: 0.12, a: 0.03 }); voice({ f0: vr(150), f1: 90, dur: 0.35, gain: 0.12, a: 0.02, formants: [[700, 4]] }); }],
     death_big: [0.2, 4.4, () => { voice({ f0: vr(110), f1: 48, dur: 0.9, gain: 0.35, a: 0.03, vib: 6, vibAmt: 5, formants: [[500, 3], [1000, 4, 0.5]], fs: 0.7 }); tone({ f0: 70, f1: 35, dur: 0.3, gain: 0.45, at: 0.4 }); }],
 
+    // ---------- 攻城 ----------
+    st_hit: [0.09, 4.0, () => { noise({ type: 'bandpass', f0: vr(900, 0.25), f1: 300, q: 1.1, dur: 0.12, gain: 0.3 }); tone({ type: 'triangle', f0: vr(140), f1: 80, dur: 0.08, gain: 0.2 }); }],
+    st_hit_flesh: [0.1, 18, () => { noise({ type: 'bandpass', f0: vr(650, 0.3), f1: 220, q: 1.3, dur: 0.14, gain: 0.3, am: 38 }); }],
+    st_ram: [0.4, 3.8, () => {        // 车头顶路障：咚 + 金属刮擦
+      tone({ f0: 62, f1: 40, dur: 0.25, gain: 0.5 }); noise({ f0: 700, f1: 150, dur: 0.22, gain: 0.3 });
+      noise({ type: 'bandpass', f0: 1700, f1: 1200, q: 3, dur: 0.3, gain: 0.12, at: 0.03 });
+    }],
+    st_break: [0.3, 2.3, () => {      // 路障塌：一声闷响 + 一串碎石 + 铁皮哐啷
+      tone({ f0: 70, f1: 32, dur: 0.6, gain: 0.55 }); noise({ f0: 1200, f1: 90, dur: 0.9, gain: 0.4 });
+      for (let i = 0; i < 9; i++) noise({ type: 'bandpass', f0: rnd(700, 2400), q: 2, dur: rnd(0.04, 0.09), gain: rnd(0.15, 0.35), at: 0.08 + i * rnd(0.04, 0.09) });
+      tone({ type: 'triangle', f0: rnd(620, 760), f1: 560, dur: 0.35, gain: 0.06, at: 0.2 }); tone({ type: 'triangle', f0: rnd(1150, 1350), dur: 0.25, gain: 0.04, at: 0.22 });
+    }],
+    nest_spit: [0.25, 2.3, () => {    // 尸巢吐怪：咕噜一声喷出来
+      noise({ f0: 320, dur: 0.3, gain: 0.3, am: 16, a: 0.05 });
+      tone({ f0: 210, f1: 90, dur: 0.18, gain: 0.25, at: 0.18 }); noise({ type: 'bandpass', f0: 900, f1: 400, q: 1.2, dur: 0.2, gain: 0.25, at: 0.2 });
+    }],
+    nest_burst: [0.2, 2.2, () => {    // 尸巢瘪掉：湿漉漉地炸开 + 泄气的低吼
+      noise({ f0: 1500, f1: 120, dur: 0.5, gain: 0.45 }); tone({ f0: 90, f1: 38, dur: 0.4, gain: 0.4 });
+      voice({ f0: 75, f1: 45, dur: 0.6, gain: 0.25, a: 0.02, vib: 7, vibAmt: 5, formants: [[380, 3], [800, 4, 0.5]], fs: 0.7, at: 0.05 });
+      noise({ type: 'bandpass', f0: 600, q: 1, dur: 0.35, gain: 0.2, am: 22, at: 0.15 });
+    }],
+    core_die: [1, 2.5, () => {        // 核心炸开：连着几声小爆 → 大爆 + 一声长嚎
+      for (let i = 0; i < 4; i++) noise({ f0: 1600, f1: 200, dur: 0.18, gain: 0.3, at: i * 0.11 });
+      tone({ f0: 60, f1: 26, dur: 1.3, gain: 0.65, at: 0.45 }); noise({ f0: 1400, f1: 60, dur: 1.4, gain: 0.5, at: 0.45 });
+      voice({ f0: 85, f1: 36, dur: 1.6, gain: 0.4, a: 0.1, vib: 5, vibAmt: 6, dist: true, formants: [[400, 2], [900, 3, 0.5]], fs: 0.6, at: 0.4 });
+    }],
+
     // ---------- 环境里偶尔一声 ----------
     crow: [3, 3.7, () => { for (let i = 0; i < 2; i++) voice({ f0: vr(720), f1: 560, dur: 0.22, gain: 0.2, a: 0.01, vib: 30, vibAmt: 40, dist: true, formants: [[1400, 3], [2600, 4, 0.5]], at: i * 0.3 }); }],
     gull: [3, 3.1, () => { for (let i = 0; i < 3; i++) voice({ type: 'triangle', f0: vr(1700), f1: 1150, dur: 0.18, gain: 0.12, a: 0.01, vib: 18, vibAmt: 50, formants: [[1800, 2], [3200, 3, 0.4]], at: i * 0.22 }); }],
@@ -280,6 +307,7 @@
     },
   };
   // ---------- 环境底噪（每帧 loop(name, true)，level 0~1 调强弱） ----------
+  const CONVOY_VOL = 0.42;   // 开着走时响度和环境底噪差不多（≈0.035）
   function lfoTo(param, rate, depth, type) {
     const l = ac.createOscillator(), g = ac.createGain(); l.type = type || 'sine'; l.frequency.value = rate; g.gain.value = depth;
     l.connect(g); g.connect(param); l.start(); return l;
@@ -336,6 +364,23 @@
       const g = ambOut(0.66), src = ac.createBufferSource(); src.buffer = crackle(); src.loop = true;
       const bp = biq('bandpass', 1800, 0.6); src.connect(bp); bp.connect(g); src.start();
       return { g, nodes: [src] };
+    },
+    convoy: () => {                    // 攻城：车队柴油机，低频轰鸣按缸数调幅；level 0.5 开着走，1 顶路障（转速、音量都上去）
+      const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 40;
+      const src = noiseSrc(0.6), lp = biq('lowpass', 260, 0.9), nlp = biq('lowpass', 420, 0.7);
+      const og = ac.createGain(); og.gain.value = 0.55; const ng = ac.createGain(); ng.gain.value = 0.5;
+      const am = ac.createGain(); am.gain.value = 0.6;
+      const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 12; lg.gain.value = 0.4;
+      lfo.connect(lg); lg.connect(am.gain);
+      o.connect(lp); lp.connect(og); og.connect(am); src.connect(nlp); nlp.connect(ng); ng.connect(am);
+      const g = ac.createGain(); g.gain.value = 0; am.connect(g); g.connect(master);
+      o.start(); lfo.start();
+      return { g, nodes: [o, src, lfo], set: v => {
+        const t = ac.currentTime;
+        g.gain.setTargetAtTime(CONVOY_VOL * (0.5 + 0.5 * v), t, 0.25);
+        o.frequency.setTargetAtTime(32 + 20 * v, t, 0.3); lfo.frequency.setTargetAtTime(9 + 9 * v, t, 0.3);
+        lp.frequency.setTargetAtTime(170 + 200 * v, t, 0.3);
+      } };
     },
     amb_horde: () => {                 // 远处尸群的低吟：几个跑调的低音各自慢慢起伏；level 按场上怪的数量
       const g = ac.createGain(); g.gain.value = 0; g.connect(master);
