@@ -181,7 +181,7 @@
         ['仓储中心', 'rain', 55000, 'parts'], ['控制室', 'chemical', 63000, 'coin', { k: 'vehicle', v: 0.2, text: '载具伤害 +20%' }], ['反应塔', 'chemical', 72000, 'coin'],
       ] },
     { id: 'city', pre: 'm', name: '市中心', special: 'spitter', specialName: '狙击尸 + 飞行尸群', specialDesc: '狙击尸停在射程边缘远程打城墙，还带着成群的飞行尸',
-      hp70: { 10: 1.5, 20: 1.94 }, hp70a: { 10: 1.18, 20: 0.83 }, prodMul: 7, mirror: false, nodes: [
+      hp70: { 10: 1.5, 20: 1.94 }, hp70a: { 10: 1.03, 20: 0.72 }, prodMul: 7, mirror: false, nodes: [
         ['环线入口', 'ruins', 70000, 'coin'], ['商业街', 'ruins', 77000, 'coin'], ['地铁站', 'night', 85000, 'parts'],
         ['医院', 'fog', 93000, 'chips', { k: 'wall', v: 0.1, text: '城墙血量 +10%' }], ['电视塔', 'rain', 102000, 'fuel'],
         ['军械库', 'night', 112000, 'parts', { k: 'gun', v: 0.15, text: '主武器伤害 +15%' }], ['市政厅', 'ruins', 123000, 'coin'], ['指挥中心', 'night', 135000, 'coin'],
