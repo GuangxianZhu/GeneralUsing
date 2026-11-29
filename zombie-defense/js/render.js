@@ -1387,6 +1387,20 @@
       label(text, x0 + tw / 2, y + 1, px, color);
     }
 
+    // 经验条右端：手机上局内按钮（自动 / x1 / 暂停）压到经验条那一行时，经验条停在按钮左边
+    let xpCache = { key: '', end: 0, t: 0 };
+    function xpEnd(v) {
+      const key = v.H + 'x' + v.scale + 'x' + v.ox + 'x' + v.oy, now = performance.now();
+      if (xpCache.key === key || (xpCache.key === 'hidden' && now - xpCache.t < 1000)) return xpCache.end;
+      let end = W - 18;
+      const hb = root.document && document.getElementById('hudBtns');
+      const r = hb && hb.getBoundingClientRect();
+      if (!r || !r.width) { xpCache = { key: 'hidden', end, t: now }; return end; }   // 按钮没显示（电脑版），隔 1 秒再量
+      if ((r.bottom - v.oy) / v.scale > 56) end = Math.min(end, (r.left - v.ox) / v.scale - 10);
+      xpCache = { key, end: Math.max(160, end), t: now };
+      return xpCache.end;
+    }
+
     function drawHud(g, info) {
       const v = view;
       ctx.setTransform(v.scale * v.dpr, 0, 0, v.scale * v.dpr, v.ox * v.dpr, v.oy * v.dpr);
@@ -1403,7 +1417,7 @@
       label(g.stress ? '压测模式' : g.endless ? `深渊 · 第 ${g.wave} 波` : `第 ${g.wave} / ${g.waves} 波`, 250, 30, 32, '#f0e8c8');
       // 经验条 + 等级牌
       const p = Math.min(1, g.xp / g.need());
-      groove(78, 60, W - 96, 14, p, '#7cc4ff', '#2a6fc0');
+      groove(78, 60, xpEnd(v) - 78, 14, p, '#7cc4ff', '#2a6fc0');
       plate(10, 52, 60, 30, 'yellow', 'rgba(255,236,160,0.35)', 'rgba(150,90,0,0.55)');
       ctx.strokeStyle = '#1a1203'; ctx.lineWidth = 2; ctx.strokeRect(10, 52, 60, 30);
       hudFont(19); ctx.textAlign = 'center'; ctx.fillStyle = '#221a06'; ctx.fillText(`Lv ${g.level}`, 40, 68);
