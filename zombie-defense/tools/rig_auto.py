@@ -21,9 +21,9 @@ MANIFEST = json.loads((ROOT / 'art' / 'manifest.json').read_text(encoding='utf-8
 CHARS = {
     'z_walker_farmer': 'humanoid', 'z_walker_worker': 'humanoid', 'z_walker_woman': 'humanoid',
     'z_runner': 'humanoid', 'z_shield': 'humanoid', 'z_bloater': 'humanoid',
-    'z_dog': 'quad', 'z_flyer': 'winged', 'hero': 'static',
+    'z_dog': 'quad', 'z_flyer': 'winged', 'hero': 'shooter',
     'z_rammer': 'humanoid', 'z_drowner': 'humanoid', 'z_toxic': 'humanoid', 'z_spitter': 'humanoid',
-    'hero_shotgun': 'static', 'hero_sniper': 'static', 'hero_gatling': 'static', 'hero_flamer': 'static', 'hero_railgun': 'static',
+    'hero_shotgun': 'shooter', 'hero_sniper': 'shooter', 'hero_gatling': 'shooter', 'hero_flamer': 'shooter', 'hero_railgun': 'shooter',
 }
 
 # 动画参数默认值（编辑器里可调）
@@ -32,6 +32,7 @@ ANIM = {
     'quad':     dict(freq=3.2, lift=0.06, legRot=10, armSwing=0, bob=0.03, sway=2, headTilt=6, lunge=0.1, armRaise=0),
     'winged':   dict(freq=3.0, flap=24, bob=0.04, sway=4, lunge=0.08),
     'static':   dict(recoil=0.04),
+    'shooter':  dict(recoil=0.05, kick=4),
 }
 OVERRIDE = {
     'z_runner': dict(freq=2.6, lift=0.05, armSwing=18, sway=5),
@@ -58,6 +59,13 @@ def estimate(name, kind):
     H, W = a.shape
     draw = next((it.get('draw') for it in MANIFEST['items'] if it['id'] == name), None) or 90
     r = dict(type=kind, img=f'assets/{name}.webp', w=W, h=H, draw=draw, anim=dict(ANIM[kind], **OVERRIDE.get(name, {})))
+    if kind == 'shooter':
+        # 英雄：按人形估计出胯线，上半身（含枪）和腿两块；腰是转动中心
+        h = estimate(name, 'humanoid')
+        r['cut'] = dict(neck=0, hip=h['cut']['hip'], sh=0, armBot=0, tx0=0, tx1=1, split=h['cut']['split'])
+        mz = estimate(name, 'static')['pivot']['muzzle']
+        r['pivot'] = dict(waist=[h['cut']['split'], h['cut']['hip']], muzzle=mz)
+        return r
     if kind == 'static':
         r['cut'] = dict(neck=0, hip=1, sh=0, armBot=0, tx0=0, tx1=1, split=0.5)
         # 枪口：最上面几行里最靠右的不透明像素（英雄举枪朝上），编辑器里拖「枪口」点微调

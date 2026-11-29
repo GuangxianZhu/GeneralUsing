@@ -98,7 +98,7 @@
       this.shake = 0;
       this.dmgBySkill = {};
       // 画面用：vis 由渲染器打开；dead 收集本帧死掉的怪，shotT 最近一次开枪的时间
-      this.vis = false; this.dead = []; this.shotT = -1; this.shots = 0;
+      this.vis = false; this.dead = []; this.shotT = -1; this.shots = 0; this.turretAim = []; this.turretShotT = -1;
       this.front = null;
 
       if (opt.startSkill && this.B.startSkill && DATA.SKILLS[opt.startSkill] && opt.startSkill !== 'gun') {
@@ -724,6 +724,7 @@
         const t = this.pickTarget();
         if (!t) break;
         const ox = this.turretX(i), oy = this.wallY + 8, a = Math.atan2(t.y - oy, t.x - ox);
+        this.turretAim[i] = a; this.turretShotT = this.time;
         this.bullets.push({ x: ox, y: oy, vx: Math.cos(a) * g.speed, vy: Math.sin(a) * g.speed, dmg: g.dmg * 0.6, pierce: 0, primary: false, split: true, hits: [], dead: false, src: 'turret' });
       }
     }

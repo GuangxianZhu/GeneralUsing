@@ -234,7 +234,7 @@
   "wall_damaged__1360428961.png"
  ],
  "wall_critical": [
-  "wall_critical__1051734847.png"
+  "wall_critical__816879642.png"
  ],
  "u_bomber": [
   "u_bomber__1207477859.png"
@@ -263,5 +263,260 @@
   "fx_lightning__1015646859.png",
   "fx_lightning__1268082161.png",
   "fx_lightning__1749850818.png"
+ ],
+ "z_rammer": [
+  "z_rammer__127089695.png"
+ ],
+ "z_drowner": [
+  "z_drowner__1026319788.png"
+ ],
+ "z_toxic": [
+  "z_toxic__1786687539.png"
+ ],
+ "z_spitter": [
+  "z_spitter__1562041552.png"
+ ],
+ "hero_shotgun": [
+  "hero_shotgun__412516007.png"
+ ],
+ "hero_sniper": [
+  {
+   "file": "hero_sniper__812037397.png",
+   "flip": true
+  }
+ ],
+ "hero_flamer": [
+  {
+   "file": "hero_flamer__1490027700.png",
+   "flip": true
+  }
+ ],
+ "hero_railgun": [
+  "hero_railgun__1668685993.png"
+ ],
+ "v_apc": [
+  "v_apc__257148166.png"
+ ],
+ "v_tank": [
+  "v_tank_turret__1251330673.png"
+ ],
+ "v_heli": [
+  "v_heli__664250394.png"
+ ],
+ "fx_flamejet": [
+  "fx_flamejet__1774090296.png"
+ ],
+ "bg_highway": [
+  {
+   "file": "bg_highway__1664605807.png",
+   "crop": [
+    129,
+    775
+   ]
+  }
+ ],
+ "bg_dock": [
+  "bg_dock__1066002055.png"
+ ],
+ "bg_chemical": [
+  "bg_chemical__1301553778.png"
+ ],
+ "bg_ruins": [
+  {
+   "file": "bg_ruins__258151918.png",
+   "crop": [
+    143,
+    783
+   ]
+  }
+ ],
+ "prop_chem_drum": [
+  "prop_chem_drum__1743925336.png"
+ ],
+ "fx_rail": [
+  "fx_rail__1118915279.png"
+ ],
+ "base_floor": [
+  "base_floor__88007815.png"
+ ],
+ "ui_map_farm": [
+  "ui_map_farm__755616661.png"
+ ],
+ "ui_map_highway": [
+  "ui_map_highway__991851906.png"
+ ],
+ "ui_map_port": [
+  "ui_map_port__824114600.png"
+ ],
+ "ui_map_chem": [
+  "ui_map_chem__441184262.png"
+ ],
+ "ui_map_city": [
+  "ui_map_city__1399324199.png"
+ ],
+ "ui_bg_base": [
+  "ui_bg_base__1367568049.png"
+ ],
+ "hero_gatling": [
+  "hero_gatling__1775938687.png"
+ ],
+ "ui_res_coin": [
+  "ui_res_coin__161149068.png"
+ ],
+ "ui_res_chip": [
+  "ui_res_chip__1357104570.png"
+ ],
+ "ui_res_parts": [
+  "ui_res_parts__1880981816.png"
+ ],
+ "ui_res_fuel": [
+  "ui_res_fuel__893394683.png"
+ ],
+ "ui_res_ticket": [
+  "ui_res_ticket__1259230012.png"
+ ],
+ "ui_res_power": [
+  "ui_res_power__951253016.png"
+ ],
+ "ui_sk_lance": [
+  "ui_sk_lance__780890113.png"
+ ],
+ "ui_sk_air": [
+  "ui_sk_air__2050604509.png"
+ ],
+ "ui_sk_thermo": [
+  "ui_sk_thermo__1961552326.png"
+ ],
+ "ui_sk_ice": [
+  "ui_sk_ice__1215309630.png"
+ ],
+ "ui_sk_drone": [
+  "ui_sk_drone__591173390.png"
+ ],
+ "ui_sk_repair": [
+  "ui_sk_repair__1676784499.png"
+ ],
+ "ui_sk_coin": [
+  "ui_sk_coin__1034192802.png"
+ ],
+ "ui_g_helmet": [
+  "ui_g_helmet__1833571246.png"
+ ],
+ "ui_g_armor": [
+  "ui_g_armor__132736545.png"
+ ],
+ "ui_g_gloves": [
+  "ui_g_gloves__1796608040.png"
+ ],
+ "ui_g_legs": [
+  "ui_g_legs__1272191951.png"
+ ],
+ "ui_g_boots": [
+  "ui_g_boots__1158589190.png"
+ ],
+ "ui_g_pack": [
+  "ui_g_pack__677593061.png"
+ ],
+ "ui_s_medkit": [
+  "ui_s_medkit__1483607777.png"
+ ],
+ "ui_s_terminal": [
+  "ui_s_terminal__1371687440.png"
+ ],
+ "ui_s_airdrop": [
+  "ui_s_airdrop__2112666905.png"
+ ],
+ "ui_s_lucky": [
+  "ui_s_lucky__168090147.png"
+ ],
+ "ui_s_ammo": [
+  "ui_s_ammo__54719251.png"
+ ],
+ "ui_r_dmg": [
+  "ui_r_dmg__767106482.png"
+ ],
+ "ui_r_crit": [
+  "ui_r_crit__974608769.png"
+ ],
+ "ui_r_ball": [
+  "ui_r_ball__19409981.png"
+ ],
+ "ui_r_elec": [
+  "ui_r_elec__1528719771.png"
+ ],
+ "ui_r_fire": [
+  "ui_r_fire__1647012940.png"
+ ],
+ "ui_r_boom": [
+  "ui_r_boom__1299576412.png"
+ ],
+ "ui_r_ice": [
+  "ui_r_ice__1674434043.png"
+ ],
+ "ui_r_laser": [
+  "ui_r_laser__1016793836.png"
+ ],
+ "ui_r_luck": [
+  "ui_r_luck__1078387358.png"
+ ],
+ "ui_r_xp": [
+  "ui_r_xp__368229770.png"
+ ],
+ "ui_r_reroll": [
+  "ui_r_reroll__1290741563.png"
+ ],
+ "ui_r_start": [
+  "ui_r_start__1590338946.png"
+ ],
+ "ui_r_slot": [
+  "ui_r_slot__975398594.png"
+ ],
+ "ui_d_wall": [
+  "ui_d_wall__492967633.png"
+ ],
+ "ui_d_armor": [
+  "ui_d_armor__843951926.png"
+ ],
+ "ui_d_regen": [
+  "ui_d_regen__541185424.png"
+ ],
+ "ui_d_turret": [
+  "ui_d_turret__1941988938.png"
+ ],
+ "ui_d_mine": [
+  "ui_d_mine__1197298477.png"
+ ],
+ "ui_box": [
+  "ui_box__760194984.png"
+ ],
+ "ui_badge": [
+  "ui_badge__1102469647.png"
+ ],
+ "ui_w_rifle": [
+  "ui_w_rifle__2045736019.png"
+ ],
+ "ui_w_shotgun": [
+  "ui_w_shotgun__1098163232.png"
+ ],
+ "ui_w_sniper": [
+  "ui_w_sniper__1534481329.png"
+ ],
+ "ui_w_flamer": [
+  "ui_w_flamer__1993900277.png"
+ ],
+ "ui_w_railgun": [
+  "ui_w_railgun__88119832.png"
+ ],
+ "ui_v_apc": [
+  "ui_v_apc__406119261.png"
+ ],
+ "ui_v_heli": [
+  "ui_v_heli__1440599855.png"
+ ],
+ "ui_v_tank": [
+  "ui_v_tank__1596883347.png"
+ ],
+ "ui_w_gatling": [
+  "ui_w_gatling__1401938379.png"
  ]
 }

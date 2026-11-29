@@ -6,6 +6,7 @@
 picks.json：
   {"z_dog": ["z_dog__123.png"],
    "bg_plain": [{"file": "bg_plain__456.png", "crop": [180, 716]}],   # crop = 保留的 x 范围（原图像素）
+   "hero_sniper": [{"file": "hero_sniper__789.png", "flip": true}],     # flip = 先左右镜像
    "fx_fireball": ["a.png", "b.png", "c.png"]}
   原图在 <原图目录> 下按文件名递归查找。
 
@@ -100,16 +101,24 @@ def fit(img, px):
 
 
 # ---------------------------------------------------------------- 单张处理
-def process(it, src, crop=None):
+def process(it, src, crop=None, flip=False):
     post = it['post']
     px = it['px']
     img = Image.open(src)
+    if flip:                            # 左右镜像（例如英雄枪口朝左的图）
+        img = img.transpose(Image.FLIP_LEFT_RIGHT)
     if crop:
         img = img.crop((crop[0], 0, crop[1], img.height))
     trim = not isinstance(px, list)
 
-    if 'cutout' in post:
-        a = defringe_white(to_f(rembg_cut(img), 'RGBA'))
+    if 'cutout' in post or 'keywhite' in post:
+        if 'keywhite' in post:            # 白底按颜色抠：和纯白差得多的算不透明（rembg 把浅色主体抠掉时用）
+            rgb = to_f(img, 'RGB')
+            d = (1.0 - rgb).max(axis=-1)
+            alpha = np.clip((d - 0.06) / 0.12, 0, 1)[..., None]
+            a = defringe_white(np.concatenate([rgb, alpha], -1))
+        else:
+            a = defringe_white(to_f(rembg_cut(img), 'RGBA'))
         if 'tile_h' in post:          # 横条：上下裁到内容，左右做无缝
             rows = np.nonzero(a[..., 3].max(axis=1) > 0.04)[0]
             if len(rows):
@@ -203,7 +212,7 @@ def main():
                 errors.append(f"{iid}: 找不到 {p['file']}")
                 continue
             name = iid if len(lst) == 1 else f'{iid}_{k + 1}'
-            im = process(it, src, p.get('crop'))
+            im = process(it, src, p.get('crop'), p.get('flip', False))
             im.save(out / f'{name}.webp', 'WEBP', quality=90, method=6)
             results.append((name, im, it))
             print(f'{name}.webp  {im.width}x{im.height}', flush=True)

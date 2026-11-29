@@ -50,6 +50,9 @@
     ruins: ['prop_car_a', 'prop_car_b', 'prop_barrier', 'prop_rocks', 'prop_rocks', 'prop_crates', 'prop_tires', 'prop_deadtree', 'prop_drum'],
   };
   PROPS.fog = PROPS.night = PROPS.rain = PROPS.plain;
+  // 贴花染色：血迹压暗，冰霜偏蓝（原图太亮，浅色路面上像白斑）
+  const BLOOD = { a: 0.6, tint: ['#3a0505', 0.4] };
+  const FROST = ['#9fd4ff', 0.55];
   const DECAL_LIFE = { dc_blood: 9, dc_scorch: 10, dc_crater: 14, dc_frost: 3.5, dc_corpse: 6 };
 
   function deathKind(t) {
@@ -108,14 +111,18 @@
     let G = null, lastT = 0, dt = 0;
     let AS = new WeakMap(), seen = new WeakSet();
     let decals = [], parts = [], bursts = [], pickups = [], addFx = [];
-    let lastShots = 0, lastLevel = 1, heroRot = 0, sparksLeft = 0, lastWall = 0, lowWarned = false, apcRun = false;
+    const padCd = {}, padFire = {};
+    let tankShotT = -9;
+    let lastShots = 0, lastLevel = 1, sparksLeft = 0, lastWall = 0, lowWarned = false, apcRun = false;
     let S = null;   // 音效（ZD_AUDIO），没开就是 null
     const snd = (n, k) => { if (S) S.play(n, k); };
     const SHOT = { rifle: 'shot_rifle', shotgun: 'shot_shotgun', sniper: 'shot_sniper', gatling: 'shot_gatling', railgun: 'shot_rail' };
     function reset(g) {
       G = g; lastT = g.time; AS = new WeakMap(); seen = new WeakSet();
       decals = []; parts = []; bursts = []; pickups = [];
-      lastShots = g.shots || 0; lastLevel = g.level; heroRot = 0; lastWall = g.wallHp; lowWarned = false; apcRun = false;
+      for (const k in padCd) delete padCd[k];
+      for (const k in padFire) delete padFire[k];
+      lastShots = g.shots || 0; lastLevel = g.level; lastWall = g.wallHp; lowWarned = false; apcRun = false;
       for (const k in g.fx) for (const o of g.fx[k]) seen.add(o);
       g.dead.length = 0;
     }
@@ -303,16 +310,16 @@
       const big = e.elite || e.boss;
       if (kind === 'shot') {
         part('fx_bloodmist', e.uid, e.x, cy, { s0: H * 0.4, s1: H * 0.9, T: 0.35, rot: Math.random() * TAU });
-        decal('dc_blood', e.x, e.y + e.r * 0.6, H * 0.42, { a: 0.7 });
+        decal('dc_blood', e.x, e.y + e.r * 0.6, H * 0.42, BLOOD);
         if (!e.fly && e.def !== ENEMIES.dog && (big || Math.random() < 0.35)) decal('dc_corpse', e.x, e.y + e.r * 0.3, H * 0.95, { delay: 0.95, rot: (Math.random() - 0.5) * 0.8 });
       } else if (kind === 'blast') {
-        decal('dc_blood', e.x, e.y + e.r * 0.6, H * 0.5, { a: 0.7 });
+        decal('dc_blood', e.x, e.y + e.r * 0.6, H * 0.5, BLOOD);
         for (let i = 0; i < (big ? 5 : 2); i++) {
           part('fx_gib', (Math.random() * 4) | 0, e.x, e.y + e.r, { z: H * 0.5, vx: (Math.random() - 0.5) * 260, vy: (Math.random() - 0.5) * 80, vz: 160 + Math.random() * 220, g: 900, vr: (Math.random() - 0.5) * 14, s0: 16, s1: 16, T: 1.1 });
         }
       } else if (kind === 'ice') {
         for (let i = 0; i < 3; i++) part('fx_iceshard', i, e.x + (Math.random() - 0.5) * e.r, cy, { vx: (Math.random() - 0.5) * 120, vy: -40 - Math.random() * 60, s0: H * 0.3, s1: H * 0.45, T: 0.45, add: true, rot: (Math.random() - 0.5) * 1.2 });
-        decal('dc_frost', e.x, e.y + e.r * 0.5, H * 0.8, { T: 2.5 });
+        decal('dc_frost', e.x, e.y + e.r * 0.5, H * 0.6, { T: 2.5, a: 0.4, tint: FROST });
       } else {
         part('fx_ash', 0, e.x, cy, { vy: -30, s0: H * 0.5, s1: H * 1.1, T: 1.1, a: 0.8, tint: ['#3a3430', 0.6] });
       }
@@ -338,7 +345,7 @@
       }
     }
     function onIce(o) {
-      decal('dc_frost', o.x, o.y, o.r * 2, { T: 3.5, a: 0.8 });
+      decal('dc_frost', o.x, o.y, o.r * 1.7, { T: 3.5, a: 0.45, tint: FROST });
       for (let i = 0; i < 4; i++) {
         const a = Math.random() * TAU;
         part('fx_iceshard', i, o.x + Math.cos(a) * o.r * 0.4, o.y + Math.sin(a) * o.r * 0.3, { vx: Math.cos(a) * 120, vy: Math.sin(a) * 60 - 30, s0: 26, s1: 40, T: 0.5, add: true, rot: a + Math.PI / 2 });
@@ -365,7 +372,7 @@
         snd(o.c === '#c8ff7a' ? 'laser' : o.c === '#8cc8ff' ? 'chain' : o.c === '#e0b070' ? 'spit' : o.c === '#ffe27a' ? 'heli_gun' : 'laser');
       }
       for (const o of F.planes) if (!seen.has(o)) { seen.add(o); snd('jet'); }
-      for (const o of F.shells) if (!seen.has(o)) { seen.add(o); snd(o.kind === 'tank' ? 'cannon' : 'launch'); }
+      for (const o of F.shells) if (!seen.has(o)) { seen.add(o); snd(o.kind === 'tank' ? 'cannon' : 'launch'); if (o.kind === 'tank') tankShotT = g.time; }
       if (g.level > lastLevel) { part('fx_levelup', 0, g.heroX, g.heroY - 40, { s0: 80, s1: 320, T: 0.7, add: true }); lastLevel = g.level; snd('levelup'); if (S) S.vibe(15); }
       // 城墙挨打：声音 + 大伤害时震动
       if (g.wallHp < lastWall - 0.01) {
@@ -381,12 +388,10 @@
         S.loop('heli', !!(V && V.id === 'heli' && V.active > 0));
       }
       if (V && V.id === 'apc') { if (V.run && !apcRun) snd('engine'); apcRun = !!V.run; }
+      heroStep(g);
       if (g.shots !== lastShots) {
-        const k = g.weapon.kind;
         snd(SHOT[g.weaponId] || 'shot_rifle');
-        if (k === 'bullet' && Math.random() < (g.weaponId === 'gatling' ? 0.35 : 1)) {
-          part('drop_casing', 0, g.heroX + 18, g.heroY, { z: 40, vx: 90 + Math.random() * 80, vy: 10 + Math.random() * 30, vz: 140 + Math.random() * 80, g: 900, vr: 18, s0: 9, s1: 9, T: 0.55 });
-        }
+        heroFire(g);
         lastShots = g.shots;
       }
       if (g.terrain === 'rain' && dt > 0) {
@@ -490,7 +495,7 @@
       for (const d of decals) {
         const t = d.t - d.delay;
         if (t < 0) continue;
-        const im = A.img(d.id, d.k);
+        const im = d.tint ? A.tinted(d.id, d.k, d.tint[0], d.tint[1]) : A.img(d.id, d.k);
         if (!im) continue;
         const fin = Math.min(1, t / 0.25), fout = Math.min(1, (d.T - t) / 1.5);
         ctx.globalAlpha = d.a * fin * Math.max(0, fout);
@@ -700,13 +705,19 @@
     // ---------------------------------------------------------------- 子弹、弹体、爆炸、电、激光
     function drawBullets(g) {
       const tr = A.img('fx_tracer');
+      const mz = muzzleOf(g), ox = g.heroX, oy = g.heroY - 30, mdx = mz[0] - ox, mdy = mz[1] - oy;
       if (tr) {
         ctx.globalCompositeOperation = 'lighter';
         for (const b of g.bullets) {
           const sp = Math.hypot(b.vx, b.vy) || 1, rot = Math.atan2(b.vy, b.vx) + Math.PI / 2;
+          let bx = b.x, by = b.y;
+          if (b.primary) {
+            const d = Math.hypot(b.x - ox, b.y - oy);
+            if (d < 260) { const f = 1 - d / 260; bx += mdx * f; by += mdy * f; }
+          }
           const L = b.primary ? (b.big ? 70 : 44) : 30, w = b.primary ? (b.big ? 16 : 10) : 8;
           ctx.globalAlpha = b.primary ? 1 : 0.8;
-          rimg(tr, b.x - b.vx / sp * L * 0.3, b.y - b.vy / sp * L * 0.3, w, L, rot, 0.5, 0.5);
+          rimg(tr, bx - b.vx / sp * L * 0.3, by - b.vy / sp * L * 0.3, w, L, rot, 0.5, 0.5);
         }
         ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; base();
       } else {
@@ -1016,10 +1027,15 @@
       if (!V) return;
       const p = g.vehiclePos();
       if (V.id === 'tank') {
-        const hull = A.img('v_tank_hull'), tur = A.img('v_tank_turret');
-        if (hull && tur) {
-          const [w, h] = fit(hull, 80); img(hull, p.x, p.y, w, h, 0.5, 0.5);
-          const [tw, th] = fit(tur, 76); rimg(tur, p.x, p.y, tw, th, V.aim + Math.PI / 2, 0.5, 0.68); base();
+        const tank = A.img('v_tank');
+        if (tank) {
+          // 整车原地转向目标（炮管朝上的图，绕车身中心转），开炮时往后一顿
+          const kick = Math.max(0, 1 - (G.time - (tankShotT || -9)) / 0.25);
+          const [w, h] = fit(tank, 110), bx = p.x - Math.cos(V.aim) * kick * 6, by = p.y - Math.sin(V.aim) * kick * 6;
+          ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(p.x + 4, p.y + 10, 36, 22, 0, 0, TAU); ctx.fill();
+          rimg(tank, bx, by, w, h, V.aim + Math.PI / 2, 0.5, 0.65); base();
+          const mz = A.img('fx_muzzle', 1);
+          if (mz && kick > 0.6) { add(mz, bx + Math.cos(V.aim) * h * 0.66, by + Math.sin(V.aim) * h * 0.66, 50, 50, V.aim, kick); flushAdd(); }
         } else {
           ctx.fillStyle = '#2a2f24'; ctx.fillRect(p.x - 34, p.y - 26, 68, 52);
           ctx.fillStyle = '#5d6b4a'; ctx.fillRect(p.x - 28, p.y - 22, 56, 44);
@@ -1055,26 +1071,89 @@
       return (A.has(id) && A.rig(id)) || A.rig('hero');
     }
     // 英雄脚底、缩放、旋转、枪口位置
-    function heroGeom(g) {
+    // 英雄：上半身绕腰转向目标，目标在左边时整张镜像（换手），开枪有后坐、枪口火、抛壳
+    // 各主武器的后坐：amp 冲量，tau 回位时间常数，pump 二段（霰弹枪上膛），jitter 持续抖动（像素），smoke 枪口烟
+    const KICK = {
+      rifle: { amp: 0.8, tau: 0.06 }, shotgun: { amp: 1.5, tau: 0.12, pump: 0.32, smoke: 1 }, sniper: { amp: 1.9, tau: 0.2, smoke: 1 },
+      gatling: { amp: 0.3, tau: 0.05, jitter: 1.6 }, flamer: { amp: 0, tau: 0.1 }, railgun: { amp: 2, tau: 0.18, smoke: 1 },
+    };
+    const HS = { flip: 1, sx: 1, rot: 0, recoil: 0, pumpAt: -1, geo: null };
+    function heroRig(g) {
+      const id = HERO_ART[g.weaponId] || 'hero';
+      return (A.has(id) && A.rig(id)) || A.rig('hero');
+    }
+    // 枪的自然朝向（贴图里腰 → 枪口，和竖直方向的夹角）
+    function gunBase(b) {
+      const p = b.def.pivot || {}, w = p.waist || [0.5, 0.56], m = p.muzzle || [0.5, 0.02];
+      return Math.atan2((m[0] - w[0]) * b.W, (w[1] - m[1]) * b.H);
+    }
+    function heroStep(g) {
       const b = heroRig(g);
-      if (!b) return null;
-      const H = b.def.draw, sc = H / b.H, fx = g.heroX, fy = g.heroY + 38;
-      const mz = (b.def.pivot && b.def.pivot.muzzle) || [0.5, 0.02];   // 枪口位置，rig-editor 里拖「枪口」点调
-      const lx = (mz[0] - 0.5) * b.W * sc, ly = -(1 - mz[1]) * b.H * sc;
-      const c = Math.cos(heroRot), s = Math.sin(heroRot);
-      return { b, sc, fx, fy, mx: fx + lx * c - ly * s, my: fy + lx * s + ly * c };
+      if (!b) { HS.geo = null; return; }
+      if (G !== HS.g) Object.assign(HS, { g: G, flip: 1, sx: 1, rot: 0, recoil: 0, pumpAt: -1 });
+      // 瞄准角：0 = 正上方，向右为正
+      const ox = g.heroX, oy = g.heroY - 30;
+      let th = 0;
+      if (g.flameT > 0 && g.weapon.kind === 'flame') th = g.flameAng + Math.PI / 2;
+      else if (g.time - g.shotT < 0.4 && g.aimAng !== undefined) th = g.aimAng + Math.PI / 2;
+      else if (g.front) th = Math.atan2(g.front.x - ox, oy - g.front.y);
+      th = Math.max(-75 * DEG, Math.min(75 * DEG, th));
+      const base = gunBase(b);
+      // 换手：目标在另一侧超过 15° 且持续 0.5 秒才翻，免得来回翻
+      const other = (HS.flip > 0 && th < -15 * DEG) || (HS.flip < 0 && th > 15 * DEG);
+      HS.otherT = other ? (HS.otherT || 0) + dt : 0;
+      if (HS.otherT > 0.5) { HS.flip = -HS.flip; HS.otherT = 0; }
+      const want = Math.max(-45 * DEG, Math.min(40 * DEG, HS.flip * th - base));
+      HS.rot += (want - HS.rot) * Math.min(1, dt * 16);
+      HS.sx += Math.max(-dt / 0.12, Math.min(dt / 0.12, HS.flip - HS.sx)) * 2;   // 翻面：0.12 秒压扁再展开
+      const K = KICK[g.weaponId] || KICK.rifle;
+      HS.recoil *= Math.exp(-dt / K.tau);
+      if (HS.pumpAt > 0 && g.time >= HS.pumpAt) { HS.pumpAt = -1; HS.recoil += 0.45; }
+      let jitter = 0;
+      if (K.jitter && g.time - g.shotT < 0.15) jitter = K.jitter;
+      if (g.weapon.kind === 'flame' && g.flameT > 0) jitter = 1.2;
+      const T = RIG.pose(b, { aim: HS.rot, recoil: Math.min(1.6, HS.recoil), breath: g.time, jitter });
+      const sc = b.def.draw / b.H, fx = g.heroX, fy = g.heroY + 50;
+      const toWorld = (p) => [fx + (p[0] - b.W / 2) * sc * HS.sx, fy + (p[1] - b.H) * sc];
+      const mzp = (b.def.pivot && b.def.pivot.muzzle) || [0.5, 0.02];
+      const wp = (b.def.pivot && b.def.pivot.waist) || [0.5, 0.56];
+      const m = toWorld(RIG.pointOf(b, T, 'upper', mzp[0], mzp[1]));
+      const port = toWorld(RIG.pointOf(b, T, 'upper', wp[0] + (mzp[0] - wp[0]) * 0.45, wp[1] + (mzp[1] - wp[1]) * 0.45));
+      const ang = HS.sx >= 0 ? base + T.upper.r + T.root.r : -(base + T.upper.r + T.root.r);
+      HS.geo = { b, T, sc, fx, fy, mx: m[0], my: m[1], px: port[0], py: port[1], dir: ang - Math.PI / 2 };
+    }
+    function heroFire(g) {
+      const K = KICK[g.weaponId] || KICK.rifle, h = HS.geo;
+      HS.recoil = Math.min(1.6, HS.recoil + K.amp);
+      if (K.pump) HS.pumpAt = g.time + K.pump;
+      if (!h) return;
+      const k = g.weapon.kind;
+      // 抛壳：从抛壳窗往枪的右侧（镜像时左侧）飞
+      if (k === 'bullet' && Math.random() < (g.weaponId === 'gatling' ? 0.35 : 1)) {
+        const side = h.dir + Math.PI / 2 * (HS.sx >= 0 ? 1 : -1);
+        const sp = 90 + Math.random() * 70;
+        part('drop_casing', 0, h.px, h.py + 40, { z: 40, vx: Math.cos(side) * sp, vy: Math.sin(side) * sp * 0.4 + 20, vz: 150 + Math.random() * 80, g: 900, vr: 18, s0: 9, s1: 9, T: 0.55 });
+      }
+      if (K.smoke) part('fx_smoke', g.shots, h.mx + Math.cos(h.dir) * 14, h.my + Math.sin(h.dir) * 14, { vx: Math.cos(h.dir) * 30, vy: Math.sin(h.dir) * 30 - 15, s0: 20, s1: 60, T: 0.7, a: 0.45, tint: ['#9a9590', 0.5], rot: Math.random() * TAU });
     }
     function muzzleOf(g) {
-      const h = heroGeom(g);
+      const h = HS.geo;
       return h ? [h.mx, h.my] : [g.heroX, g.heroY - 30];
     }
 
     function drawWall(g) {
       const y = g.wallY, H = view.H, hp = g.wallHp / g.wallMax;
-      const im = A.img(hp > 0.5 ? 'wall_ok' : 'wall_damaged');
+      const im = A.img(hp > 0.5 ? 'wall_ok' : hp > 0.25 ? 'wall_damaged' : 'wall_critical') || A.img(hp > 0.5 ? 'wall_ok' : 'wall_damaged');
       // 墙后地面
       const fl = A.img('base_floor');
-      if (fl) { const th = fl.naturalHeight * W / fl.naturalWidth; for (let yy = y + 60; yy < H; yy += th) ctx.drawImage(fl, 0, yy, W, th + 1); }
+      if (fl) {
+        const th = fl.naturalHeight * W / fl.naturalWidth;
+        for (let yy = y + 60; yy < H; yy += th) ctx.drawImage(fl, 0, yy, W, th + 1);
+        // 压暗，HUD 文字和英雄才看得清
+        const gr = ctx.createLinearGradient(0, y + 60, 0, H);
+        gr.addColorStop(0, 'rgba(10,12,14,0.55)'); gr.addColorStop(1, 'rgba(10,12,14,0.75)');
+        ctx.fillStyle = gr; ctx.fillRect(0, y + 60, W, H - y - 60);
+      }
       else {
         const gr = ctx.createLinearGradient(0, y + 84, 0, H);
         gr.addColorStop(0, '#2e3236'); gr.addColorStop(1, '#3d4246');
@@ -1084,10 +1163,8 @@
         const tw = im.naturalWidth / PX, th = im.naturalHeight / PX, top = y + 84 - th;
         ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, y + 84, W, 10);
         for (let x = 0; x < W; x += tw) ctx.drawImage(im, x, top, tw, th);
-        if (hp <= 0.25) {
-          ctx.fillStyle = 'rgba(25,8,4,0.35)'; ctx.fillRect(0, top, W, th);
-          const cr = A.img('wall_critical');
-          if (cr) for (let x = -tw * 0.37; x < W; x += tw) ctx.drawImage(cr, x, top, tw, th);
+        if (hp <= 0.25) {   // 濒危：压暗一点，残血时一闪一闪
+          ctx.fillStyle = `rgba(40,6,2,${0.18 + 0.12 * Math.sin(G.time * 6)})`; ctx.fillRect(0, top, W, th);
         }
       } else {
         ctx.fillStyle = '#5b6168'; ctx.fillRect(0, y, W, 84);
@@ -1108,10 +1185,14 @@
       const tb = A.img('u_turret_base'), tbar = A.img('u_turret_barrel');
       for (let i = 0; i < g.B.turrets; i++) {
         const x = g.turretX(i), ty = g.wallY + 8;
-        const a = g.front ? Math.atan2(g.front.y - ty, g.front.x - x) : -Math.PI / 2;
+        const a = g.turretAim[i] !== undefined ? g.turretAim[i] : -Math.PI / 2;
+        const kick = Math.max(0, 1 - (g.time - g.turretShotT) / 0.12);
         if (tb && tbar) {
           img(tb, x, ty, 40, 39, 0.5, 0.5);
-          const [w, h] = fit(tbar, 42); rimg(tbar, x, ty, w, h, a + Math.PI / 2, 0.5, 0.85); base();
+          const [w, h] = fit(tbar, 42), bx = x - Math.cos(a) * kick * 5, by = ty - Math.sin(a) * kick * 5;
+          rimg(tbar, bx, by, w, h, a + Math.PI / 2, 0.5, 0.85); base();
+          const mz = A.img('fx_muzzle', i + g.shots);
+          if (mz && kick > 0.5) add(mz, bx + Math.cos(a) * 38, by + Math.sin(a) * 38, 26, 26, a, kick);
           continue;
         }
         ctx.fillStyle = '#3b4148'; ctx.fillRect(x - 14, ty - 12, 28, 24);
@@ -1124,6 +1205,12 @@
         let ready = 1;
         if (g.cd[k] !== undefined) ready = 1 - Math.max(0, Math.min(1, g.cd[k] / g.S[k].cd));
         const pim = A.img('pad_' + k);
+        // 冷却突然变大 = 刚放完技能
+        if (g.cd[k] !== undefined) {
+          if (padCd[k] !== undefined && g.cd[k] > padCd[k] + 0.3) padFire[k] = g.time;
+          padCd[k] = g.cd[k];
+        }
+        const pulse = padFire[k] !== undefined ? Math.max(0, 1 - (g.time - padFire[k]) / 0.3) : 0;
         if (pim) {
           if (g.evolved(k)) {
             ctx.fillStyle = 'rgba(255,194,58,0.35)'; ctx.beginPath(); ctx.ellipse(x, g.padY + 22, 40, 14, 0, 0, TAU); ctx.fill();
@@ -1131,8 +1218,12 @@
           }
           const [w, h] = fit(pim, 76);
           ctx.globalAlpha = 0.55 + 0.45 * ready;
-          img(pim, x, g.padY + 26, w, h, 0.5, 1);
+          img(pim, x, g.padY + 26, w * (1 + 0.06 * pulse), h * (1 - 0.1 * pulse), 0.5, 1);
           ctx.globalAlpha = 1;
+          if (pulse > 0) {
+            const fl = A.img(k === 'lance' ? 'fx_spark_elec' : k === 'ice' ? 'fx_frostburst' : 'fx_muzzle', g.shots);
+            if (fl) add(fl, x, g.padY - 26, 60 * (1.2 - pulse * 0.4), 60 * (1.2 - pulse * 0.4), pulse * 3, pulse);
+          }
           if (ready < 1) {
             ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 6;
             ctx.beginPath(); ctx.arc(x, g.padY + 26, 9, 0, TAU); ctx.stroke();
@@ -1159,6 +1250,7 @@
         }
       });
       drawHero(g);
+      flushAdd();
       drawParked(g);
       // 无人机
       if (g.has('drone')) {
@@ -1177,34 +1269,35 @@
     }
 
     function drawHero(g) {
-      const t = g.front;
-      const ang = g.flameT > 0 && g.weapon.kind === 'flame' ? g.flameAng : t ? Math.atan2(t.y - (g.heroY - 30), t.x - g.heroX) : -Math.PI / 2;
-      const want = Math.max(-50 * DEG, Math.min(50 * DEG, ang + Math.PI / 2));
-      heroRot += (want - heroRot) * Math.min(1, dt * 14);
-      const h = heroGeom(g);
+      const h = HS.geo;
       if (!h) {
+        const t = g.front, ang = t ? Math.atan2(t.y - (g.heroY - 30), t.x - g.heroX) : -Math.PI / 2;
         ctx.fillStyle = '#3d6fb6'; ctx.beginPath(); ctx.arc(g.heroX, g.heroY, 28, 0, TAU); ctx.fill();
         ctx.strokeStyle = '#cfe0ff'; ctx.lineWidth = 3; ctx.stroke();
         ctx.strokeStyle = '#d9d9d9'; ctx.lineWidth = 10; ctx.lineCap = 'butt';
         ctx.beginPath(); ctx.moveTo(g.heroX, g.heroY); ctx.lineTo(g.heroX + Math.cos(ang) * 48, g.heroY + Math.sin(ang) * 48); ctx.stroke();
         return;
       }
-      const since = g.time - g.shotT;
       ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(h.fx, h.fy, 30, 10, 0, 0, TAU); ctx.fill();
-      ctx.save(); ctx.translate(h.fx, h.fy); ctx.rotate(heroRot);
-      RIG.draw(ctx, h.b, RIG.pose(h.b, { recoil: since < 0.1 ? 1 - since / 0.1 : 0 }), 0, 0, h.sc, {});
+      ctx.save(); ctx.translate(h.fx, h.fy); ctx.scale(Math.abs(HS.sx) < 0.08 ? 0.08 * Math.sign(HS.sx || 1) : HS.sx, 1);
+      RIG.draw(ctx, h.b, h.T, 0, 0, h.sc, {});
       ctx.restore();
+      const k = g.weapon.kind, since = g.time - g.shotT;
+      // 电磁炮蓄力：枪口电光越来越亮
+      if (k === 'rail' && g.front) {
+        const ch = 1 - Math.max(0, g.gunT) / g.S.gun.interval;
+        const im = A.img('fx_spark_elec', (g.time * 14) | 0);
+        if (im && ch > 0.35) add(im, h.mx, h.my, 18 + 34 * ch, 18 + 34 * ch, g.time * 9, (ch - 0.35) / 0.65);
+      }
       // 枪口火
-      const k = g.weapon.kind;
       if ((k === 'bullet' && since < 0.05) || (k === 'rail' && since < 0.12)) {
         const mz = A.img('fx_muzzle', g.shots);
         if (mz) {
-          const s = g.weaponId === 'gatling' ? 34 : g.weaponId === 'shotgun' ? 60 : k === 'rail' ? 70 : 46;
-          const dir = heroRot - Math.PI / 2;
-          add(mz, h.mx + Math.cos(dir) * s * 0.3, h.my + Math.sin(dir) * s * 0.3, s, s, g.shots * 1.3, 1);
-          flushAdd();
+          const s = g.weaponId === 'gatling' ? 34 : g.weaponId === 'shotgun' ? 64 : g.weaponId === 'sniper' ? 58 : k === 'rail' ? 70 : 46;
+          add(mz, h.mx + Math.cos(h.dir) * s * 0.32, h.my + Math.sin(h.dir) * s * 0.32, s, s, g.shots * 1.3, 1);
         }
       }
+      flushAdd();
     }
 
     function drawHud(g, info) {

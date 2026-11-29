@@ -10,14 +10,19 @@
     quad: ['legL', 'legR', 'torso', 'head'],
     winged: ['armL', 'armR', 'torso'],
     static: ['torso'],
+    shooter: ['legs', 'upper'],   // 英雄：腿不动，上半身（含枪）绕腰转向目标
   };
-  const PART_NAMES = ['head', 'torso', 'armL', 'armR', 'legL', 'legR'];
+  const PART_NAMES = ['head', 'torso', 'armL', 'armR', 'legL', 'legR', 'legs', 'upper'];
 
   // ---------------------------------------------------------------- 切件
   // 每个零件 = 若干矩形区域的并集（像素坐标）。四肢、头往躯干方向多带 pad 像素，转动时不露缝
   function regions(def, W, H) {
     const c = def.cut;
     const pad = Math.max(2, Math.round(H * 0.025));
+    if (def.type === 'shooter') {
+      const hip = c.hip * H;
+      return { upper: [[0, 0, W, hip + pad]], legs: [[0, hip - pad, W, H - hip + pad]] };
+    }
     const apad = Math.max(1, Math.round(W * 0.012));   // 手臂往躯干里只多带一点，抬手时不带出躯干边
     const neck = c.neck * H, sh = c.sh * H, hip = c.hip * H, ab = c.armBot * H;
     const tx0 = c.tx0 * W, tx1 = c.tx1 * W, sp = c.split * W;
@@ -34,6 +39,10 @@
 
   function pivotOf(def, name, W, H) {
     const p = def.pivot || {};
+    if (def.type === 'shooter' && (name === 'upper' || name === 'legs' || name === 'torso')) {
+      const w = p.waist || [0.5, def.cut.hip];
+      return [w[0] * W, w[1] * H];
+    }
     if (p[name]) return [p[name][0] * W, p[name][1] * H];
     if (name === 'torso') return [(def.cut.split || 0.5) * W, (def.cut.hip < 1 ? def.cut.hip : 0.6) * H];
     return [W / 2, H / 2];
@@ -134,6 +143,23 @@
       rt.r += 0.08 * st.hit * (st.hitSide || 1);
     }
     if (d.type === 'static' && st.recoil > 0) rt.y += (A.recoil || 0.04) * H * st.recoil;
+    if (d.type === 'shooter') {
+      // st: aim 上半身转角（弧度，0 = 朝正上方），recoil 0~1 后坐，breath 呼吸相位（秒），jitter 抖动像素
+      const U = T.upper, L = T.legs, aim = st.aim || 0, rc = st.recoil || 0, br = st.breath || 0;
+      if (U) {
+        U.r = aim;
+        // 后坐：沿枪的反方向（屏幕下方）退一点，肩膀往后仰（枪口上跳）
+        const k = (A.recoil || 0.04) * H * rc;
+        U.x = -Math.sin(aim) * k * 0.6; U.y = Math.cos(aim) * k;
+        U.r += -(A.kick || 4) * DEG * rc * (aim >= 0 ? 1 : -1) * 0.5;
+        U.sy = 1 - 0.03 * rc + 0.008 * Math.sin(br * 2.2);   // 呼吸起伏
+        U.sx = 1 + 0.01 * rc;
+        if (st.jitter) { U.x += (Math.random() - 0.5) * st.jitter; U.y += (Math.random() - 0.5) * st.jitter; }
+      }
+      if (L) { L.r = aim * 0.12; L.sx = 1 + 0.01 * rc; }
+      rt.r = aim * 0.05 + 0.012 * Math.sin(br * 0.9);        // 重心微微左右晃
+      rt.y = 0.004 * H * rc;
+    }
     return T;
   }
 
@@ -172,6 +198,19 @@
     if (opt.char > 0) { ctx.globalAlpha = a0 * opt.char; ctx.drawImage(p.char, x, y); }
     if (opt.flash > 0) { ctx.globalAlpha = a0 * opt.flash; ctx.drawImage(p.white, x, y); }
     ctx.globalAlpha = 1;
+  }
+
+  // 贴图里 (u, v) 比例的点，随零件 part 动之后在贴图坐标系（像素）里的位置；画的时候再按 draw() 的锚点换到世界坐标
+  function pointOf(b, T, part, u, v) {
+    const p = b.parts[part], t = T[part], rt = T.root;
+    let x = u * b.W, y = v * b.H;
+    if (p && t) {
+      const dx = (x - p.pv[0]) * t.sx, dy = (y - p.pv[1]) * t.sy, c = Math.cos(t.r), s = Math.sin(t.r);
+      x = p.pv[0] + t.x + dx * c - dy * s; y = p.pv[1] + t.y + dx * s + dy * c;
+    }
+    const hp = pivotOf(b.def, 'torso', b.W, b.H);
+    const dx = (x - hp[0]) * rt.sx, dy = (y - hp[1]) * rt.sy, c = Math.cos(rt.r), s = Math.sin(rt.r);
+    return [hp[0] + rt.x + dx * c - dy * s, hp[1] + rt.y + dx * s + dy * c];
   }
 
   // ---------------------------------------------------------------- 死亡：零件散开
@@ -241,5 +280,5 @@
     return k < 1;
   }
 
-  root.ZD_RIG = { build, pose, draw, burst, stepBurst, drawBurst, regions, ORDER, PART_NAMES };
+  root.ZD_RIG = { build, pose, draw, burst, stepBurst, drawBurst, regions, pointOf, ORDER, PART_NAMES };
 })(window);

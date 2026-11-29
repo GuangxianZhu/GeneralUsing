@@ -139,14 +139,15 @@ tools/power_check.js   战力公式和实测对比：SNAP=目录 node tools/prog
 tools/browser_test.py  无头浏览器全流程测试（playwright）
 rig-editor.html        角色切件编辑器：调切件线、关节点、动画参数，导出 assets/rigs.js
 js/rig.js              角色切件动画（游戏和编辑器共用）
-assets/                处理好的贴图（WebP）、index.js（贴图清单）、rigs.js（切件参数）
+assets/                战斗贴图（WebP）、index.js（贴图清单）、rigs.js（切件参数）
+assets/ui/             界面图（WebP）和 index.js
 art/manifest.json      贴图清单（生成脚本读它），规则见 设计-美术资源.md
 art/picks.json         每项选中的生成原图
 tools/art_list.js      校验贴图清单、打印统计：node tools/art_list.js [--md | --prompt <id>]
 tools/art_jobs.js      按清单出本地生图任务：node tools/art_jobs.js <目录> [--ids a,b] [--n 3]
 tools/art_post.py      挑中的原图 → 游戏贴图（抠图、去底、无缝、缩放）
 tools/rig_auto.py      自动估计角色切件线和英雄枪口，写 assets/rigs.js
-tools/asset_index.js   扫描 assets/ 生成 assets/index.js：node tools/asset_index.js（加减贴图后必须跑）
+tools/asset_index.js   扫描 assets/ 和 assets/ui/ 生成两份清单：node tools/asset_index.js（加减贴图后必须跑）
 ```
 
 ## 规则

@@ -37,6 +37,16 @@
 
   // ================= 基地 =================
   const PRODN = { coin: '金币', parts: '零件', fuel: '燃料', chips: '芯片', bp: '蓝图' };
+  // 界面图：assets/ui/<id>.webp（清单在 assets/ui/index.js）；没有这张图就显示文字
+  const UI_IMG = window.ZD_UI_ASSETS || {};
+  const uimg = id => UI_IMG[id] ? `assets/ui/${id}.webp` : '';
+  const ico = (id, alt, cls) => UI_IMG[id] ? `<img class="ico ${cls || ''}" src="assets/ui/${id}.webp" alt="${alt || ''}" title="${alt || ''}">` : (alt ? `<b>${alt}</b>` : '');
+  const RES_ICO = { coin: 'ui_res_coin', coins: 'ui_res_coin', chips: 'ui_res_chip', parts: 'ui_res_parts', fuel: 'ui_res_fuel', tickets: 'ui_res_ticket' };
+  const resTxt = (k, name) => RES_ICO[k] && UI_IMG[RES_ICO[k]] ? ico(RES_ICO[k], name, 'sm') : name;
+  const REGION_MAP = { farm: 'ui_map_farm', highway: 'ui_map_highway', port: 'ui_map_port', chem: 'ui_map_chem', city: 'ui_map_city' };
+  if (UI_IMG.ui_bg_base) { $('base').classList.add('bgimg'); $('base').style.setProperty('--bg', 'url(assets/ui/ui_bg_base.webp)'); }
+  // 图鉴头像：用战斗里的僵尸贴图
+  const PORTRAIT = { walker: 'z_walker_farmer', runner: 'z_runner', shield: 'z_shield', flyer: 'z_flyer', bloater: 'z_bloater', dog: 'z_dog', rammer: 'z_rammer', toxic: 'z_toxic', spitter: 'z_spitter', drowner: 'z_drowner' };
   const segBar = (cur, act, list) => '<div class="seg">' + list.map(([v, t, dot]) => `<button class="${cur === v ? '' : 'alt'}${dot ? ' dot' : ''}" data-act="${act}" data-v="${v}">${t}</button>`).join('') + '</div>';
   const achReady = () => M.ACH.some(a => !P.ach[a.id] && a.check(P));
   const fmtLeft = ms => { ms = Math.max(0, ms); const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000), s = Math.floor(ms % 60000 / 1000); return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`; };
@@ -51,9 +61,9 @@
 
   function renderBase() {
     const now = Date.now();
-    $('resLine').innerHTML = [['金币', P.coins], ['芯片', P.chips], ['零件', P.parts], ['燃料', P.fuel], ['补给券', P.tickets]]
-      .map(([k, v]) => `<span><b>${k}</b>${fmt(v)}</span>`).join('');
-    $('rPow').textContent = '战力 ' + fmt(myPower());
+    $('resLine').innerHTML = [['ui_res_coin', '金币', P.coins], ['ui_res_chip', '芯片', P.chips], ['ui_res_parts', '零件', P.parts], ['ui_res_fuel', '燃料', P.fuel], ['ui_res_ticket', '补给券', P.tickets]]
+      .map(([id, k, v]) => `<span>${ico(id, k)}${fmt(v)}</span>`).join('');
+    $('rPow').innerHTML = (UI_IMG.ui_res_power ? ico('ui_res_power', '战力') : '战力 ') + fmt(myPower());
     const d = M.dailyEnsure(P, now);
     const taskDot = d.tasks.some(t => !t.claimed && t.prog >= t.goal) || (!d.bonus && d.tasks.every(t => t.claimed)) || achReady();
     for (const t of $('tabs').children) {
@@ -122,7 +132,8 @@
       return `<button class="${r.idx === regionIdx ? '' : 'alt'}" data-act="region" data-r="${r.idx}" ${open ? '' : 'disabled'}>${r.name}${open ? '' : '🔒'}</button>`;
     }).join('') + '</div>';
     h += `<div class="muted" style="margin-bottom:8px">特色怪：${region.specialName}（${region.specialDesc}）</div>`;
-    h += `<div class="mapWrap">${mapSvg(region, now)}</div>`;
+    const bgm = uimg(REGION_MAP[region.id]);
+    h += `<div class="mapWrap${bgm ? ' img' : ''}"${bgm ? ` style="background-image:linear-gradient(rgba(10,12,10,0.35),rgba(10,12,10,0.45)),url(${bgm})"` : ''}>${mapSvg(region, now)}</div>`;
     h += nodeCard(M.NODES[selNode], !!run, now);
     h += abyssCard(!!run, now);
     if (M.canRebirth(P)) h += rebirthCard();
@@ -277,7 +288,7 @@
     if (full) cost = '已满级';
     else if (!reqOk) cost = '<span class="no">需要：' + Object.entries(def.req).map(([k, v]) => M.RESEARCH.find(r => r.id === k).name + ' Lv' + v).join('、') + '</span>';
     else cost = (c.chip ? `<span class="${P.chips < c.chip ? 'no' : ''}">芯片 ${fmt(c.chip)}</span> · ` : '') + `<span class="${P.coins < c.coin ? 'no' : ''}">金币 ${fmt(c.coin)}</span>`;
-    return `<div class="up"><div class="info"><div class="n">${def.name}<small>Lv ${lv} / ${def.max}</small></div>
+    return `<div class="up">${ico('ui_' + def.id, '', 'uico')}<div class="info"><div class="n">${def.name}<small>Lv ${lv} / ${def.max}</small></div>
       <div class="d">${def.max > 1 ? '每级：' : ''}${def.unit}</div><div class="c">${cost}</div></div>
       <button class="small" data-act="up" data-t="${table}" data-id="${def.id}" ${can ? '' : 'disabled'}>${full ? '满级' : '升级'}</button></div>`;
   }
@@ -308,7 +319,7 @@
       const d = WEAPONS[id], w = M.weaponState(P, id), un = M.weaponUnlocked(P, id), on = P.weapon === id || (!P.weapon && id === 'rifle');
       h += `<div class="card2" style="margin-top:8px;${on ? 'border-color:#ffd34a' : ''}"><div class="title">${d.name}${on ? ' <span class="tagE">出战中</span>' : ''}
         <span class="stars lv" style="color:#ffd34a;font-size:17px">${un ? '★'.repeat(w.star) + '<span class="off">' + '★'.repeat(M.WEAPON_STAR_MAX - w.star) + '</span>' : ''}</span></div>
-        <div class="muted">${d.desc}</div>`;
+        ${UI_IMG['ui_w_' + id] ? `<img class="wimg${un ? '' : ' lock'}" src="${uimg('ui_w_' + id)}" alt="">` : ''}<div class="muted">${d.desc}</div>`;
       if (!un) {
         const r = M.REGIONS.find(x => x.id === M.WEAPON_UNLOCK[id]);
         h += `<div class="kv2"><span>解锁</span><span class="no">打过${r.name} BOSS</span></div></div>`;
@@ -330,7 +341,7 @@
     for (const id of Object.keys(VEHICLES)) {
       const d = VEHICLES[id], v = P.garage[id], on = P.vehicle === id;
       h += `<div class="card2" style="margin-top:8px;${on ? 'border-color:#ffd34a' : ''}"><div class="title">${d.name}${on ? ' <span class="tagE">出战中</span>' : ''}${v ? `<span class="lv">Lv ${v.lv} / ${M.VEH_LV_MAX}</span>` : ''}</div>
-        <div class="muted">${d.desc}</div><div class="kv2"><span>冷却</span><span>${d.cd} 秒</span></div>`;
+        ${UI_IMG['ui_v_' + id] ? `<img class="wimg vimg${v ? '' : ' lock'}" src="${uimg('ui_v_' + id)}" alt="">` : ''}<div class="muted">${d.desc}</div><div class="kv2"><span>冷却</span><span>${d.cd} 秒</span></div>`;
       if (!v) {
         const c = M.VEH_BUILD[id];
         h += `<div class="btnRow"><button data-act="vBuild" data-id="${id}" ${P.parts >= c.parts && P.coins >= c.coin ? '' : 'disabled'}>建造<small>${costSpan(P.parts, c.parts, '零件')} · ${costSpan(P.coins, c.coin, '金币')}</small></button></div></div>`;
@@ -349,14 +360,14 @@
     for (const s of M.SLOTS) {
       const it = M.itemById(P, P.equip[s.k]);
       h += `<div class="slot" data-act="${it ? 'item' : ''}" data-id="${it ? it.id : ''}" style="border-color:${it ? rarColor(it.rar) : '#30353b'}">
-        <div class="s">${s.name}</div>${it ? `<div class="nm" style="color:${rarColor(it.rar)}">${esc(itemName(it))}</div><div class="m">${M.mainText(it)}</div>` : '<div class="m" style="margin-top:8px">空</div>'}</div>`;
+        ${ico('ui_g_' + s.k, '', 'sico' + (it ? '' : ' off'))}<div class="s">${s.name}</div>${it ? `<div class="nm" style="color:${rarColor(it.rar)}">${esc(itemName(it))}</div><div class="m">${M.mainText(it)}</div>` : '<div class="m" style="margin-top:8px">空</div>'}</div>`;
     }
     h += '</div>';
     h += `<div class="btnRow"><button data-act="autoEquip">一键穿最好的</button><button class="alt" data-act="merge">一键合成</button><button class="alt" data-act="salvageLow">拆解白绿</button></div>`;
     h += `<div class="muted">背包 ${P.bag.length} / ${M.BAG_MAX}。3 件同品质（未装备）合成 1 件高一档的。背包满了新掉的装备直接拆成金币。</div>`;
     const list = P.bag.slice().sort((a, b) => b.rar - a.rar || M.itemScore(b) - M.itemScore(a));
     h += '<div class="bag">' + (list.length ? list.map(it => `<div class="it" data-act="item" data-id="${it.id}">
-      <span class="dot" style="background:${rarColor(it.rar)}"></span><span class="nm" style="color:${rarColor(it.rar)}">${esc(itemName(it))}</span>
+      ${UI_IMG['ui_g_' + it.slot] ? `<img class="bico" src="${uimg('ui_g_' + it.slot)}" style="border-color:${rarColor(it.rar)}" alt="">` : `<span class="dot" style="background:${rarColor(it.rar)}"></span>`}<span class="nm" style="color:${rarColor(it.rar)}">${esc(itemName(it))}</span>
       ${M.isEquipped(P, it) ? '<span class="tagE">已装备</span>' : ''}${it.isNew ? '<span class="tagN">新</span>' : ''}
       <span class="m">${M.mainText(it)}<br>${it.aff.length} 条词条</span></div>`).join('') : '<div class="muted" style="padding:12px 0">还没有装备。打据点、杀精英、开补给箱会掉。</div>') + '</div>';
     return h;
@@ -371,7 +382,8 @@
     const alt = Object.assign({}, P, { equip: Object.assign({}, P.equip, { [it.slot]: it.id }) });
     const pwIf = M.power(M.bonus(alt));
     const ec = M.enhCost(it);
-    let h = `<div class="big" style="color:${rarColor(it.rar)};font-size:24px">${esc(itemName(it))}</div>`;
+    let h = (UI_IMG['ui_g_' + it.slot] ? `<img class="bigico" src="${uimg('ui_g_' + it.slot)}" style="border-color:${rarColor(it.rar)}" alt="">` : '') +
+      `<div class="big" style="color:${rarColor(it.rar)};font-size:24px">${esc(itemName(it))}</div>`;
     h += `<div class="kv2"><span>主属性</span><span>${M.mainText(it)}</span></div>`;
     for (const a of it.aff) {
       const ex = a.k.indexOf('ex_') === 0;
@@ -414,12 +426,12 @@
     let h = '<h3 style="margin-top:0">补给站</h3><div class="muted">出战前在据点详情里选，最多带 2 种，开局时消耗。零件来自工厂类前哨、补给箱。</div>';
     for (const s of M.SUPPLIES) {
       const can = P.parts >= s.parts && P.coins >= s.coin;
-      h += `<div class="up"><div class="info"><div class="n">${s.name}<small>库存 ${P.supplies[s.id] || 0}</small></div><div class="d">${s.text}</div>
+      h += `<div class="up">${ico('ui_s_' + s.id, '', 'uico')}<div class="info"><div class="n">${s.name}<small>库存 ${P.supplies[s.id] || 0}</small></div><div class="d">${s.text}</div>
         <div class="c"><span class="${P.parts < s.parts ? 'no' : ''}">零件 ${s.parts}</span> · <span class="${P.coins < s.coin ? 'no' : ''}">金币 ${fmt(s.coin)}</span></div></div>
         <button class="small" data-act="craft" data-id="${s.id}" ${can ? '' : 'disabled'}>制作</button></div>`;
     }
     const bx = P.box, free = M.boxFreeToday(P, now);
-    h += `<h3>补给箱</h3><div class="muted">掉装备、芯片、零件、燃料。补给券来自每日任务、BOSS 首通、守住反扑。</div>
+    h += `<h3>补给箱</h3>${UI_IMG.ui_box ? `<img class="boxImg" src="${uimg('ui_box')}" alt="">` : ''}<div class="muted">掉装备、芯片、零件、燃料。补给券来自每日任务、BOSS 首通、守住反扑。</div>
       <div class="kv2"><span>补给券</span><span>${P.tickets}（开一次 ${M.BOX_COST} 张）</span></div>
       <div class="kv2"><span>保底</span><span>再开 ${10 - bx.pity10} 次必出史诗以上，再开 ${40 - bx.pity40} 次必出传说</span></div>
       <div class="btnRow"><button data-act="boxFree" ${free ? '' : 'disabled'}>${free ? '今日免费开 1 次' : '今日免费已用'}</button></div>
@@ -431,7 +443,7 @@
   function boxLine(r) {
     if (r.kind === 'item') return r.items.length ? itemLine(r.item) : `<span>${esc(itemName(r.item))}</span><span>背包满，拆成 ${fmt(r.salvaged)} 金币</span>`;
     if (r.kind === 'bp') return `<span>蓝图 · ${WEAPONS[r.weapon].name}</span><span>+${r.amount}</span>`;
-    return `<span>${PRODN[r.kind]}</span><span>+${fmt(r.amount)}</span>`;
+    return `<span>${resTxt(r.kind, PRODN[r.kind])}</span><span>+${fmt(r.amount)}</span>`;
   }
 
   // ---------- 任务 ----------
@@ -448,7 +460,7 @@
     for (const a of M.ACH) {
       const done = !!P.ach[a.id], ok = a.check(P);
       const rw = [a.r.tickets ? '补给券 +' + a.r.tickets : '', a.r.chips ? '芯片 +' + a.r.chips : ''].filter(Boolean).join('、');
-      h += `<div class="up"><div class="info"><div class="n">${a.t}</div><div class="c">${rw}</div></div>
+      h += `<div class="up">${ico('ui_badge', '', 'uico' + (done ? '' : ok ? '' : ' off'))}<div class="info"><div class="n">${a.t}</div><div class="c">${rw}</div></div>
         <button class="small" data-act="claimAch" data-id="${a.id}" ${ok && !done ? '' : 'disabled'}>${done ? '已领' : ok ? '领取' : '未完成'}</button></div>`;
     }
     return h;
@@ -458,7 +470,8 @@
     let h = `<div class="muted">每种僵尸累计击杀 ${T.map(fmt).join(' / ')} 只，对它伤害永久 +${M.CODEX_VS.map(v => v * 100).join(' / ')}%。第一次拿到某个进化，芯片 +10。</div><h3>僵尸</h3>`;
     for (const k of Object.keys(ENEMIES)) {
       const e = ENEMIES[k], n = P.codex.kills[k] || 0, t = M.codexTier(n), goal = T[t];
-      h += `<div class="up"><div class="info"><div class="n"><span class="dot" style="display:inline-block;width:12px;height:12px;border-radius:6px;background:${n ? e.color : '#444'};margin-right:6px"></span>${n ? e.name : '？？？'}<small>${'★'.repeat(t)}${'☆'.repeat(T.length - t)}</small></div>
+      const pt = PORTRAIT[k] && window.ZD_ASSETS && window.ZD_ASSETS[PORTRAIT[k]] ? `<img class="uico face${n ? '' : ' off'}" src="assets/${PORTRAIT[k]}.webp" alt="">` : '';
+      h += `<div class="up">${pt}<div class="info"><div class="n">${pt ? '' : `<span class="dot" style="display:inline-block;width:12px;height:12px;border-radius:6px;background:${n ? e.color : '#444'};margin-right:6px"></span>`}${n ? e.name : '？？？'}<small>${'★'.repeat(t)}${'☆'.repeat(T.length - t)}</small></div>
         <div class="c">击杀 ${fmt(n)}${goal ? ' / ' + fmt(goal) : '（满）'}${t ? ' · 对它伤害 +' + M.CODEX_VS[t - 1] * 100 + '%' : ''}</div>
         ${goal ? `<div class="prog"><div style="width:${Math.min(100, n / goal * 100)}%"></div></div>` : ''}</div></div>`;
     }
@@ -679,6 +692,10 @@
     return `${rar} · ${game.cardLv[c.id] || 0} / ${c.def.max}`;
   }
 
+  function cardImg(c) {
+    const id = c.skill === 'gun' ? 'ui_w_' + game.weaponId : c.skill ? 'ui_sk_' + c.skill : c.id === 'repair' ? 'ui_sk_repair' : 'ui_sk_coin';
+    return uimg(id);
+  }
   function showCards() {
     cardsShown = true;
     const row = $('cardRow'); row.innerHTML = '';
@@ -690,7 +707,7 @@
       d.style.borderColor = R.color;
       d.innerHTML = `${c.learn ? '<div class="tag">新</div>' : c.evo ? '<div class="tag evo">进化</div>' : ''}
         <div class="name" style="background:${R.dark}">${c.name}</div>
-        <div class="icon" style="background:${sk ? sk.color : (c.id === 'repair' ? '#7fd17f' : '#ffd34a')};${c.evo ? 'border-color:#ffc23a;border-width:5px' : ''}">${sk ? (c.skill === 'gun' ? game.weapon.short : sk.short) : (c.id === 'repair' ? '修' : '金')}</div>
+        <div class="icon${cardImg(c) ? ' img' : ''}${cardImg(c) && c.skill === 'gun' ? ' wide' : ''}" style="${cardImg(c) ? `--ring:${sk ? sk.color : (c.id === 'repair' ? '#7fd17f' : '#ffd34a')}` : `background:${sk ? sk.color : (c.id === 'repair' ? '#7fd17f' : '#ffd34a')}`};${c.evo ? 'border-color:#ffc23a;border-width:5px' : ''}">${cardImg(c) ? `<img src="${cardImg(c)}" alt="">` : sk ? (c.skill === 'gun' ? game.weapon.short : sk.short) : (c.id === 'repair' ? '修' : '金')}</div>
         <div class="desc">${c.text}</div>
         <div class="lv">${cardLevelText(c)}</div>`;
       d.onclick = () => choose(i);

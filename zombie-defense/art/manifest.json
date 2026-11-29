@@ -12,7 +12,10 @@
     "tile": "Top-down game background texture, semi-realistic digital painting with visible painterly brush strokes and slightly muted colors. {subject} Seamless and tileable, seen from straight above with no perspective and no vanishing point, even lighting, no characters, no vehicles, no text, no watermark.",
     "tile_mono": "Seamless tileable grayscale texture for a mobile game, white and light grey shapes on black, evenly distributed over the whole image, soft edges, no text, no watermark.",
     "char": "Dark semi-realistic digital painting, game character concept art sprite, gritty survival horror mood. {subject} Realistic anatomy and proportions, realistic small eyes, detailed painterly brush strokes, muted desaturated colors, crisp dark edge outline for a clear silhouette. {view} Soft key light from the upper left. One figure only, full body, centered, entirely inside the frame with empty margin. Plain flat white background, no ground, no shadow, no text, no watermark.",
-    "ground": "Aerial drone photograph looking straight down, orthographic top-down view. {subject} Even overcast lighting, no perspective, all edges parallel, seamless vertical tiling, slightly desaturated colors, no people, no vehicles, no text, no watermark."
+    "ground": "Aerial drone photograph looking straight down, orthographic top-down view. {subject} Even overcast lighting, no perspective, all edges parallel, seamless vertical tiling, slightly desaturated colors, no people, no vehicles, no text, no watermark.",
+    "icon": "Dark semi-realistic digital painting, game item concept art, gritty survival mood. {subject} Realistic materials, worn and weathered surfaces, detailed painterly brush strokes, muted desaturated colors with one strong accent, crisp dark edge outline for a clear silhouette. {view} Soft key light from the upper left. One object only, centered, filling most of the frame with a small empty margin. Plain flat white background, no frame, no border, no badge, no ground, no cast shadow, no text, no letters, no numbers, no watermark.",
+    "map": "Hand-painted top-down strategy game map, semi-realistic painterly style, muted post-apocalyptic colors, soft even lighting, seen straight from above. {subject} No text, no labels, no letters, no icons, no markers, no people, no watermark.",
+    "scene": "Dark semi-realistic digital matte painting for a mobile zombie survival game, painterly brush strokes, muted desaturated colors, moody cinematic lighting. {subject} No people in the foreground, no text, no letters, no watermark."
   },
   "views": {
     "front": "Three-quarter top-down view, camera about 45 degrees above, the subject faces the camera.",
@@ -20,7 +23,9 @@
     "top": "Seen straight from above, orthographic top-down view.",
     "wall": "Three-quarter top-down view, camera about 45 degrees above, looking at the inner face and top of the wall from the defender side.",
     "front_high": "High-angle view from above at about 45 degrees, looking down at the figure as it comes toward the camera: the top of the head and the shoulders are visible and the legs are foreshortened.",
-    "back_high": "High-angle rear view from behind and above at about 45 degrees: we see the back, the back of the helmet and the backpack, the face is not visible, the figure faces away from the camera toward the top of the image."
+    "back_high": "High-angle rear view from behind and above at about 45 degrees: we see the back, the back of the helmet and the backpack, the face is not visible, the figure faces away from the camera toward the top of the image.",
+    "icon": "Three-quarter view from slightly above.",
+    "side": "Clean side view, the object lies horizontally across the image."
   },
   "posts": {
     "cutout": "白底生成 → BiRefNet 抠图 → 裁掉透明边 → 缩放到 px",
@@ -29,7 +34,9 @@
     "unwhite": "白底生成 → 按和纯白的差值反解 alpha 与颜色",
     "tile_v": "上下无缝",
     "tile_h": "左右无缝",
-    "tile_hv": "上下左右无缝"
+    "tile_hv": "上下左右无缝",
+    "full": "满幅，只缩放",
+    "keywhite": "白底按和纯白的色差抠图（rembg 把浅色主体抠掉时用）"
   },
   "items": [
     {
@@ -302,7 +309,7 @@
       "style": "strip",
       "view": "wall",
       "post": [
-        "cutout",
+        "keywhite",
         "tile_h"
       ],
       "gen": [
@@ -1519,7 +1526,7 @@
       ],
       "px": 192,
       "draw": 118,
-      "prompt": "A modern soldier in a tactical helmet, olive plate carrier vest and a small backpack, holding a heavy six-barrel rotary minigun with an ammo belt running into the backpack, raised and aimed forward, away from the camera, steady stance."
+      "prompt": "A modern soldier in a tactical helmet, olive plate carrier vest and a small backpack, carrying a heavy six-barrel rotary minigun with a clearly visible cluster of six barrels and a thick ammo belt feeding from the backpack, the minigun raised and aimed forward and up to the right, away from the camera, steady wide stance."
     },
     {
       "id": "hero_flamer",
@@ -1670,8 +1677,8 @@
       "prompt": "A military eight-wheeled armored personnel carrier, olive drab hull with a small remote weapon turret, front pointing to the top of the image."
     },
     {
-      "id": "v_tank_hull",
-      "name": "载具·坦克车体",
+      "id": "v_tank",
+      "name": "载具·坦克",
       "pri": "P0",
       "group": "unit",
       "style": "sprite",
@@ -1683,27 +1690,9 @@
         832,
         1216
       ],
-      "px": 128,
-      "draw": 80,
-      "prompt": "A main battle tank hull without its turret, olive drab, wide tracks on both sides, engine deck at the bottom, an empty round turret ring in the middle, front pointing to the top of the image."
-    },
-    {
-      "id": "v_tank_turret",
-      "name": "载具·坦克炮塔",
-      "pri": "P0",
-      "group": "unit",
-      "style": "sprite",
-      "view": "top",
-      "post": [
-        "cutout"
-      ],
-      "gen": [
-        832,
-        1216
-      ],
-      "px": 112,
-      "draw": 76,
-      "prompt": "A tank turret alone, olive drab, a rounded turret body in the lower third of the image and a long main gun barrel pointing straight up to the top of the image."
+      "px": 160,
+      "draw": 110,
+      "prompt": "A main battle tank, olive drab, wide tracks on both sides, a rounded turret in the lower half and a long main gun barrel pointing straight up to the top of the image."
     },
     {
       "id": "v_heli",
@@ -1721,7 +1710,7 @@
       ],
       "px": 160,
       "draw": 110,
-      "prompt": "A military attack helicopter, dark olive green fuselage and long tail boom, stub wings with rocket pods, nose pointing to the top of the image, no main rotor blades."
+      "prompt": "A military attack helicopter fuselage with its main rotor blades removed, only a small rotor hub on top, dark olive green, long tail boom with a small tail rotor, stub wings with rocket pods, nose pointing to the top of the image."
     },
     {
       "id": "fx_rail",
@@ -1758,6 +1747,1021 @@
       ],
       "px": 256,
       "prompt": "A roaring flamethrower jet of fire, starting narrow at the bottom center of the image and widening upward into a long cone of orange and yellow flame with a white-hot core and dark red edges, pointing straight up."
+    },
+    {
+      "id": "ui_res_coin",
+      "name": "资源·金币",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A thick worn gold coin stamped with a skull emblem, slightly tilted."
+    },
+    {
+      "id": "ui_res_chip",
+      "name": "资源·芯片",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A green military circuit microchip with shiny gold pins and a small glowing blue core."
+    },
+    {
+      "id": "ui_res_parts",
+      "name": "资源·零件",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A small pile of steel gears, hex bolts, a spring and a short wrench."
+    },
+    {
+      "id": "ui_res_fuel",
+      "name": "资源·燃料",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A dented red metal jerry can for fuel with a black screw cap."
+    },
+    {
+      "id": "ui_res_ticket",
+      "name": "资源·补给券",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A folded olive military supply voucher card with a red wax seal, blank paper without writing."
+    },
+    {
+      "id": "ui_res_power",
+      "name": "战力",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A battered steel combat shield emblem with two crossed assault rifles behind it."
+    },
+    {
+      "id": "ui_sk_lance",
+      "name": "技能·电磁穿刺",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A heavy electromagnetic spear launcher firing a crackling blue lightning spear."
+    },
+    {
+      "id": "ui_sk_air",
+      "name": "技能·空投轰炸",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A grey ground attack jet seen from below, dropping a falling bomb."
+    },
+    {
+      "id": "ui_sk_thermo",
+      "name": "技能·温压弹",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A fat thermobaric artillery shell with a glowing orange-hot warhead and wisps of flame."
+    },
+    {
+      "id": "ui_sk_ice",
+      "name": "技能·冰爆",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A cryogenic grenade bursting open into sharp pale blue ice crystals and frost mist."
+    },
+    {
+      "id": "ui_sk_drone",
+      "name": "技能·无人机",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A small black quadcopter combat drone with a lime green laser emitter under its body."
+    },
+    {
+      "id": "ui_sk_repair",
+      "name": "卡·修墙",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A welding torch and a heavy wrench crossed over a cracked concrete block, a few orange sparks."
+    },
+    {
+      "id": "ui_sk_coin",
+      "name": "卡·金币",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A small heap of gold coins spilling out of a torn canvas sack."
+    },
+    {
+      "id": "ui_w_rifle",
+      "name": "武器·突击步枪",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "side",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1536,
+        768
+      ],
+      "px": 384,
+      "prompt": "A modern black assault rifle with a red dot sight and a curved magazine, muzzle pointing to the right."
+    },
+    {
+      "id": "ui_w_shotgun",
+      "name": "武器·霰弹枪",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "side",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1536,
+        768
+      ],
+      "px": 384,
+      "prompt": "A pump-action combat shotgun with a short barrel and a tube magazine, muzzle pointing to the right."
+    },
+    {
+      "id": "ui_w_sniper",
+      "name": "武器·狙击枪",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "side",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1536,
+        768
+      ],
+      "px": 384,
+      "prompt": "A long bolt-action sniper rifle with a large scope and a bipod folded under the barrel, muzzle pointing to the right."
+    },
+    {
+      "id": "ui_w_gatling",
+      "name": "武器·加特林",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "side",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1536,
+        768
+      ],
+      "px": 384,
+      "prompt": "A heavy rotary minigun (Gatling gun): a cluster of six thin barrels bundled in a circle around a central axis, a boxy electric motor housing at the rear, a top carrying handle and a belt of ammunition hanging below, muzzle pointing to the right."
+    },
+    {
+      "id": "ui_w_flamer",
+      "name": "武器·喷火器",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "side",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1536,
+        768
+      ],
+      "px": 384,
+      "prompt": "A military flamethrower wand with a small pilot flame at the nozzle and a fuel hose, muzzle pointing to the right."
+    },
+    {
+      "id": "ui_w_railgun",
+      "name": "武器·电磁炮",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "side",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1536,
+        768
+      ],
+      "px": 384,
+      "prompt": "A bulky futuristic electromagnetic railgun with glowing cyan coils along the barrel, muzzle pointing to the right."
+    },
+    {
+      "id": "ui_v_apc",
+      "name": "载具·装甲车",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1216,
+        832
+      ],
+      "px": 384,
+      "prompt": "A military eight-wheeled armored personnel carrier, olive drab, with a small remote weapon turret."
+    },
+    {
+      "id": "ui_v_heli",
+      "name": "载具·武装直升机",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1216,
+        832
+      ],
+      "px": 384,
+      "prompt": "A military attack helicopter, dark olive green, stub wings with rocket pods, rotor blades stopped."
+    },
+    {
+      "id": "ui_v_tank",
+      "name": "载具·坦克",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1216,
+        832
+      ],
+      "px": 384,
+      "prompt": "A main battle tank, olive drab, long main gun pointing forward to the right."
+    },
+    {
+      "id": "ui_g_helmet",
+      "name": "装备·头盔",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A scuffed olive tactical combat helmet with a night vision mount."
+    },
+    {
+      "id": "ui_g_armor",
+      "name": "装备·护甲",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "An olive plate carrier vest with ammo pouches."
+    },
+    {
+      "id": "ui_g_gloves",
+      "name": "装备·手套",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A pair of black tactical gloves with knuckle armor."
+    },
+    {
+      "id": "ui_g_legs",
+      "name": "装备·护腿",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A pair of hard tactical knee pads with leg straps."
+    },
+    {
+      "id": "ui_g_boots",
+      "name": "装备·靴子",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A pair of worn brown combat boots."
+    },
+    {
+      "id": "ui_g_pack",
+      "name": "装备·背包",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A compact olive military backpack with MOLLE straps."
+    },
+    {
+      "id": "ui_s_medkit",
+      "name": "补给·急救包",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A red military first aid kit pouch with a white cross patch."
+    },
+    {
+      "id": "ui_s_terminal",
+      "name": "补给·战术终端",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A rugged military tablet computer with a glowing green tactical screen."
+    },
+    {
+      "id": "ui_s_airdrop",
+      "name": "补给·空投箱",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A wooden supply crate hanging from a small olive parachute."
+    },
+    {
+      "id": "ui_s_lucky",
+      "name": "补给·幸运硬币",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "An old silver coin with a four-leaf clover engraved, catching a glint of light."
+    },
+    {
+      "id": "ui_s_ammo",
+      "name": "补给·弹药箱",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "An open olive steel ammo can full of brass rifle cartridges."
+    },
+    {
+      "id": "ui_r_dmg",
+      "name": "研究·火力强化",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A glowing red-hot rifle bullet with a fiery trail."
+    },
+    {
+      "id": "ui_r_crit",
+      "name": "研究·精准射击",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A rifle scope crosshair reticle lens with a red glint."
+    },
+    {
+      "id": "ui_r_ball",
+      "name": "研究·弹道专精",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A row of three brass rifle cartridges standing upright."
+    },
+    {
+      "id": "ui_r_elec",
+      "name": "研究·电磁专精",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A copper coil crackling with blue electric arcs."
+    },
+    {
+      "id": "ui_r_fire",
+      "name": "研究·燃烧专精",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A burning orange flame rising from a black canister."
+    },
+    {
+      "id": "ui_r_boom",
+      "name": "研究·爆破专精",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A round black bomb with a lit sparking fuse."
+    },
+    {
+      "id": "ui_r_ice",
+      "name": "研究·冰冻专精",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A sharp pale blue ice crystal cluster with frost mist."
+    },
+    {
+      "id": "ui_r_laser",
+      "name": "研究·激光专精",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A small laser emitter firing a thin lime green beam."
+    },
+    {
+      "id": "ui_r_luck",
+      "name": "研究·幸运",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A four-leaf clover pressed into a worn metal dog tag."
+    },
+    {
+      "id": "ui_r_xp",
+      "name": "研究·战场经验",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A soldier rank insignia with three gold chevrons."
+    },
+    {
+      "id": "ui_r_reroll",
+      "name": "研究·战术刷新",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "Three playing-card sized tactical cards fanned out with circular arrow marks, blank faces."
+    },
+    {
+      "id": "ui_r_start",
+      "name": "研究·预先部署",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A rolled military map with a pushpin and a small olive supply crate."
+    },
+    {
+      "id": "ui_r_slot",
+      "name": "研究·扩展平台",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A round bolted steel turret platform with yellow and black hazard stripes."
+    },
+    {
+      "id": "ui_d_wall",
+      "name": "城防·城墙加固",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A section of concrete defensive wall with fresh sandbags stacked on top."
+    },
+    {
+      "id": "ui_d_armor",
+      "name": "城防·装甲板",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A thick riveted steel armor plate with bullet dents."
+    },
+    {
+      "id": "ui_d_regen",
+      "name": "城防·自动修复",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A small robotic repair arm welding a concrete block, green glow."
+    },
+    {
+      "id": "ui_d_turret",
+      "name": "城防·墙上炮塔",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A compact automatic machine gun turret on a steel mount."
+    },
+    {
+      "id": "ui_d_mine",
+      "name": "城防·地雷带",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "Three round anti-personnel landmines half buried in dirt."
+    },
+    {
+      "id": "ui_map_farm",
+      "name": "地图·城郊农场",
+      "pri": "P1",
+      "group": "ui",
+      "style": "map",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        1280
+      ],
+      "px": [
+        720,
+        900
+      ],
+      "prompt": "A countryside farm region at the edge of a ruined town: patchwork wheat fields, an orchard, a farmhouse compound with barns, a small stone bridge over a creek, dirt roads winding between them, abandoned vehicles, overgrown grass."
+    },
+    {
+      "id": "ui_map_highway",
+      "name": "地图·高速公路",
+      "pri": "P1",
+      "group": "ui",
+      "style": "map",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        1280
+      ],
+      "px": [
+        720,
+        900
+      ],
+      "prompt": "A highway interchange region: a wide multi-lane expressway with cracked concrete, ramps and an overpass, a toll station, a gas station, abandoned cars jammed on the lanes, dry fields around."
+    },
+    {
+      "id": "ui_map_port",
+      "name": "地图·港口",
+      "pri": "P1",
+      "group": "ui",
+      "style": "map",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        1280
+      ],
+      "px": [
+        720,
+        900
+      ],
+      "prompt": "A harbor region: concrete piers reaching into dark green water, stacked shipping containers, gantry cranes, warehouses, a lighthouse on a breakwater, a few sunken boats."
+    },
+    {
+      "id": "ui_map_chem",
+      "name": "地图·化工园区",
+      "pri": "P1",
+      "group": "ui",
+      "style": "map",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        1280
+      ],
+      "px": [
+        720,
+        900
+      ],
+      "prompt": "A chemical industrial park: large round storage tanks, pipe racks, cooling towers, toxic green ponds, fenced lots, hazard-striped roads, rusty factory roofs."
+    },
+    {
+      "id": "ui_map_city",
+      "name": "地图·市中心",
+      "pri": "P1",
+      "group": "ui",
+      "style": "map",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        1280
+      ],
+      "px": [
+        720,
+        900
+      ],
+      "prompt": "A ruined downtown city center: collapsed high-rise buildings, rubble-filled streets on a grid, a central plaza, burnt cars, a broken elevated highway, smoke rising in places."
+    },
+    {
+      "id": "ui_bg_base",
+      "name": "基地背景",
+      "pri": "P1",
+      "group": "ui",
+      "style": "scene",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        768,
+        1536
+      ],
+      "px": [
+        540,
+        1080
+      ],
+      "prompt": "A fortified survivor base at dusk inside a ruined town: concrete walls topped with sandbags and barbed wire, a watchtower with a searchlight, parked armored vehicles, stacked supply crates, warm lamp light against a dark stormy sky, the lower half of the image is dark and calm."
+    },
+    {
+      "id": "ui_box",
+      "name": "补给箱",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 256,
+      "prompt": "A sturdy olive military supply crate with steel corner brackets and a yellow hazard stripe, faint golden light leaking from the lid seams."
+    },
+    {
+      "id": "ui_badge",
+      "name": "成就徽章",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A bronze military medal with a skull and crossed rifles emblem hanging from a striped ribbon."
     }
   ]
 }

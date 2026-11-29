@@ -369,27 +369,378 @@ window.ZD_RIGS = {
   }
  },
  "hero": {
-  "type": "static",
+  "type": "shooter",
   "img": "assets/hero.webp",
   "w": 98,
   "h": 192,
-  "draw": 118,
+  "draw": 110,
   "anim": {
-   "recoil": 0.04
+   "recoil": 0.05,
+   "kick": 4
   },
   "cut": {
    "neck": 0,
-   "hip": 1,
+   "hip": 0.56,
    "sh": 0,
    "armBot": 0,
    "tx0": 0,
    "tx1": 1,
-   "split": 0.5
+   "split": 0.45
   },
   "pivot": {
+   "waist": [
+    0.45,
+    0.56
+   ],
    "muzzle": [
     0.92,
     0.04
+   ]
+  }
+ },
+ "z_rammer": {
+  "type": "humanoid",
+  "img": "assets/z_rammer.webp",
+  "w": 113,
+  "h": 192,
+  "draw": 90,
+  "anim": {
+   "freq": 1.5,
+   "lift": 0.035,
+   "legRot": 6,
+   "armSwing": 5,
+   "bob": 0.015,
+   "sway": 4,
+   "headTilt": 4,
+   "lunge": 0.06,
+   "armRaise": 55
+  },
+  "cut": {
+   "neck": 0.24,
+   "hip": 0.461,
+   "sh": 0.26,
+   "armBot": 0.601,
+   "tx0": 0.289,
+   "tx1": 0.765,
+   "split": 0.509
+  },
+  "pivot": {
+   "head": [
+    0.509,
+    0.24
+   ],
+   "legL": [
+    0.399,
+    0.461
+   ],
+   "legR": [
+    0.637,
+    0.461
+   ],
+   "armL": [
+    0.319,
+    0.3
+   ],
+   "armR": [
+    0.735,
+    0.3
+   ]
+  }
+ },
+ "z_drowner": {
+  "type": "humanoid",
+  "img": "assets/z_drowner.webp",
+  "w": 92,
+  "h": 192,
+  "draw": 82,
+  "anim": {
+   "freq": 1.4,
+   "lift": 0.035,
+   "legRot": 6,
+   "armSwing": 9,
+   "bob": 0.015,
+   "sway": 3,
+   "headTilt": 4,
+   "lunge": 0.06,
+   "armRaise": 55
+  },
+  "cut": {
+   "neck": 0.24,
+   "hip": 0.529,
+   "sh": 0.26,
+   "armBot": 0.669,
+   "tx0": 0.285,
+   "tx1": 0.747,
+   "split": 0.495
+  },
+  "pivot": {
+   "head": [
+    0.521,
+    0.24
+   ],
+   "legL": [
+    0.39,
+    0.529
+   ],
+   "legR": [
+    0.621,
+    0.529
+   ],
+   "armL": [
+    0.315,
+    0.3
+   ],
+   "armR": [
+    0.717,
+    0.3
+   ]
+  }
+ },
+ "z_toxic": {
+  "type": "humanoid",
+  "img": "assets/z_toxic.webp",
+  "w": 101,
+  "h": 192,
+  "draw": 90,
+  "anim": {
+   "freq": 1.2,
+   "lift": 0.035,
+   "legRot": 6,
+   "armSwing": 9,
+   "bob": 0.015,
+   "sway": 4,
+   "headTilt": 4,
+   "lunge": 0.06,
+   "armRaise": 55
+  },
+  "cut": {
+   "neck": 0.24,
+   "hip": 0.539,
+   "sh": 0.26,
+   "armBot": 0.679,
+   "tx0": 0.27,
+   "tx1": 0.73,
+   "split": 0.5
+  },
+  "pivot": {
+   "head": [
+    0.475,
+    0.24
+   ],
+   "legL": [
+    0.385,
+    0.539
+   ],
+   "legR": [
+    0.615,
+    0.539
+   ],
+   "armL": [
+    0.3,
+    0.3
+   ],
+   "armR": [
+    0.7,
+    0.3
+   ]
+  }
+ },
+ "z_spitter": {
+  "type": "humanoid",
+  "img": "assets/z_spitter.webp",
+  "w": 100,
+  "h": 192,
+  "draw": 82,
+  "anim": {
+   "freq": 1.2,
+   "lift": 0.035,
+   "legRot": 6,
+   "armSwing": 6,
+   "bob": 0.015,
+   "sway": 3,
+   "headTilt": 4,
+   "lunge": 0.03,
+   "armRaise": 20
+  },
+  "cut": {
+   "neck": 0.24,
+   "hip": 0.695,
+   "sh": 0.26,
+   "armBot": 0.835,
+   "tx0": 0.13,
+   "tx1": 0.84,
+   "split": 0.54
+  },
+  "pivot": {
+   "head": [
+    0.48,
+    0.24
+   ],
+   "legL": [
+    0.335,
+    0.695
+   ],
+   "legR": [
+    0.69,
+    0.695
+   ],
+   "armL": [
+    0.16,
+    0.3
+   ],
+   "armR": [
+    0.81,
+    0.3
+   ]
+  }
+ },
+ "hero_shotgun": {
+  "type": "shooter",
+  "img": "assets/hero_shotgun.webp",
+  "w": 97,
+  "h": 192,
+  "draw": 110,
+  "anim": {
+   "recoil": 0.05,
+   "kick": 4
+  },
+  "cut": {
+   "neck": 0,
+   "hip": 0.612,
+   "sh": 0,
+   "armBot": 0,
+   "tx0": 0,
+   "tx1": 1,
+   "split": 0.381
+  },
+  "pivot": {
+   "waist": [
+    0.381,
+    0.612
+   ],
+   "muzzle": [
+    0.928,
+    0.031
+   ]
+  }
+ },
+ "hero_sniper": {
+  "type": "shooter",
+  "img": "assets/hero_sniper.webp",
+  "w": 100,
+  "h": 192,
+  "draw": 110,
+  "anim": {
+   "recoil": 0.05,
+   "kick": 4
+  },
+  "cut": {
+   "neck": 0,
+   "hip": 0.6,
+   "sh": 0,
+   "armBot": 0,
+   "tx0": 0,
+   "tx1": 1,
+   "split": 0.367
+  },
+  "pivot": {
+   "waist": [
+    0.367,
+    0.6
+   ],
+   "muzzle": [
+    0.93,
+    0.031
+   ]
+  }
+ },
+ "hero_flamer": {
+  "type": "shooter",
+  "img": "assets/hero_flamer.webp",
+  "w": 87,
+  "h": 192,
+  "draw": 110,
+  "anim": {
+   "recoil": 0.05,
+   "kick": 4
+  },
+  "cut": {
+   "neck": 0,
+   "hip": 0.539,
+   "sh": 0,
+   "armBot": 0,
+   "tx0": 0,
+   "tx1": 1,
+   "split": 0.425
+  },
+  "pivot": {
+   "waist": [
+    0.425,
+    0.539
+   ],
+   "muzzle": [
+    0.92,
+    0.031
+   ]
+  }
+ },
+ "hero_railgun": {
+  "type": "shooter",
+  "img": "assets/hero_railgun.webp",
+  "w": 96,
+  "h": 192,
+  "draw": 110,
+  "anim": {
+   "recoil": 0.05,
+   "kick": 4
+  },
+  "cut": {
+   "neck": 0,
+   "hip": 0.565,
+   "sh": 0,
+   "armBot": 0,
+   "tx0": 0,
+   "tx1": 1,
+   "split": 0.51
+  },
+  "pivot": {
+   "waist": [
+    0.51,
+    0.565
+   ],
+   "muzzle": [
+    0.188,
+    0.031
+   ]
+  }
+ },
+ "hero_gatling": {
+  "type": "shooter",
+  "img": "assets/hero_gatling.webp",
+  "w": 102,
+  "h": 192,
+  "draw": 110,
+  "anim": {
+   "recoil": 0.05,
+   "kick": 4
+  },
+  "cut": {
+   "neck": 0,
+   "hip": 0.6,
+   "sh": 0,
+   "armBot": 0,
+   "tx0": 0,
+   "tx1": 1,
+   "split": 0.441
+  },
+  "pivot": {
+   "waist": [
+    0.441,
+    0.6
+   ],
+   "muzzle": [
+    0.931,
+    0.031
    ]
   }
  }
