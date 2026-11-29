@@ -3,7 +3,10 @@
   'use strict';
   const { SKILLS, ENEMIES, TERRAIN } = root.ZD_DATA;
   const { W } = root.ZD_ENGINE;
-  const AA = root.ZD_ART, RIG = root.ZD_RIG;
+  // 缓存里新旧文件混着时 sprites.js 可能还没有：用空实现，全部走几何画法
+  const AA = root.ZD_ART || { img: () => null, count: () => 0, has: () => false, tinted: () => null, rig: () => null, progress: 1,
+    canvasOf: (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; } };
+  const RIG = root.ZD_RIG;
   // 设置里关掉「贴图画面」时全部返回空，走几何画法
   let artOn = true;
   const A = {

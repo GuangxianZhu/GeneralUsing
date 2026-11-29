@@ -1,7 +1,9 @@
 // 界面：基地（地图、深渊、养成、装备、补给、任务、设置）、局内选卡、暂停、结算、存档、主循环
 (function () {
   'use strict';
-  const DATA = window.ZD_DATA, { Game } = window.ZD_ENGINE, M = window.ZD_META, AUD = window.ZD_AUDIO;
+  const DATA = window.ZD_DATA, { Game } = window.ZD_ENGINE, M = window.ZD_META;
+  // 新旧文件混在缓存里时 audio.js 可能还没有：用空实现兜底
+  const AUD = window.ZD_AUDIO || { unlock() {}, play() {}, loop() {}, stopAll() {}, vibe() {}, set() {} };
   const { SKILLS, RARITY, BUILDS, TERRAIN, WEAPONS, VEHICLES, ENEMIES } = DATA;
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -833,6 +835,15 @@
   // 离线缓存（GitHub Pages 上生效；预览环境里会被拒绝，忽略）
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     try { navigator.serviceWorker.register('sw.js').catch(() => { /* 不支持就算了 */ }); } catch (e) { /* ignore */ }
+    // 新版本缓存装好后接管页面：在基地就刷新一次，打开就是新版；战斗或结算中等回基地再刷新
+    const hadSW = !!navigator.serviceWorker.controller;
+    let reloaded = false, pendingReload = false;
+    const tryReload = () => {
+      if (reloaded || game) { pendingReload = true; return; }
+      reloaded = true; saveRun(); location.reload();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW) tryReload(); });
+    setInterval(() => { if (pendingReload && !game) tryReload(); }, 1000);
   }
 
   // 音效：手机要在第一次点击时解锁
