@@ -27,7 +27,8 @@
     "front_high": "High-angle view from above at about 45 degrees, looking down at the figure as it comes toward the camera: the top of the head and the shoulders are visible and the legs are foreshortened.",
     "back_high": "High-angle rear view from behind and above at about 45 degrees: we see the back, the back of the helmet and the backpack, the face is not visible, the figure faces away from the camera toward the top of the image.",
     "icon": "Three-quarter view from slightly above.",
-    "side": "Clean side view, the object lies horizontally across the image."
+    "side": "Clean side view, the object lies horizontally across the image.",
+    "portrait": "Front view, waist-up portrait, the figure faces the camera and fills the frame from the waist to the top of the head."
   },
   "posts": {
     "cutout": "白底生成 → BiRefNet 抠图 → 裁掉透明边 → 缩放到 px",
@@ -3083,6 +3084,336 @@
         720
       ],
       "prompt": "Seen from behind and above a fortified barricade wall of sandbags, concrete blocks and barbed wire at night, with a mounted heavy machine gun on it, looking out over a ruined highway packed with a vast endless horde of zombies stretching to the horizon, burning wrecked cars, drifting smoke, searchlight beams, a dark red stormy sky; the left third of the image is darker and calm."
+    },
+    {
+      "id": "ui_b_hq",
+      "name": "建筑·指挥部",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 256,
+      "prompt": "A small fortified military command post building: a squat reinforced concrete bunker with sandbag walls, a radio antenna mast and a satellite dish on the flat roof, a tattered plain flag on a short pole, a steel door, olive drab and grey."
+    },
+    {
+      "id": "ui_b_lab",
+      "name": "建筑·实验室",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 256,
+      "prompt": "A small field research laboratory building: a white and grey prefab container module with a ventilation unit and pipes on the roof, a window glowing pale blue, chemical tanks and a yellow striped warning panel beside the door."
+    },
+    {
+      "id": "ui_b_workshop",
+      "name": "建筑·城防工坊",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 256,
+      "prompt": "A small military fortification workshop: an open-sided corrugated steel shed with a welding bench inside, stacked steel plates, coils of barbed wire and concrete blocks piled outside, a small crane arm on the roof."
+    },
+    {
+      "id": "ui_b_armory",
+      "name": "建筑·武器库",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 256,
+      "prompt": "A small military armory building: a low reinforced concrete bunker with a heavy steel blast door half open, rifle racks and green ammunition crates stacked at the entrance under a camouflage net."
+    },
+    {
+      "id": "ui_b_hangar",
+      "name": "建筑·机库",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 256,
+      "prompt": "A small military vehicle hangar: an arched corrugated steel quonset hut with a wide open front, the nose of an armored truck visible inside, fuel drums and a tool cart at the side."
+    },
+    {
+      "id": "ui_b_depot",
+      "name": "建筑·补给站",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 256,
+      "prompt": "A small military supply depot: a canvas-roofed storage tent with open flaps, wooden supply crates and olive green boxes stacked on pallets, a crate with a folded parachute on top, jerry cans."
+    },
+    {
+      "id": "ui_b_gen",
+      "name": "建筑·发电机",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 256,
+      "prompt": "A small diesel power generator station: a large olive green industrial generator unit on a concrete pad with an exhaust stack, thick black cables, a fuel tank and a small transformer box with glowing yellow indicator lights."
+    },
+    {
+      "id": "ui_b_store",
+      "name": "建筑·仓库",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 256,
+      "prompt": "A small military warehouse: a low corrugated steel storage building with a roll-up door half open, shelves of crates visible inside, stacked barrels and tarp-covered pallets outside."
+    },
+    {
+      "id": "ui_base_ground",
+      "name": "基地地面",
+      "pri": "P1",
+      "group": "ui",
+      "style": "map",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        1280
+      ],
+      "px": [
+        720,
+        900
+      ],
+      "prompt": "The empty inner yard of a fortified survivor camp: cracked concrete slabs, patches of packed dirt, faded yellow painted lines, tire tracks, oil stains, shallow puddles, a few weeds in the cracks. Only bare ground, no buildings, no vehicles, no objects."
+    },
+    {
+      "id": "ui_nav_base",
+      "name": "导航·基地",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 160,
+      "prompt": "A fortified camp gate: two squat concrete watch posts topped with sandbags and barbed wire, a striped steel barrier gate between them, a small searchlight."
+    },
+    {
+      "id": "ui_nav_gear",
+      "name": "导航·装备",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 160,
+      "prompt": "A combat helmet with goggles resting on top of a folded olive tactical vest with magazine pouches."
+    },
+    {
+      "id": "ui_nav_go",
+      "name": "导航·出战",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 160,
+      "prompt": "Two crossed battle-worn assault rifles with a cracked zombie skull in front of them, emblem-like composition."
+    },
+    {
+      "id": "ui_nav_people",
+      "name": "导航·人员",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 160,
+      "prompt": "Three scratched steel military dog tags on ball chains hanging together, blank with no engraving."
+    },
+    {
+      "id": "ui_nav_task",
+      "name": "导航·任务",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 160,
+      "prompt": "A worn military clipboard holding a blank lined sheet with three red check marks, a pencil tied to it with string."
+    },
+    {
+      "id": "ui_e_abyss",
+      "name": "入口·无尽深渊",
+      "pri": "P1",
+      "group": "ui",
+      "style": "organic",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 160,
+      "prompt": "A deep round sinkhole torn into cracked asphalt, a dark red glow rising from the bottom, ropey fleshy tendrils creeping over the broken rim. No face, no eyes, no teeth."
+    },
+    {
+      "id": "ui_e_free",
+      "name": "入口·自由挑战",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 160,
+      "prompt": "A battered steel shooting-range target plate shaped like a human torso, riddled with bullet dents, standing on a metal stand, a stopwatch hanging from it."
+    },
+    {
+      "id": "ui_hero",
+      "name": "装备页·角色立绘",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "portrait",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": [
+        320,
+        468
+      ],
+      "prompt": "A battle-hardened male soldier survivor: combat helmet with goggles pushed up, olive tactical vest with magazine pouches, backpack straps over the shoulders, black gloves, knee pads, holding an assault rifle across the chest, stubble, calm determined expression."
+    },
+    {
+      "id": "ui_empty_people",
+      "name": "空状态·人员",
+      "pri": "P1",
+      "group": "ui",
+      "style": "scene",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        768
+      ],
+      "px": [
+        640,
+        480
+      ],
+      "prompt": "A makeshift survivors' rest corner inside a fortified camp at night: empty folding cots with blankets, a small fire burning in a steel drum, a field radio on a crate, a hanging lantern, sandbag wall behind. Nobody is there."
+    },
+    {
+      "id": "ui_empty_bag",
+      "name": "空状态·背包",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "icon",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 192,
+      "prompt": "An open empty olive canvas duffel bag lying unzipped, nothing inside, straps loose."
     }
   ]
 }

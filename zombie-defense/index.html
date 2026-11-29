@@ -195,6 +195,29 @@
   .btiles { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: var(--th); gap: var(--tg); }
   .tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 5px; text-align: center; overflow: hidden; background: #1e2125; }
   .tile .tn { font-size: 18px; font-weight: 900; line-height: 1.15; }
+  /* 有建筑图的地块：图在上，名字和等级压在底边 */
+  .bmap.gnd { --th: 96px; }
+  .bmap.gnd .btiles { background-size: cover; background-position: center; border-radius: 6px; }
+  .tile.pic { justify-content: flex-end; }
+  .tile .timg { position: absolute; left: 50%; top: 0; height: calc(100% - 16px); width: auto; max-width: 100%; transform: translateX(-50%); object-fit: contain; pointer-events: none; }
+  .tile .tcap { position: relative; width: 100%; display: flex; align-items: baseline; justify-content: center; gap: 5px; padding: 1px 2px 2px; white-space: nowrap; }
+  .tile.pic .tn { font-size: 15px; } .tile.pic .tl { font-size: 11px; }
+  .bitem .bsw.pic { background: none; object-fit: contain; width: 56px; height: 56px; }
+  .bpic { float: right; width: 92px; height: 92px; object-fit: contain; margin: -4px -4px 4px 8px; }
+  .bpic.off { filter: grayscale(0.85) brightness(0.62); }
+  .banner { display: block; width: calc(100% + 28px); margin: -12px -14px 10px; border-radius: 4px 4px 0 0; }
+  .emptyImg { display: block; width: 150px; margin: 18px auto 0; opacity: 0.85; }
+  /* 装备页：立绘 + 左右装备槽 */
+  .doll { display: grid; grid-template-columns: 76px minmax(0, 1fr) 76px; gap: 8px; align-items: center; margin-bottom: 4px; }
+  .dcol { display: flex; flex-direction: column; gap: 8px; }
+  .dslot { position: relative; height: 84px; border-radius: 6px; border: 2px solid var(--q); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; overflow: hidden; }
+  .dslot img { width: 56px; height: 56px; object-fit: contain; margin-top: 4px; }
+  .dslot.none img { filter: grayscale(1) brightness(0.45); }
+  .dslot em { position: absolute; left: 0; right: 0; bottom: 0; font-style: normal; font-size: 10px; line-height: 16px; text-align: center; white-space: nowrap; overflow: hidden; }
+  .dslot .enh { position: absolute; right: 3px; top: 2px; font-style: normal; font-size: 13px; }
+  .dhero { position: relative; height: 268px; display: flex; align-items: flex-end; justify-content: center; }
+  .dhero img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .dpw { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); white-space: nowrap; padding: 1px 12px 1px 6px; border-radius: 12px; font-size: 18px; display: inline-flex; align-items: center; }
   .tile .tl { font-size: 12px; line-height: 1.3; }
   .tile .ttr { position: absolute; left: 3px; top: 3px; font-size: 11px; line-height: 1.4; padding: 0 4px; border-radius: 2px; }
   .tile .tstop { position: absolute; right: 3px; top: 3px; font-size: 11px; line-height: 1.4; padding: 0 4px; border-radius: 2px; background: #d8362a; color: #fff; }
@@ -209,6 +232,8 @@
   .prow > span:first-child { flex: 1; }
   .prow.off > span:first-child { opacity: 0.55; }
   body.desk .bmap { --th: 84px; --tg: 10px; max-width: 520px; margin-left: auto; margin-right: auto; }
+  body.desk .bmap.gnd { --th: 104px; }
+  body.desk .doll { max-width: 460px; margin-left: auto; margin-right: auto; }
   body.desk .boxCard { max-width: 520px; margin-left: auto; margin-right: auto; }
   body.desk .pwr { max-width: 520px; margin-left: auto; margin-right: auto; }
   body.desk .colA > .note, body.desk .colA > .alert, body.desk .btip { max-width: 520px; margin-left: auto; margin-right: auto; }
