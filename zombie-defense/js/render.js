@@ -131,6 +131,7 @@
     buildAtlases();
     if (document.fonts && document.fonts.load) document.fonts.load('40px DY').then(f => { if (f && f.length) buildAtlases(); }).catch(() => {});
     let view = { H: 1280, scale: 1, ox: 0, oy: 0, dpr: 1 };
+    let maxDen = 1.25;   // 画布最多几像素 / 游戏单位（设置「画面清晰度」）
     let bg = null, bgKey = '';
     let K = 1, TX = 0, TY = 0;   // 当前帧的基础变换（游戏单位 → 画布像素）
     let dark = null, fogC = null;   // 夜晚黑幕、雾的离屏画布
@@ -164,9 +165,10 @@
 
     function resize() {
       const cw = window.innerWidth, ch = window.innerHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const H = Math.max(1100, Math.min(1650, Math.round(W * ch / cw)));
       const scale = Math.min(cw / W, ch / H);
+      // 画布密度封顶：标准 = 贴图存储分辨率 1.25 px / 游戏单位，手机不受影响，4K 大屏全屏时像素数降到约 4 成
+      const dpr = Math.min(window.devicePixelRatio || 1, 2, maxDen / scale);
       canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
       canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
       view = { H, scale, ox: (cw - W * scale) / 2, oy: (ch - H * scale) / 2, dpr };
@@ -1613,7 +1615,7 @@
       }
     }
 
-    return { resize, draw, get view() { return view; } };
+    return { resize, draw, setDensity(d) { maxDen = d; }, get view() { return view; } };
   }
 
   root.ZD_RENDER = { createRenderer };

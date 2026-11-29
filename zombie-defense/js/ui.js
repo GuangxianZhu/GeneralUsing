@@ -14,7 +14,7 @@
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 存储满或被禁用 */ } };
   const del = k => { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } };
 
-  const settings = Object.assign({ diff: 3, custom: false, cHp: 100, cCount: 100, cWall: 100, auto: true, speed2: false, nums: true, fps: false, art: true, sound: true, vibe: true, build: 'balanced', startSkill: 'lance', sup1: '', sup2: '' }, load(KEY_SET, {}));
+  const settings = Object.assign({ diff: 3, custom: false, cHp: 100, cCount: 100, cWall: 100, auto: true, speed2: false, nums: true, fps: false, art: true, sound: true, vibe: true, build: 'balanced', startSkill: 'lance', sup1: '', sup2: '', res: 'std' }, load(KEY_SET, {}));
   let P = M.load(localStorage);
   const saveP = () => M.save(localStorage, P);
   const saveSettings = () => save(KEY_SET, settings);
@@ -23,7 +23,15 @@
 
   const canvas = $('cv');
   const renderer = window.ZD_RENDER.createRenderer(canvas);
+  // 画面清晰度：画布最多几像素 / 游戏单位（贴图存储 1.25）；高清 = 按屏幕满分辨率（最多 2 倍）
+  const RES = { low: 0.9, std: 1.25, high: Infinity };
+  renderer.setDensity(RES[settings.res] || RES.std);
   let view = renderer.resize();
+  function setRes(v) {
+    settings.res = RES[v] ? v : 'std'; saveSettings();
+    renderer.setDensity(RES[settings.res]);
+    view = renderer.resize(); if (game) game.setHeight(view.H);
+  }
 
   // ================= 电脑版：宽屏时基地用左侧导航 + 多栏，战斗两侧加信息栏 =================
   const FW = window.ZD_ENGINE.W;
@@ -610,7 +618,9 @@
       <label><input type="checkbox" data-set="art" ${settings.art ? 'checked' : ''}>贴图画面</label>
       <label><input type="checkbox" data-set="sound" ${settings.sound ? 'checked' : ''}>音效</label>
       <label><input type="checkbox" data-set="vibe" ${settings.vibe ? 'checked' : ''}>震动</label></div>
-      <div class="muted">手机卡顿可以关掉「贴图画面」，换回几何画法。震动只在安卓上有效。</div>`;
+      <div class="muted">手机卡顿可以关掉「贴图画面」，换回几何画法。震动只在安卓上有效。</div>
+      <h3>画面清晰度</h3>${segBar(settings.res, 'res', [['low', '流畅'], ['std', '标准'], ['high', '高清']])}
+      <div class="muted">标准：和贴图本身一样清楚。流畅：像素更少，手机发烫、电脑同时在跑重活时用。高清：按屏幕满分辨率画，大屏上更吃显卡。</div>`;
     h += `<h3>存档备份</h3><div class="muted">存档在这台手机的浏览器里。定期复制下面这段文字存到备忘录，换手机或丢档时导入。</div>
       <textarea id="expTxt" readonly>${esc(M.exportText(P))}</textarea><button class="alt" data-act="copy">复制存档</button>`;
     h += `<h3>导入存档</h3><textarea id="impTxt" placeholder="粘贴以 ZD2: 开头的存档文字"></textarea>
@@ -700,6 +710,7 @@
       } catch (err) { $('impMsg').textContent = '导入失败：' + err.message; importArmed = false; }
     }
     else if (act === 'stress') { location.search = '?stress=1'; }
+    else if (act === 'res') { setRes(b.dataset.v); renderBase(); }
   });
 
   function onSet(e) {
@@ -840,8 +851,14 @@
     paused = true; saveRun();
     const owned = game.owned.map(k => SKILLS[k].name).join('、');
     $('pauseInfo').innerHTML = `第 <b>${game.wave}</b>${game.endless ? '' : ' / ' + game.waves} 波 · Lv <b>${game.level}</b> · 击杀 <b>${game.kills}</b><br>技能：${owned}`;
+    pauseRes();
     show('pause', true);
   }
+  const pauseRes = () => { $('pauseRes').innerHTML = '<div class="muted">画面清晰度</div>' + segBar(settings.res, 'res', [['low', '流畅'], ['std', '标准'], ['high', '高清']]); };
+  $('pauseRes').addEventListener('click', e => {
+    const b = e.target.closest('[data-act=res]');
+    if (b) { setRes(b.dataset.v); pauseRes(); }
+  });
   $('btnContinue').onclick = () => { paused = false; show('pause', false); };
   $('btnToMenu').onclick = () => { saveRun(); show('pause', false); show('cards', false); clearTimeout(autoTimer); cardsShown = false; showBase(); };
   $('btnGiveUp').onclick = () => { show('pause', false); if (game) { game.state = 'lose'; paused = false; } };
