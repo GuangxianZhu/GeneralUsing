@@ -131,6 +131,21 @@
     drowner: { name: '水鬼',     hp: 70,  speed: 55,  r: 17, xp: 1, coin: 1, atk: 16, atkCd: 0.9, color: '#3f8f8a', solo: true, res: { ice: 0.6, electric: 1.4 } },
   };
 
+  // 攻城模式的建筑：不会动，挂在怪物列表里，所有武器都能打。block = 挡住车队；spawn = 每隔几秒吐一批怪；brood = 最多吐几批
+  // hp 是相对行尸的倍数，再按这一段的怪物数量放大（engine.js 的 structScale）
+  const STRUCTS = {
+    barricade: { name: '路障',     hp: 450, speed: 0, r: 64, xp: 6,  coin: 8,  atk: 0, atkCd: 1, color: '#7a6a55', struct: true, block: true, solo: true,
+      res: { explosive: 1.5, ballistic: 0.8, burn: 0, ice: 0.3, electric: 0.6 } },
+    nest:      { name: '尸巢',     hp: 150, speed: 0, r: 38, xp: 5,  coin: 6,  atk: 0, atkCd: 1, color: '#8a3f5a', struct: true, spawn: 2.6, brood: 6, solo: true,
+      res: { fire: 1.5, burn: 1.5, ice: 0.7 } },
+    core:      { name: '尸巢核心', hp: 1200, speed: 0, r: 86, xp: 30, coin: 60, atk: 0, atkCd: 1, color: '#a03050', struct: true, block: true, spawn: 2.0, solo: true,
+      res: { burn: 0.5, ice: 0.5 } },
+  };
+  // 攻城模式的参数：一段路多长、车速、天黑时限 = timeBase + 段数 × secTime、守军数量倍率（其余由尸巢补）、
+  // zspeed = 车队前进时僵尸自己走路的速度倍率（车在迎上去）、ram = 车头顶着路障 / 核心时每秒顶掉它多少血（占满血的比例）、
+  // 从检查点出发的车队血量、撞开尸巢掉多少血、路障离本段起点多远
+  const ATTACK = { secLen: 900, speed: 90, zspeed: 0.55, ram: { barricade: 0.16, core: 0.05 }, timeBase: 90, secTime: 30, count: 1, cpHp: 0.6, ramDmg: 0.04, barAt: 780, blockGap: 330, structExp: 0.6 };
+
   // 地形：range 射程倍率，speed 僵尸移速倍率，el 伤害类型倍率，road 路面左右边界，freeze 冻结加时
   const TERRAIN = {
     plain:  { name: '平原', desc: '没有特殊效果' },
@@ -168,8 +183,12 @@
     return {
       dmg: 1, crit: 0, el: {}, vs: {}, wall: 1, armor: 1, regen: 0, turrets: 0, mines: 0,
       rerolls: 0, luck: 0, xp: 1, coin: 1, slots: 5, startSkill: false, skillEff: [],
-      medkit: 0, startPicks: 0, firstGreen: false, planes: 0, gunMul: 1, vehMul: 1,
+      medkit: 0, startPicks: 0, firstGreen: false, planes: 0, gunMul: 1, vehMul: 1, convoy: 1,
     };
+  }
+  // 攻城：城防照样生效（城墙血量 = 车队血量，炮塔装在车头，地雷抛在车前），出战的载具再给车队加血（convoy）
+  function attackBonus(B) {
+    return Object.assign({}, B, { wall: B.wall * (B.convoy || 1) });
   }
 
   // 难度：1~10 档，或自定义倍率。奖励倍率由三项倍率算出来
@@ -194,7 +213,7 @@
     elem:     { name: '电冰流', skills: ['lance', 'ice', 'drone'] },
   };
 
-  const DATA = { SKILLS, CARDS, EVOS, LEARN, FALLBACK, RARITY, GOLD, ENEMIES, TERRAIN, BUILDS, WEAPONS, VEHICLES, baseStats, defaultBonus, presetDiff, customDiff, WAVES: 20 };
+  const DATA = { SKILLS, CARDS, EVOS, LEARN, FALLBACK, RARITY, GOLD, ENEMIES, STRUCTS, ATTACK, attackBonus, TERRAIN, BUILDS, WEAPONS, VEHICLES, baseStats, defaultBonus, presetDiff, customDiff, WAVES: 20 };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   root.ZD_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

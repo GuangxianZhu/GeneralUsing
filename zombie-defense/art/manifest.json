@@ -326,6 +326,84 @@
       "prompt": "A heavily damaged but still standing defensive wall of reinforced concrete blocks running across the full width, large cracks and missing chunks, exposed bent rebar, collapsed sandbags, soot and smoke stains. The wall body stays solid from the left edge to the right edge."
     },
     {
+      "id": "st_barricade",
+      "name": "攻城·路障",
+      "pri": "P1",
+      "group": "wall",
+      "style": "strip",
+      "view": "wall",
+      "post": [
+        "cutout",
+        "tile_h"
+      ],
+      "gen": [
+        1536,
+        448
+      ],
+      "px": [
+        480,
+        128
+      ],
+      "prompt": "A makeshift road barricade: a row of concrete jersey barriers with faded yellow and black hazard stripes, rusted burnt-out car wrecks wedged between them, welded steel anti-vehicle hedgehogs and coils of razor wire in front."
+    },
+    {
+      "id": "convoy_front",
+      "name": "攻城·车队车头",
+      "pri": "P1",
+      "group": "wall",
+      "style": "strip",
+      "view": "wall",
+      "post": [
+        "cutout",
+        "tile_h"
+      ],
+      "gen": [
+        1536,
+        448
+      ],
+      "px": [
+        480,
+        128
+      ],
+      "prompt": "The front edge of a huge armored military convoy vehicle: a heavy riveted steel ram plow with a yellow and black hazard stripe along its lower edge, welded armor plates, tow hooks and mesh-covered headlights, scratched olive drab paint."
+    },
+    {
+      "id": "st_nest",
+      "name": "攻城·尸巢",
+      "pri": "P1",
+      "group": "prop",
+      "style": "sprite",
+      "view": "top",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 192,
+      "draw": 100,
+      "prompt": "A zombie hive mound growing on asphalt: a pulsating heap of dark red flesh and grey sinew with a wet open pit in the center, thick fleshy tendrils spreading outward along the ground, scattered bones around it."
+    },
+    {
+      "id": "st_core",
+      "name": "攻城·尸巢核心",
+      "pri": "P1",
+      "group": "prop",
+      "style": "sprite",
+      "view": "top",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 320,
+      "draw": 230,
+      "prompt": "A giant zombie hive core growing on a road: a huge mound of dark red flesh fused with wrecked car parts, a glowing orange heart-like organ exposed in the center pit, thick fleshy tendrils spreading outward in all directions."
+    },
+    {
       "id": "base_floor",
       "name": "墙后地面",
       "pri": "P0",

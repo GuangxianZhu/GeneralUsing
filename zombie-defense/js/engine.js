@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const DATA = root.ZD_DATA || (typeof require !== 'undefined' ? require('./data.js') : null);
-  const { CARDS, EVOS, LEARN, FALLBACK, RARITY, GOLD, ENEMIES, BUILDS, TERRAIN, WEAPONS, VEHICLES } = DATA;
+  const { CARDS, EVOS, LEARN, FALLBACK, RARITY, GOLD, ENEMIES, STRUCTS, ATTACK, BUILDS, TERRAIN, WEAPONS, VEHICLES } = DATA;
   const ALL_CARDS = CARDS.concat(LEARN, EVOS);
 
   const W = 720;
@@ -39,11 +39,18 @@
       this.showNumbers = opt.showNumbers !== false;
       this.stress = !!opt.stress;
       this.opt = { diff: this.diff, B: opt.B, waves: opt.waves, terrain: opt.terrain, special: opt.special, startSkill: opt.startSkill, ctx: opt.ctx,
-        weapon: opt.weapon, vehicle: opt.vehicle, endless: opt.endless, specials: opt.specials, mods: opt.mods };
+        weapon: opt.weapon, vehicle: opt.vehicle, endless: opt.endless, specials: opt.specials, mods: opt.mods, mode: opt.mode };
       this.ctx = opt.ctx || null;    // 界面用：这局是哪个据点
       this.B = Object.assign(DATA.defaultBonus(), opt.B || {});
+      // 攻城：车队沿路推进，城墙血量 = 车队血量（出战载具有加成），炮塔在车头，地雷抛在车前
+      this.attack = opt.mode === 'attack' && !opt.endless && !opt.stress;
+      if (this.attack) this.B = DATA.attackBonus(this.B);
+      this.dist = 0; this.scrollY = 0; this.clock = 0; this.blocked = false; this.coreDead = false;
+      this.cp = null; this.fromCp = false; this.loseWhy = ''; this.structKills = 0; this.nestQ = [];
       this.endless = !!opt.endless;   // 无尽深渊：没有最后一波
       this.waves = this.endless ? 9999 : (opt.waves || DATA.WAVES);
+      this.cpEvery = Math.max(1, Math.round(this.waves / 5));   // 每走完这么多段存一个检查点
+      this.timeLimit = ATTACK.timeBase + this.waves * ATTACK.secTime;   // 天黑时限
       this.terrain = TERRAIN[opt.terrain] ? opt.terrain : 'plain';
       const T = TERRAIN[this.terrain];
       this.T = { range: T.range || 1, speed: T.speed || 1, el: Object.assign({}, T.el || {}), road: T.road || [40, W - 40], freeze: T.freeze || 0, specialMul: T.special || 1, barrels: T.barrels || 0 };
@@ -115,6 +122,7 @@
     setHeight(H) {
       this.H = H;
       this.wallY = H - 270;          // 僵尸停在这条线攻击城墙
+      this.blockY = this.wallY - ATTACK.blockGap;   // 攻城：路障、核心到这条线就把车队挡住
       this.heroX = W / 2;
       this.heroY = H - 140;
       this.padY = this.wallY + 42;
@@ -151,7 +159,7 @@
       this.wave = w; this.waveT = 0;
       const ew = this.ew(w);
       const ec = Math.min(ew, 24);   // 数量到第 24 波封顶，再往后只涨血
-      const n = Math.round((6 + 2.6 * ec + 0.09 * ec * ec) * this.diff.count * this.mods.count * CROWD);
+      const n = Math.round((6 + 2.6 * ec + 0.09 * ec * ec) * this.diff.count * this.mods.count * CROWD * (this.attack ? ATTACK.count : 1));
       const sp = this.specialAt(w);
       const list = [];
       const mix = [
@@ -215,6 +223,21 @@
       }
       list.sort((a, b) => a.t - b.t);
       this.spawnList = list; this.spawnIdx = 0;
+      if (this.attack) {
+        this.placeStructs(w);
+        // 化工厂：每段路上有 2 个油桶
+        if (this.T.barrels) {
+          const [L, R] = this.T.road;
+          for (let i = 0; i < 2; i++) this.barrels.push({ x: L + 40 + this.rand() * (R - L - 80), y: -60 - this.rand() * ATTACK.secLen * 0.7 });
+        }
+        // 地雷：每段开头往车前抛一排，落在路上跟着地面走
+        this.mines = this.mines.filter(m => !m.done);
+        for (let i = 0; i < this.B.mines; i++) {
+          const [L, R] = this.T.road;
+          this.mines.push({ x: L + (i + 0.5) * (R - L) / this.B.mines, y: this.wallY - 380 - this.rand() * 140 });
+        }
+        return;
+      }
       // 化工厂：开局在场地中段放油桶
       if (w === 1 && this.T.barrels) {
         const [L, R] = this.T.road;
@@ -228,12 +251,107 @@
       }
     }
 
+    // ---------- 攻城：建筑 ----------
+    // 建筑血量跟着这一段的怪物数量涨（数量的 0.6 次方：范围技能对单个建筑只算一次伤害）；再乘 0.5 ×（段数 / 10）²：20 段的据点升级多、每段怪少，建筑要硬一些
+    structScale(ew) {
+      const ec = Math.min(ew, 24);
+      const k = this.waves / 10;
+      return Math.pow((6 + 2.6 * ec + 0.09 * ec * ec) / 11.56, 0.6) * 0.5 * k * k;
+    }
+    // 每段：终点前一道路障，后面跟着尸巢；最后一段换成尸巢核心
+    placeStructs(w) {
+      const [L, R] = this.T.road, mid = (L + R) / 2, last = w === this.waves;
+      const y = this.blockY - ATTACK.barAt;
+      this.spawnStruct(last ? 'core' : 'barricade', mid, y);
+      const nests = last ? 2 : w < 2 ? 0 : w > this.waves * 0.6 ? 2 : 1;
+      for (let i = 0; i < nests; i++) {
+        const side = (i + w) % 2 ? 1 : -1;
+        this.spawnStruct('nest', mid + side * ((R - L) / 2 - 70 - this.rand() * 40), y - (last ? -40 : 150) - this.rand() * 50);
+      }
+    }
+    spawnStruct(type, x, y) {
+      const e = this.makeEnemy(type, false, false, x);
+      e.y = y; e.struct = true; e.speed = 0; e.spawnT = 1.2 + this.rand();
+      this.enemies.push(e);
+      return e;
+    }
+    updateStruct(e, dt) {
+      const d = e.def;
+      if (d.spawn && e.y > -30 && !(d.brood && e.brood >= d.brood)) {
+        e.spawnT -= dt;
+        if (e.spawnT <= 0) { e.spawnT = d.spawn; e.brood = (e.brood || 0) + 1; this.nestQ.push(e); }
+      }
+      if (!d.block && e.y >= this.wallY - e.r) {
+        // 没打掉的尸巢被车队撞开，车队掉血
+        e.alive = false; e.lastDmg = 'ram';
+        if (this.vis && this.dead.length < 200) this.dead.push(e);
+        this.wallHp -= this.wallMax * ATTACK.ramDmg; this.shake = 10;
+        this.fx.booms.push({ x: e.x, y: e.y, r: 80, t: 0, T: 0.45, c: '#ff5a3a' });
+      }
+    }
+    // 尸巢吐怪
+    flushNests() {
+      const ew = this.ew(this.wave);
+      for (const s of this.nestQ) {
+        if (!s.alive) continue;
+        const n = s.type === 'core' ? 3 : 2;
+        for (let i = 0; i < n; i++) {
+          const r = this.rand();
+          const type = ew >= 3 && r < 0.3 ? 'runner' : s.type === 'core' && ew >= 5 && r > 0.85 ? 'shield' : 'walker';
+          const e = this.spawn(type, false, false, s.x + (this.rand() - 0.5) * s.r * 1.6);
+          e.y = s.y + s.r * 0.5 + this.rand() * 20;
+        }
+        if (this.fx.booms.length < 60) this.fx.booms.push({ x: s.x, y: s.y + s.r * 0.4, r: 34, t: 0, T: 0.35, c: '#b0507a' });
+      }
+      this.nestQ.length = 0;
+    }
+    // 车队前进：路障、核心到了挡车线就停；地面上的东西一起往下移
+    advance(dt) {
+      this.clock += dt;
+      let dy = ATTACK.speed * dt, blocked = false;
+      for (const e of this.enemies) {
+        if (!e.alive || !e.struct || !e.def.block) continue;
+        const room = this.blockY - e.y;
+        if (room <= 0.01) {
+          dy = 0; blocked = true;
+          // 车头顶着它：每秒顶掉固定比例的血，火力再猛一点就开得更快
+          const d = e.maxHp * (ATTACK.ram[e.type] || 0) * dt;
+          e.hp -= d; this.dmgBySkill.convoy = (this.dmgBySkill.convoy || 0) + d;
+          this.ramT = (this.ramT || 0) - dt;
+          if (this.ramT <= 0) { this.ramT = 0.6; e.hitT = this.time; e.lastDmg = 'ram'; this.shake = Math.max(this.shake, 3); }
+          if (e.hp <= 0) this.kill(e);
+        } else if (room < dy) dy = room;
+      }
+      this.blocked = blocked;
+      if (dy > 0) {
+        this.dist += dy; this.scrollY += dy;
+        for (const e of this.enemies) {
+          if (!e.alive) continue;
+          e.y += dy;
+          if (!e.struct) { const m = this.wallY - e.r * (e.def.ranged ? 1 : 0.6); if (e.y > m && !e.def.ram) e.y = m; }
+          if (e.stopAt !== undefined) e.stopAt += dy;
+        }
+        for (const b of this.barrels) b.y += dy;
+        if (this.mines.length) { for (const m of this.mines) m.y += dy; this.mines = this.mines.filter(m => m.y < this.wallY - 30); }
+        const F = this.fx;
+        for (const a of [F.fires, F.booms, F.ices, F.bombs]) for (const o of a) o.y += dy;
+        for (const o of F.shells) o.ty += dy;
+        if (this.barrels.length) this.barrels = this.barrels.filter(b => !b.done && b.y < this.wallY);
+      }
+      // 进入下一段；每 cpEvery 段存一个检查点（从检查点出发的这一趟不再存）
+      if (this.wave < this.waves && this.dist >= this.wave * ATTACK.secLen) {
+        this.startWave(this.wave + 1);
+        if (!this.fromCp && (this.wave - 1) % this.cpEvery === 0) this.cp = { sec: this.wave - 1, snap: this.serializeCp() };
+      }
+    }
+
     makeEnemy(type, elite, boss, x) {
-      const d = ENEMIES[type];
+      const d = ENEMIES[type] || STRUCTS[type];
       const w = this.ew(this.wave || 1);
       // 难度血量倍率在前 8 波逐步生效，前期先让你升起级来
       const dHp = 1 + (this.diff.hp - 1) * Math.min(1, w / 8);
-      const hpMul = this.waveHp(w) * dHp * this.mods.hp * (boss ? (this.endless ? 30 : 70) : elite ? 14 : 1);
+      // 建筑血量只吃难度倍率的 structExp 次方：后期怪物血量涨得比玩家伤害快（差的那部分靠城墙扛），建筑要按伤害涨
+      const hpMul = this.waveHp(w) * (d.struct ? Math.pow(dHp, ATTACK.structExp) * this.structScale(w) : dHp) * this.mods.hp * (boss ? (this.endless ? 30 : 70) : elite ? 14 : 1);
       const cd = boss || elite || d.solo ? 1 : CROWD;
       const e = {
         uid: this.uid++, type, def: d, elite, boss,
@@ -288,14 +406,18 @@
           e.y = -100 + this.rand() * this.wallY * 0.75;
         }
       } else {
+        if (this.attack) this.advance(dt);
+        // 守城按时间刷怪；攻城按这一段走了多远（守军站在路上，车开到才出现）
         const L = this.spawnList;
-        while (this.spawnIdx < L.length && L[this.spawnIdx].t <= this.waveT) {
+        const at = this.attack ? (this.dist - (this.wave - 1) * ATTACK.secLen) / ATTACK.secLen * SPAWN_SPAN : this.waveT;
+        while (this.spawnIdx < L.length && L[this.spawnIdx].t <= at) {
           const s = L[this.spawnIdx++];
           this.spawn(s.type, s.elite, s.boss, s.x, s.mid);
         }
       }
 
       this.updateEnemies(dt);
+      if (this.nestQ.length) this.flushNests();
       if (this.B.regen > 0) this.wallHp = Math.min(this.wallMax, this.wallHp + this.wallMax * this.B.regen * dt);
       if (this.B.medkit && !this.medkitUsed && this.wallHp > 0 && this.wallHp < this.wallMax * 0.4) {
         this.medkitUsed = true;
@@ -317,8 +439,16 @@
       while (this.xp >= this.need()) { this.xp -= this.need(); this.level++; this.pickQueue.push(this.firstPickMin); this.firstPickMin = 0; }
 
       // 胜负与波次
-      if (this.wallHp <= 0) { this.wallHp = 0; this.state = 'lose'; return; }
-      if (!this.stress) {
+      if (this.wallHp <= 0) { this.wallHp = 0; this.state = 'lose'; this.loseWhy = 'hp'; return; }
+      if (this.attack) {
+        // 攻城：打掉核心，再把场上剩下的僵尸清完就赢；拖到天黑就输
+        if (this.coreDead) {
+          let alive = 0;
+          for (const e of this.enemies) if (e.alive) alive++;
+          if (!alive && this.spawnIdx >= this.spawnList.length) { this.state = 'win'; return; }
+        }
+        if (this.clock >= this.timeLimit) { this.state = 'lose'; this.loseWhy = 'dark'; return; }
+      } else if (!this.stress) {
         let alive = 0;
         for (const e of this.enemies) if (e.alive) alive++;
         const spawnDone = this.spawnIdx >= this.spawnList.length;
@@ -337,11 +467,14 @@
 
     updateEnemies(dt) {
       const E = this.enemies;
+      // 攻城：车队前进时僵尸自己走得慢一些（车在迎上去）；车队被挡住时照常走
+      const zs = this.attack && !this.blocked ? ATTACK.zspeed : 1;
       let j = 0;
       for (let i = 0; i < E.length; i++) {
         const e = E[i];
         if (!e.alive) continue;
         E[j++] = e;
+        if (e.struct) { this.updateStruct(e, dt); continue; }
         if (e.stunT > 0) e.stunT -= dt;
         if (e.frozenT > 0) e.frozenT -= dt;
         if (e.slowT > 0) e.slowT -= dt;
@@ -356,7 +489,7 @@
           if (!held) {
             // 冲刺中的撞车尸被减速就冲不起来
             const mul = e.charging ? (e.slowT > 0 ? 0.5 : 4.5) : (e.slowT > 0 ? 0.5 : 1);
-            e.y += e.speed * mul * dt;
+            e.y += e.speed * mul * zs * dt;
             if (e.y > stopY) e.y = stopY;
           }
         } else if (e.def.ram) {
@@ -441,7 +574,7 @@
 
     // 控制：免疫期内无效，精英减半
     cc(e, field, dur) {
-      if (e.ccImm > 0) return;
+      if (e.ccImm > 0 || e.struct) return;
       if (e.elite) dur *= 0.5;
       if (e[field] < dur) e[field] = dur;
     }
@@ -452,8 +585,13 @@
       const res = e.def.res[type];
       if (res !== undefined) d *= res;
       d *= this.B.dmg * (this.B.el[type] || 1) * (this.T.el[type] || 1) * (this.B.vs[e.type] || 1);
+      // 载具、地雷、油桶的伤害是按怪物血量倍率给的，打建筑时折回建筑的血量指数
+      if (e.struct && (src === 'vehicle' || src === 'mine' || src === 'barrel')) {
+        const dHp = 1 + (this.diff.hp - 1) * Math.min(1, this.ew(this.wave) / 8);
+        d *= Math.pow(dHp, ATTACK.structExp - 1);
+      }
       if (d <= 0) return;
-      if (e.frozenT > 0 && this.S.ice.evo) d *= 1.6;
+      if (e.frozenT > 0 && this.S.ice.evo && !e.struct) d *= 1.6;
       e.hp -= d;
       e.hitT = this.time; e.lastDmg = type;
       this.dmgBySkill[src] = (this.dmgBySkill[src] || 0) + d;
@@ -464,6 +602,20 @@
     kill(e) {
       e.alive = false;
       if (this.vis && this.dead.length < 200) this.dead.push(e);
+      if (e.struct) {
+        // 建筑：不算击杀数和图鉴；核心被毁，剩下的尸巢一起塌，没到的守军不再出现
+        this.structKills++;
+        if (!this.stress) this.xp += e.xp * this.xpMult;
+        this.coins += e.coin * this.diff.reward * this.B.coin;
+        this.fx.booms.push({ x: e.x, y: e.y, r: e.r * 1.8, t: 0, T: 0.5, c: '#ffd27a' });
+        this.shake = Math.min(12, this.shake + (e.type === 'nest' ? 3 : 8));
+        if (e.type === 'core') {
+          this.coreDead = true;
+          this.spawnList = this.spawnList.slice(this.spawnIdx).filter(s => s.boss); this.spawnIdx = 0;
+          for (const o of this.enemies) if (o.alive && o.struct) { o.alive = false; o.lastDmg = 'explosive'; if (this.vis && this.dead.length < 200) this.dead.push(o); }
+        }
+        return;
+      }
       this.kills++;
       this.killsByType[e.type] = (this.killsByType[e.type] || 0) + 1;
       if (!this.stress) this.xp += e.xp * this.xpMult;
@@ -504,7 +656,7 @@
 
     fireVolley() {
       const Wp = this.weapon;
-      let t = Wp.target === 'big' && this.big && this.big.alive && this.big.elite ? this.big : this.front;
+      let t = Wp.target === 'big' && this.big && this.big.alive && (this.big.elite || this.big.struct) ? this.big : this.front;
       if (!t || !t.alive) t = this.pickTarget();
       if (!t) return;
       const g = this.S.gun;
@@ -576,7 +728,7 @@
             if (e.fly || R.hit.indexOf(e.uid) >= 0) return;
             R.hit.push(e.uid);
             this.damage(e, unit * D.dmg, 'ram', false, 'vehicle');
-            if (e.alive) { e.y = Math.max(-40, e.y - 90); this.cc(e, 'stunT', 0.4); }
+            if (e.alive && !e.struct) { e.y = Math.max(-40, e.y - 90); this.cc(e, 'stunT', 0.4); }
           });
           if (R.y < this.targetY - 120) V.run = null;
         } else if (V.t <= 0 && this.front) {
@@ -1024,7 +1176,22 @@
         wallHp: this.wallHp, wallMax: this.wallMax, kills: this.kills, coins: this.coins, time: this.time,
         cd: this.cd, dmgBySkill: this.dmgBySkill,
         enemies: this.enemies.filter(e => e.alive).map(e => [e.type, e.elite ? 1 : 0, e.boss ? 1 : 0, Math.round(e.x), Math.round(e.y), e.hp, e.maxHp]),
+        dist: this.dist, clock: this.clock, timeLimit: this.timeLimit, coreDead: this.coreDead, fromCp: this.fromCp, structKills: this.structKills,
+        cpSec: this.cp ? this.cp.sec : 0,
       };
+    }
+    // 检查点：只留技能和进度，这一段的怪和建筑到时重新摆
+    serializeCp() {
+      const d = this.serialize();
+      d.enemies = []; d.spawnList = []; d.cpStart = true; d.cpSec = 0;
+      d.dist = (this.wave - 1) * ATTACK.secLen;
+      return d;
+    }
+    // 从检查点出发：车队血量 60%，天黑时限按剩下的路程算；这一趟不再存新的检查点
+    static fromCheckpoint(snap, opt) {
+      const g = Game.restore(snap, opt);
+      g.fromCp = true;
+      return g;
     }
 
     static restore(data, opt) {
@@ -1046,8 +1213,26 @@
       g.enemies = data.enemies.map(a => {
         const e = g.makeEnemy(a[0], !!a[1], !!a[2]);
         e.x = a[3]; e.y = Math.min(a[4], g.wallY - e.r * 0.6); e.hp = a[5]; e.maxHp = a[6];
+        if (e.def.struct) { e.struct = true; e.speed = 0; e.spawnT = 1.5; }
         return e;
       });
+      if (g.attack) {
+        g.dist = data.dist || 0; g.clock = data.clock || 0; g.timeLimit = data.timeLimit || g.timeLimit;
+        g.coreDead = !!data.coreDead; g.fromCp = !!data.fromCp; g.structKills = data.structKills || 0;
+        g.barrels = [];
+        if (data.cpStart) {
+          // 检查点：血量、时限重新算，这一段重新摆
+          const full = Math.round(4300 * g.diff.wall * g.B.wall);
+          g.wallMax = full; g.wallHp = Math.round(full * ATTACK.cpHp);
+          g.clock = 0; g.timeLimit = ATTACK.timeBase + (g.waves - data.wave + 1) * ATTACK.secTime;
+          g.medkitUsed = false;
+          g.rerolls = g.B.rerolls;                                              // 刷新次数补满
+          for (let i = 0; i < g.B.startPicks; i++) g.pickQueue.push(2);          // 这次带的空投箱照样生效
+          g.startWave(data.wave);
+        } else if (data.cpSec) {
+          g.cp = { sec: data.cpSec, snap: null };   // 快照已经存在档里了
+        }
+      }
       g.state = 'run';
       if (g.pickQueue.length) { g.cards = g.rollCards(g.pickQueue[0]); g.state = 'choose'; }
       return g;

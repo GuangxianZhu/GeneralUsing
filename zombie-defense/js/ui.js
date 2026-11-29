@@ -74,6 +74,16 @@
     M.updateSieges(P, now); M.dailyEnsure(P, now); saveP();
     show('base', true); show('hudBtns', false); show('devPanel', false);
     renderBase();
+    if (P.notice === 'v3') {   // 旧存档升上来：说明一次地图重置
+      P.notice = ''; saveP();
+      openRewards('攻城模式上线', [
+        '<span>新玩法</span><span>没收复的据点改成攻城：车队推进，打掉尸巢核心</span>',
+        '<span>守城</span><span>收复后的据点打守城：反扑、巡防、无尽深渊</span>',
+        '<span>地图</span><span>据点全部重置，要用攻城重新收复</span>',
+        '<span>保留</span><span>实验室、城防、装备、武器、载具、图鉴、资源</span>',
+        '<span>前哨产出</span><span>重置前攒的已经自动收取</span>',
+      ]);
+    }
   }
 
   let prevRes = null;   // 上次显示的资源数，涨了就让那一格跳一下
@@ -172,7 +182,7 @@
   function runLabel(run) {
     const c = run.opt && run.opt.ctx;
     const where = c && c.mode === 'node' && M.NODES[c.id] ? M.NODES[c.id].name : c && c.mode === 'abyss' ? '无尽深渊' : '自由挑战';
-    return `${where} · 第 ${run.wave} 波`;
+    return `${where} · 第 ${run.wave} ${run.opt && run.opt.mode === 'attack' ? '段' : '波'}`;
   }
 
   function pageMap() {
@@ -189,7 +199,7 @@
     // 反扑警报
     for (const sg of P.sieges) {
       const n = M.NODES[sg.id];
-      h += `<div class="alert" data-act="siegeGo" data-id="${n.id}">尸潮反扑！<b>${n.name}</b> 被围攻，剩 <b data-end="${sg.end}"></b>。守住双倍产出 24 小时，没守住就停产。</div>`;
+      h += `<div class="alert" data-act="siegeGo" data-id="${n.id}">尸潮反扑！<b>${n.name}</b> 被围攻，剩 <b data-end="${sg.end}"></b>。守城守住双倍产出 24 小时，没守住就失守，要攻城打回来。</div>`;
     }
     // 前哨产出
     if (P.lastCollect) {
@@ -237,7 +247,7 @@
   function rebirthCard() {
     const c = P.cycle;
     return `<div class="card2" style="border-color:#ffb35a"><div class="title">轮回（第 ${c} → ${c + 1} 轮）</div>
-      <div class="muted">地图重置，40 个据点重新解放。怪物血量再 ×1.6，每个据点多一个随机词条。实验室、城防、装备、武器、载具、图鉴全部保留；解锁过的武器不收回。永久伤害 +20%、城墙 +10%（每轮叠加），前哨产出和据点金币变成 ×${(1 + 0.6 * c).toFixed(1)}。</div>
+      <div class="muted">地图重置，40 个据点重新收复。怪物血量再 ×1.6，每个据点多一个随机词条。实验室、城防、装备、武器、载具、图鉴全部保留；解锁过的武器不收回。永久伤害 +20%、城墙 +10%（每轮叠加），前哨产出和据点金币变成 ×${(1 + 0.6 * c).toFixed(1)}。</div>
       <button class="alt" data-act="rebirth" style="border-color:#ffb35a;color:#ffb35a">${rebirthArmed ? '再点一次：确认轮回' : '开始轮回'}</button></div>`;
   }
 
@@ -276,24 +286,32 @@
     const open = M.nodeOpen(P, n.id), rec = P.nodes[n.id] || { stars: 0, clears: 0 };
     const T = TERRAIN[n.terrain], region = M.REGIONS.find(r => r.id === n.region);
     const sg = M.siegeOf(P, n.id);
-    const pw = myPower(), recPw = Math.round(M.nodeRec(P, n.id) * (sg ? 1.12 : 1)), md = M.nodeMod(P, n.id);
+    // 没收复的据点打攻城（车队推进），收复了的打守城
+    const atk = M.nodeMode(P, n.id) === 'attack', cp = M.checkpointOf(P, n.id);
+    const pw = atk ? M.attackPower(M.bonus(P)) : myPower(), recPw = Math.round(M.nodeRec(P, n.id) * (sg ? 1.12 : 1)), md = M.nodeMod(P, n.id);
     const pc = pw >= recPw ? '#7ddc6a' : pw >= recPw * 0.8 ? '#ffcf5a' : '#ff6a5a';
-    let h = `<div class="card2"><div class="title">${n.name}${n.boss ? ' <span class="tagN">BOSS</span>' : ''}</div>`;
+    let h = `<div class="card2"><div class="title">${n.name} <span class="${atk ? 'tagN' : 'tagE'}">${atk ? '攻城' : '守城'}</span>${n.boss ? ' <span class="tagN">BOSS</span>' : ''}</div>`;
     if (sg) h += `<div class="alert" style="margin-top:8px">被尸潮围攻，剩 <b data-end="${sg.end}"></b>。这局怪物血量 +15%；守住：双倍产出 24 小时、金币 ×1.5、补给券 +2。</div>`;
-    else if (rec.lost) h += `<div class="alert" style="margin-top:8px">失守了，停产中。打赢一次就夺回来。</div>`;
+    else if (rec.lost) h += `<div class="alert" style="margin-top:8px">失守了，停产中。攻城打赢一次就夺回来。</div>`;
+    else if (atk) h += `<div class="muted" style="margin-top:6px">车队沿路推进，拆掉路障和尸巢，天黑前打掉尸巢核心、清完剩下的僵尸就收复。城防照样生效：炮塔装在车头，地雷抛在车前。</div>`;
     else if ((rec.boostUntil || 0) > now) h += `<div class="muted" style="color:#ffd34a">双倍产出中，剩 <span data-end="${rec.boostUntil}"></span></div>`;
     h += `<div class="kv2"><span>地形</span><span>${T.name}（${T.desc}）</span></div>`;
     h += `<div class="kv2"><span>特色怪</span><span>${region.specialName}</span></div>`;
     if (md) h += `<div class="kv2"><span>轮回词条</span><span style="color:#ffb35a">${md.name}：${md.text}</span></div>`;
-    h += `<div class="kv2"><span>波数</span><span>${n.waves} 波（2 倍速约 ${n.waves === 20 ? 3 : 1.5} 分钟）</span></div>`;
-    h += `<div class="kv2"><span>推荐战力</span><span><b style="color:${pc}">${fmt(recPw)}</b>　你的 ${fmt(pw)}</span></div>`;
+    if (atk) h += `<div class="kv2"><span>路程</span><span>${n.waves} 段（2 倍速约 ${n.waves === 20 ? 3 : 1.5} 分钟），每 ${n.waves / 5} 段一个检查点</span></div>`;
+    else h += `<div class="kv2"><span>波数</span><span>${n.waves} 波（2 倍速约 ${n.waves === 20 ? 3 : 1.5} 分钟）</span></div>`;
+    h += `<div class="kv2"><span>推荐战力</span><span><b style="color:${pc}">${fmt(recPw)}</b>　你的${atk ? '攻城战力' : ''} ${fmt(pw)}</span></div>`;
+    if (cp) h += `<div class="kv2"><span>检查点</span><span style="color:#ffd34a">已推进到第 ${cp.sec} 段</span></div>`;
     h += `<div class="kv2"><span>最好成绩</span><span class="stars">${starText(rec.stars)}</span></div>`;
     const rate = M.nodeRate(P, n.id, now), links = M.linkCount(P, n.id);
-    h += `<div class="kv2"><span>前哨产出</span><span>${M.liberated(P, n.id) ? `每小时 ${PRODN[n.prod]} ${rate >= 10 ? fmt(rate) : rate.toFixed(1)}（补给线 ${links} 条 +${links * 5}%）` : `解放后产出${PRODN[n.prod]}`}</span></div>`;
-    if (n.buff) h += `<div class="kv2"><span>全局加成</span><span style="color:${M.liberated(P, n.id) ? '#ffd34a' : '#8a9099'}">★ ${n.buff.text}${M.liberated(P, n.id) ? '（生效中）' : '（解放后生效）'}</span></div>`;
-    h += `<div class="kv2"><span>星级</span><span>通关 1 星，城墙剩 50% 2 星、80% 3 星；新星芯片 +3</span></div>`;
+    h += `<div class="kv2"><span>前哨产出</span><span>${M.liberated(P, n.id) ? `每小时 ${PRODN[n.prod]} ${rate >= 10 ? fmt(rate) : rate.toFixed(1)}（补给线 ${links} 条 +${links * 5}%）` : `收复后产出${PRODN[n.prod]}`}</span></div>`;
+    if (n.buff) h += `<div class="kv2"><span>全局加成</span><span style="color:${M.liberated(P, n.id) ? '#ffd34a' : '#8a9099'}">★ ${n.buff.text}${M.liberated(P, n.id) ? '（生效中）' : '（收复后生效）'}</span></div>`;
+    h += `<div class="kv2"><span>星级</span><span>${atk ? '收复 1 星，车队剩 50% 2 星、80% 3 星' : '守住 1 星，城墙剩 50% 2 星、80% 3 星'}；新星芯片 +3</span></div>`;
     h += preBattle();
-    h += `<button data-act="start" ${open ? '' : 'disabled'}>${open ? (hasRun ? '放弃上局并出战' : sg ? '出战守城' : '出战') : '先解放相邻的据点'}</button>`;
+    const pre = hasRun ? '放弃上局并' : '';
+    if (!open) h += `<button data-act="start" disabled>先收复相邻的据点</button>`;
+    else if (cp) h += `<button data-act="start">${pre}从检查点出发<small style="display:block;font-size:13px;opacity:0.85;margin-top:2px">第 ${cp.sec + 1} 段起 · 车队 60% 血 · 最多 2 星 · 只能用一次</small></button><button class="alt" data-act="startFresh">${pre}从头出发</button>`;
+    else h += `<button data-act="start">${pre}${atk ? '出战攻城' : sg ? '出战守城' : '巡防（守城）'}</button>`;
     if (rec.stars >= 3) {
       const c = M.sweepCost(n.id);
       h += `<button class="alt" data-act="sweep" ${M.canSweep(P, n.id) ? '' : 'disabled'}>扫荡（燃料 ${c}，拿约 70% 的金币）</button>`;
@@ -378,7 +396,7 @@
       h += '<div class="muted">研究立即生效。芯片来自精英、BOSS、据点星级、雷达站类前哨和补给箱。</div>';
       for (const br of ['火力', '战术']) h += `<h3>${br}</h3><div class="grid">` + M.RESEARCH.filter(r => r.br === br).map(r => upRow(r, 'research')).join('') + '</div>';
     } else {
-      h += '<div class="muted">城防只花金币，立即生效。</div><div class="grid">' + M.DEFENSE.map(d => upRow(d, 'defense')).join('') + '</div>';
+      h += '<div class="muted">城防只花金币，立即生效。攻城时装在车队上：城墙血量就是车队血量，炮塔在车头，地雷抛在车前。</div><div class="grid">' + M.DEFENSE.map(d => upRow(d, 'defense')).join('') + '</div>';
     }
     return h;
   }
@@ -414,7 +432,7 @@
     return h + '</div>';
   }
   function pageHangar() {
-    let h = '<div class="muted">带 1 辆载具进战斗，冷却好了自动出击，不用操作。建造和升级花零件和金币，每级载具伤害 +8%。</div><div class="grid">';
+    let h = '<div class="muted">带 1 辆载具进战斗，冷却好了自动出击，不用操作。建造和升级花零件和金币，每级载具伤害 +8%；攻城时它带队，每级车队血量再 +2%。</div><div class="grid">';
     for (const id of Object.keys(VEHICLES)) {
       const d = VEHICLES[id], v = P.garage[id], on = P.vehicle === id;
       h += `<div class="card2" style="margin-top:8px;${on ? 'border-color:#ffd34a' : ''}"><div class="title">${d.name}${on ? ' <span class="tagE">出战中</span>' : ''}${v ? `<span class="lv">Lv ${v.lv} / ${M.VEH_LV_MAX}</span>` : ''}</div>
@@ -632,6 +650,7 @@
     }
     else if (act === 'region') { regionIdx = +b.dataset.r; selNode = null; renderBase(); }
     else if (act === 'start') startNode(selNode);
+    else if (act === 'startFresh') startNode(selNode, true);
     else if (act === 'free') startFree();
     else if (act === 'resume') resumeRun();
     else if (act === 'collect') {
@@ -722,15 +741,26 @@
   $('page').addEventListener('change', onSet);
 
   // ================= 出战 =================
-  function startNode(id) { startGame(Object.assign(M.nodeGame(P, id), { ctx: { mode: 'node', id, build: settings.build } })); }
+  // fresh = 不用检查点，从头打
+  function startNode(id, fresh) {
+    const o = Object.assign(M.nodeGame(P, id), { ctx: { mode: 'node', id, build: settings.build } });
+    if (fresh) M.clearCheckpoint(P, id);
+    startGame(o, o.mode === 'attack' ? M.takeCheckpoint(P, id) : null);   // 检查点用一次就没了
+  }
   function startFree() { startGame({ diff: currentDiff(), waves: DATA.WAVES, terrain: 'plain', weapon: P.weapon || 'rifle', ctx: { mode: 'free', build: settings.build } }); }
   function startAbyss() { M.abyssEnsure(P, Date.now()); startGame(Object.assign(M.abyssGame(P), { ctx: { mode: 'abyss', build: settings.build } })); }
-  function startGame(o) {
+  function startGame(o, cp) {
     del(KEY_RUN);
     const B = M.bonus(P);
     o.ctx.supplies = M.useSupplies(P, B, [settings.sup1, settings.sup2].filter(Boolean));
     saveP();
-    enterGame(new Game(Object.assign({ H: view.H, showNumbers: settings.nums, B, startSkill: settings.startSkill, vehicle: M.useVehicle(P) }, o)));
+    const base = { H: view.H, showNumbers: settings.nums, B, startSkill: settings.startSkill, vehicle: M.useVehicle(P) };
+    if (cp) {
+      // 从检查点接着打：技能和等级是当时的，全局加成、载具按现在的
+      try { enterGame(Game.fromCheckpoint(cp.snap, Object.assign(base, { ctx: o.ctx }))); return; }
+      catch (e) { console.error(e); }
+    }
+    enterGame(new Game(Object.assign(base, o)));
   }
   function resumeRun() {
     const run = load(KEY_RUN, null);
@@ -739,8 +769,9 @@
     catch (e) { console.error(e); del(KEY_RUN); renderBase(); }
   }
 
+  let cpSaved = null;   // 攻城：已经写进存档的检查点
   function enterGame(g) {
-    game = g; paused = false; cardsShown = false; ended = false;
+    game = g; paused = false; cardsShown = false; ended = false; cpSaved = g.cp;
     game.showNumbers = settings.nums;
     game.setHeight(view.H);
     show('base', false); show('end', false); show('pause', false); show('cards', false); show('sheet', false);
@@ -794,11 +825,11 @@
     let alive = 0, elite = 0, boss = 0;
     for (const e of g.enemies) if (e.alive) { alive++; if (e.boss) boss++; else if (e.elite) elite++; }
     const m = Math.floor(g.time / 60), sec = Math.floor(g.time % 60), hp = g.wallHp / g.wallMax;
-    let r = `<div class="big2">${g.endless ? `深渊 · 第 ${g.wave} 波` : `第 ${g.wave} / ${g.waves} 波`}</div><div class="sub">用时 ${m}:${String(sec).padStart(2, '0')} · Lv ${g.level}${settings.speed2 ? ' · 2 倍速' : ''}</div>
+    let r = `<div class="big2">${g.endless ? `深渊 · 第 ${g.wave} 波` : g.attack ? `攻城 · 第 ${g.wave} / ${g.waves} 段` : `第 ${g.wave} / ${g.waves} 波`}</div><div class="sub">用时 ${m}:${String(sec).padStart(2, '0')} · Lv ${g.level}${settings.speed2 ? ' · 2 倍速' : ''}</div>
       <h4>战场</h4><div class="kv2"><span>场上僵尸</span><span>${alive}${elite || boss ? `（精英 ${elite}${boss ? '，BOSS ' + boss : ''}）` : ''}</span></div>
-      <div class="kv2"><span>本波还没出来</span><span>${Math.max(0, g.spawnList.length - g.spawnIdx)}</span></div>
+      <div class="kv2"><span>${g.attack ? '这段还没出来' : '本波还没出来'}</span><span>${Math.max(0, g.spawnList.length - g.spawnIdx)}</span></div>
       <div class="kv2"><span>击杀</span><span>${fmt(g.kills)}</span></div><div class="kv2"><span>${ico('ui_res_coin', '', 'sm')}金币</span><span>${fmt(g.coins)}</span></div>
-      <h4>城墙</h4><div class="hpb"><div style="width:${hp * 100}%;background:${hp > 0.5 ? '#45c15a' : hp > 0.25 ? '#e0b23a' : '#e0473a'}"></div></div><div class="sub">${fmt(Math.ceil(g.wallHp))} / ${fmt(g.wallMax)}</div>`;
+      <h4>${g.attack ? '车队' : '城墙'}</h4><div class="hpb"><div style="width:${hp * 100}%;background:${hp > 0.5 ? '#45c15a' : hp > 0.25 ? '#e0b23a' : '#e0473a'}"></div></div><div class="sub">${fmt(Math.ceil(g.wallHp))} / ${fmt(g.wallMax)}</div>`;
     if (g.vehicle) {
       const V = g.vehicle, rd = 1 - Math.max(0, Math.min(1, V.t / V.def.cd));
       r += `<h4>载具</h4><div class="sk">${ico('ui_v_' + V.id, '', 'uico')}<div style="flex:1"><div class="nm">${V.def.name}</div><div class="cdb"><div style="width:${rd * 100}%"></div></div></div></div>`;
@@ -839,7 +870,7 @@
     if (game.stress) { location.search = ''; return; }
     paused = true; saveRun();
     const owned = game.owned.map(k => SKILLS[k].name).join('、');
-    $('pauseInfo').innerHTML = `第 <b>${game.wave}</b>${game.endless ? '' : ' / ' + game.waves} 波 · Lv <b>${game.level}</b> · 击杀 <b>${game.kills}</b><br>技能：${owned}`;
+    $('pauseInfo').innerHTML = `第 <b>${game.wave}</b>${game.endless ? '' : ' / ' + game.waves} ${game.attack ? '段' : '波'} · Lv <b>${game.level}</b> · 击杀 <b>${game.kills}</b><br>技能：${owned}`;
     show('pause', true);
   }
   $('btnContinue').onclick = () => { paused = false; show('pause', false); };
@@ -934,8 +965,8 @@
   }
 
   // ---------- 结算 ----------
-  const DMG_NAME = { vehicle: '载具', barrel: '油桶', gun: '主武器', split: '分裂子弹', boombullet: '爆炸子弹', elecbullet: '电磁子弹', lance: '电磁穿刺', air: '空投轰炸', thermo: '温压弹', ice: '冰爆', drone: '无人机', turret: '墙上炮塔', mine: '地雷' };
-  const DMG_COL = { vehicle: '#9fb3c8', barrel: '#e0662f', gun: SKILLS.gun.color, split: '#ff9d3c', boombullet: '#ffb15a', elecbullet: '#8cc8ff', lance: SKILLS.lance.color, air: SKILLS.air.color, thermo: SKILLS.thermo.color, ice: SKILLS.ice.color, drone: SKILLS.drone.color, turret: '#c9cdd2', mine: '#ff9a3a' };
+  const DMG_NAME = { convoy: '车头撞击', vehicle: '载具', barrel: '油桶', gun: '主武器', split: '分裂子弹', boombullet: '爆炸子弹', elecbullet: '电磁子弹', lance: '电磁穿刺', air: '空投轰炸', thermo: '温压弹', ice: '冰爆', drone: '无人机', turret: '墙上炮塔', mine: '地雷' };
+  const DMG_COL = { convoy: '#8d969e', vehicle: '#9fb3c8', barrel: '#e0662f', gun: SKILLS.gun.color, split: '#ff9d3c', boombullet: '#ffb15a', elecbullet: '#8cc8ff', lance: SKILLS.lance.color, air: SKILLS.air.color, thermo: SKILLS.thermo.color, ice: SKILLS.ice.color, drone: SKILLS.drone.color, turret: '#c9cdd2', mine: '#ff9a3a' };
 
   function endRun() {
     ended = true; clearTimeout(autoTimer);
@@ -946,12 +977,13 @@
     let R = null;
     if (!game.stress) { del(KEY_RUN); R = M.finishRun(P, game, game.ctx, Math.random, Date.now()); saveP(); }
     const c = game.ctx, node = c && c.mode === 'node' ? M.NODES[c.id] : null, abyss = !!(c && c.mode === 'abyss');
-    $('endTitle').textContent = abyss ? `深渊 · 打完第 ${Math.max(0, game.wave - 1)} 波` : win ? '防线守住了！' : '城墙被攻破';
+    const atk = !!game.attack;
+    $('endTitle').textContent = abyss ? `深渊 · 打完第 ${Math.max(0, game.wave - 1)} 波` : atk ? (win ? '据点收复！' : game.loseWhy === 'dark' ? '天黑了，车队撤回' : '车队被打退') : win ? '防线守住了！' : '城墙被攻破';
     $('endTitle').style.color = win || abyss ? '#ffd34a' : '#ff6a5a';
     const m = Math.floor(game.time / 60), s = Math.floor(game.time % 60);
     const kv = [
       ['据点', node ? node.name : abyss ? '无尽深渊' : (game.diff.level ? '自由挑战 · 难度 ' + game.diff.level : '自由挑战 · 自定义')],
-      ['打到', game.endless ? `第 ${game.wave} 波` : `第 ${game.wave} / ${game.waves} 波`],
+      ['打到', game.endless ? `第 ${game.wave} 波` : `第 ${game.wave} / ${game.waves} ${atk ? '段' : '波'}`],
       ['主武器', WEAPONS[game.weaponId].name + (game.vehicle ? ' · ' + VEHICLES[game.vehicle.id].name : '')], ['击杀', game.kills], ['用时', `${m}:${String(s).padStart(2, '0')}`],
     ];
     if (R) {
@@ -961,6 +993,8 @@
       if (R.tickets) kv.push(['补给券', '+' + R.tickets]);
       if (R.siege === 'defended') kv.push(['反扑', '<span style="color:#7ddc6a">守住了！双倍产出 24 小时</span>']);
       if (R.siege === 'retaken') kv.push(['据点', '<span style="color:#7ddc6a">夺回来了，恢复产出</span>']);
+      else if (atk && node && win) kv.push(['前哨', `<span style="color:#7ddc6a">开始产出${PRODN[node.prod]}，以后在这里打守城</span>`]);
+      if (R.cp) kv.push(['检查点', `<span style="color:#ffd34a">已保存，下次从第 ${R.cp + 1} 段出发</span>`]);
       if (R.abyss) {
         const A = P.abyss;
         kv.push(['本周最好', `第 ${A.weekBest} 波（历史 ${A.best}）`]);
@@ -988,7 +1022,7 @@
       const p = v / tot * 100;
       return `<div class="bar"><span class="n">${DMG_NAME[k] || k}</span><span class="b"><div style="width:${p}%;background:${DMG_COL[k] || '#aaa'}"></div></span><span class="p">${p.toFixed(0)}%</span></div>`;
     }).join('');
-    $('btnAgain').textContent = game.stress ? '退出压测' : '再打一次';
+    $('btnAgain').textContent = game.stress ? '退出压测' : atk && win ? '巡防一局（守城）' : R && R.cp ? '从检查点再来' : '再打一次';
     show('end', true);
   }
   $('btnAgain').onclick = () => {
@@ -1028,6 +1062,8 @@
         const n = settings.speed2 ? 2 : 1;
         for (let i = 0; i < n && game.state === 'run'; i++) game.update(dt);
       }
+      // 攻城：到了新的检查点马上写进存档，中途退出也不丢
+      if (game.cp && game.cp !== cpSaved && game.cp.snap && game.ctx && game.ctx.mode === 'node') { cpSaved = game.cp; M.setCheckpoint(P, game.ctx.id, game.cp); saveP(); }
       if (game.state === 'choose' && !cardsShown && !paused) showCards();
       if ((game.state === 'win' || game.state === 'lose') && !ended) endRun();
       devTick(raw);

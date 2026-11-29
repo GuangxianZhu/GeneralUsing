@@ -65,7 +65,10 @@ function gearUp() {
 
 function runGame(o, ctx) {
   const B = M.bonus(P);
-  const g = new Game(Object.assign({ B, vehicle: M.useVehicle(P), seed: (rand() * 1e9) | 0, showNumbers: false, H: 1400, ctx }, o));
+  const base = { B, vehicle: M.useVehicle(P), seed: (rand() * 1e9) | 0, showNumbers: false, H: 1400, ctx };
+  // 攻城有检查点就从检查点接着打
+  const cp = ctx.mode === 'node' ? M.takeCheckpoint(P, ctx.id) : null;
+  const g = cp ? Game.fromCheckpoint(cp.snap, base) : new Game(Object.assign(base, o));
   let n = 0;
   while (g.state !== 'win' && g.state !== 'lose' && n < 30 * 1800) {
     if (g.state === 'choose') g.pick(g.cards[g.autoPickIndex(g.cards)]); else g.update(1 / 30);
@@ -98,21 +101,23 @@ function session() {
 }
 
 let runs = 0, sessions = 0;
+const stat = { a: [0, 0], d: [0, 0] };   // 攻城 / 守城的胜负局数
 const bossAt = {};
 while (runs < maxRuns) {
   session(); sessions++;
   let k0 = 0;
   if (!OFF.includes('abyss') && M.abyssOpen(P) && abyssDay !== M.localDate(now)) { abyssDay = M.localDate(now); playAbyss(); runs++; k0 = 1; gearUp(); spend(); }
   for (let k = k0; k < 5 && runs < maxRuns; k++) {
-    const pw = M.power(M.bonus(P));
-    const pwr = pw;
+    const pw = M.power(M.bonus(P)), pwA = M.attackPower(M.bonus(P));
     const open = M.REGIONS.filter(r => M.regionOpen(P, r)).flatMap(r => r.nodes).filter(n => M.nodeOpen(P, n.id));
+    const pwOf = n => M.nodeMode(P, n.id) === 'attack' ? pwA : pw;   // 没收复的据点打攻城，按攻城战力比
     // 先守被围攻、失守的；再打还没三星且推荐不超过自己 1.15 倍的最高据点；否则刷最高的已通关据点
     let target = open.find(n => M.siegeOf(P, n.id) || (P.nodes[n.id] && P.nodes[n.id].lost));
-    if (!target) target = open.filter(n => (P.nodes[n.id] ? P.nodes[n.id].stars : 0) < 3 && M.nodeRec(P, n.id) <= pwr * 1.15).sort((a, b) => a.rec - b.rec).pop();
+    if (!target) target = open.filter(n => (P.nodes[n.id] ? P.nodes[n.id].stars : 0) < 3 && M.nodeRec(P, n.id) <= pwOf(n) * 1.15).sort((a, b) => a.rec - b.rec).pop();
     if (!target) target = open.filter(n => P.nodes[n.id] && P.nodes[n.id].stars > 0).sort((a, b) => a.rec - b.rec).pop() || open[0];
     const { R } = play(target);
-    if (process.env.LOGRUN) console.log('   ', target.id, R.win ? '胜' : '败', '金币', R.coins, '芯片', R.chips, '掉落', R.items.length);
+    if (process.env.LOGRUN) console.log('   ', target.id, R.attack ? '攻' : '守', R.win ? '胜' : '败' + (R.cp ? '（检查点 ' + R.cp + '）' : ''), '金币', R.coins, '芯片', R.chips, '掉落', R.items.length);
+    stat[R.attack ? 'a' : 'd'][R.win ? 0 : 1]++;
     runs++;
     if (target.boss && R.win && !bossAt[target.region]) {
       bossAt[target.region] = { runs, days: ((now - T0) / 864e5).toFixed(1), pw };
@@ -128,7 +133,8 @@ while (runs < maxRuns) {
   now = next.getTime();
   if (bossAt[STOP]) break;
 }
-console.log(`\n共 ${runs} 局，${sessions} 次打开，最终战力 ${M.power(M.bonus(P))}`);
+console.log(`\n共 ${runs} 局，${sessions} 次打开，最终战力 ${M.power(M.bonus(P))}（攻城战力 ${M.attackPower(M.bonus(P))}）`);
+console.log(`攻城 ${stat.a[0]} 胜 ${stat.a[1]} 负，守城 ${stat.d[0]} 胜 ${stat.d[1]} 负`);
 console.log('资源:', JSON.stringify({ coins: P.coins, chips: P.chips, parts: P.parts, fuel: P.fuel, tickets: P.tickets, box: P.box.opened }));
 console.log('研究:', JSON.stringify(P.research));
 console.log('城防:', JSON.stringify(P.defense));

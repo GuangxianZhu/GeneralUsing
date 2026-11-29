@@ -148,6 +148,7 @@
     const panOf = x => (x / W - 0.5) * 1.4;
     let Amb = null;   // 环境音（暂停、选卡时也响），没开就是 null
     let heard = new WeakSet(), groanT = 1.5, ambT = 5, bossStepT = 0, hbT = 0;
+    let lastScroll = 0, scrollStep = 0, lastCp = 0, coreSeen = false;   // 攻城：地面滚动、检查点和核心的提示
     const SHOT = { rifle: 'shot_rifle', shotgun: 'shot_shotgun', sniper: 'shot_sniper', gatling: 'shot_gatling', railgun: 'shot_rail' };
     function reset(g) {
       G = g; lastT = g.time; AS = new WeakMap(); seen = new WeakSet();
@@ -156,6 +157,7 @@
       for (const k in padFire) delete padFire[k];
       lastShots = g.shots || 0; lastLevel = g.level; lastWall = g.wallHp; lowWarned = false; apcRun = false;
       lastWave = g.time < 1 ? 0 : g.wave; banner = null;
+      lastScroll = g.scrollY || 0; scrollStep = 0; lastCp = g.cp ? g.cp.sec : 0; coreSeen = !!g.coreDead;
       heard = new WeakSet(); for (const e of g.enemies) heard.add(e);   // 读档时场上已有的怪不再叫
       groanT = 1.5; ambT = 4 + Math.random() * 6; bossStepT = 0; hbT = 0;
       for (const k in g.fx) for (const o of g.fx[k]) seen.add(o);
@@ -189,9 +191,12 @@
       const terrain = g.terrain;
       let tex = A.img(BG_ART[terrain]), standIn = false;
       if (!tex && BG_STAND_IN[terrain]) { tex = A.img(BG_STAND_IN[terrain]); standIn = !!tex; }
-      if (!tex) return buildGeoBackground(H, terrain, g.T.road, !!(TERRAIN[terrain] || {}).water);
+      // 攻城：地面要上下循环滚动，画布高度取整到地面图 / 虚线的整数倍，接缝才对得上
+      if (!tex) return buildGeoBackground(g.attack ? Math.ceil(H / 90) * 90 : H, terrain, g.T.road, !!(TERRAIN[terrain] || {}).water);
+      let th = tex.naturalHeight * W / tex.naturalWidth;
+      const wallY0 = g.wallY;
+      if (g.attack) { th = Math.max(1, Math.round(th)); H = Math.ceil(H / th) * th; g = { terrain, T: g.T, ctx: g.ctx, wallY: H }; }
       const c = A.canvasOf(W, H), x = c.getContext('2d');
-      const th = tex.naturalHeight * W / tex.naturalWidth;
       for (let y = 0; y < H; y += th) x.drawImage(tex, 0, y, W, th + 1);
       let s = seedOf(String((g.ctx && g.ctx.id) || terrain) + terrain);
       const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -210,7 +215,7 @@
       if (list) {
         const items = [];
         for (const side of [0, 1]) {
-          for (let y = 40 + rnd() * 80; y < g.wallY - 40; y += 90 + rnd() * 120) {
+          for (let y = (g.wallY === wallY0 ? 40 : 200) + rnd() * 80; y < g.wallY - 40; y += 90 + rnd() * 120) {
             const id = list[(rnd() * list.length) | 0];
             const im = A.img(id, (rnd() * 2) | 0);
             if (!im) continue;
@@ -338,6 +343,13 @@
     }
 
     function onDeath(e) {
+      if (e.struct) {   // 建筑：烟、碎块、几枚金币
+        for (let i = 0; i < 4; i++) part('fx_smoke', i, e.x + (i - 1.5) * e.r * 0.6, e.y, { vx: (i - 1.5) * 30, vy: -20, s0: e.r * 1.2, s1: e.r * 2.6, T: 1.2, a: 0.7, rot: i, tint: e.type === 'barricade' ? null : ['#7a2f4a', 0.6] });
+        for (let i = 0; i < 6; i++) part('fx_gib', i % 4, e.x + (Math.random() - 0.5) * e.r * 2, e.y, { z: 20, vx: (Math.random() - 0.5) * 320, vy: (Math.random() - 0.5) * 120, vz: 180 + Math.random() * 240, g: 900, vr: (Math.random() - 0.5) * 14, s0: 18, s1: 18, T: 1.1 });
+        if (e.type !== 'barricade') decal('dc_blood', e.x, e.y, e.r * 2.2, BLOOD);
+        for (let i = 0; i < 3 && pickups.length < 30; i++) pickups.push({ id: 'drop_coin', x0: e.x + (i - 1) * 24, y0: e.y, tx: W - 70, ty: view.H - 96, t: -i * 0.08, T: 0.75, s: 28 });
+        return;
+      }
       const s = AS.get(e) || stOf(e);
       const kind = deathKind(e.lastDmg);
       const foot = e.y + e.r - (e.fly ? 28 : 0);
@@ -397,6 +409,14 @@
       g.vis = true;
       if (g !== G) reset(g);
       dt = Math.max(0, Math.min(0.1, g.time - lastT)); lastT = g.time;
+      // 攻城：贴花、粒子、尸块跟着地面往下走
+      scrollStep = (g.scrollY || 0) - lastScroll; lastScroll = g.scrollY || 0;
+      if (scrollStep) {
+        for (const d of decals) d.y += scrollStep;
+        for (const p of parts) p.y += scrollStep;
+        for (const b of bursts) b.y += scrollStep;
+        if (decals.length && decals[0].y > g.wallY + 40) decals = decals.filter(d => d.y <= g.wallY + 40);
+      }
       const D = g.dead;
       if (D.length) {
         const kinds = { shot: 0, blast: 0, ice: 0, burn: 0 };
@@ -415,6 +435,7 @@
       for (const o of F.booms) if (!seen.has(o)) {
         seen.add(o); onBoom(o);
         if (o.c === '#7fd43a') snd('gas'); else if (o.c === '#5fb8d8') snd('splash'); else if (o.c === '#6fe08a') snd('heal');
+        else if (o.c === '#b0507a') snd('gas', 0.35, panOf(o.x));   // 尸巢吐怪
         else if (o.r >= 60) snd('boom', o.r / 100); else snd('boom_small');
       }
       for (const o of F.ices) if (!seen.has(o)) { seen.add(o); onIce(o); snd('ice'); }
@@ -432,15 +453,23 @@
         if (!g.stress && g.wave > 0) {
           const L = g.spawnList || [];
           const boss = L.some(o => o.boss), elite = !boss && L.some(o => o.elite), last = !g.endless && g.wave === g.waves;
+          const cpNew = g.attack && g.cp && g.cp.sec !== lastCp;
+          if (g.attack) lastCp = g.cp ? g.cp.sec : 0;
           banner = {
             t0: g.time, T: boss ? 2.8 : 1.7, boss,
-            title: boss ? 'BOSS 来袭' : g.endless ? `深渊 · 第 ${g.wave} 波` : `第 ${g.wave} 波`,
-            sub: boss ? bossOf(g).name : last ? '最后一波' : elite ? '精英出现' : '',
-            hot: boss || last || elite,
+            title: boss ? 'BOSS 来袭' : g.endless ? `深渊 · 第 ${g.wave} 波` : g.attack ? (last ? '尸巢核心' : `第 ${g.wave} 段`) : `第 ${g.wave} 波`,
+            sub: boss ? bossOf(g).name : g.attack ? (last ? '打掉它，收复据点' : cpNew ? '检查点已保存' : elite ? '精英出现' : '') : last ? '最后一波' : elite ? '精英出现' : '',
+            hot: boss || last || elite || cpNew,
           };
           snd(boss ? 'siren' : last || elite ? 'wave_big' : 'wave');
           if (boss && S) S.vibe([90, 60, 90, 60, 90]);
         }
+      }
+      // 攻城：核心打掉了，提示清场
+      if (g.attack && g.coreDead && !coreSeen) {
+        coreSeen = true;
+        let left = 0; for (const e of g.enemies) if (e.alive) left++;
+        if (left) banner = { t0: g.time, T: 2, boss: false, title: '核心已毁', sub: '清掉剩下的僵尸', hot: true };
       }
       // 城墙挨打：声音 + 大伤害时震动
       if (g.wallHp < lastWall - 0.01) {
@@ -488,7 +517,7 @@
     function monsterSounds(g) {
       let alive = 0, pick = null, boss = null;
       for (const e of g.enemies) {
-        if (!e.alive) continue;
+        if (!e.alive || e.struct) continue;
         alive++;
         if (!heard.has(e)) {           // 刚出场
           heard.add(e);
@@ -550,7 +579,9 @@
       const sy = g.shake ? (Math.random() - 0.5) * g.shake : 0;
       K = v.scale * v.dpr; TX = (v.ox + sx) * v.dpr; TY = (v.oy + sy) * v.dpr;
       base();
-      const key = `${v.H}|${g.terrain}|${(g.ctx && g.ctx.id) || ''}|${A.progress >= 1}|${artOn}`;
+      const key = `${v.H}|${g.terrain}|${(g.ctx && g.ctx.id) || ''}|${A.progress >= 1}|${artOn}|${!!g.attack}`;
+      // 攻城：地面跟着车队往下滚，两张接着画
+      const blit = () => { if (!g.attack) { ctx.drawImage(bg, 0, 0); return; } const o = (g.scrollY || 0) % bg.height; ctx.drawImage(bg, 0, o); ctx.drawImage(bg, 0, o - bg.height); };
       if (key !== bgKey) { bg = buildBackground(v.H, g); bgKey = key; }
       // 宽屏：战场两侧接着铺镜像的地面并压暗，不留黑边
       if (v.ox > 30) {
@@ -561,7 +592,7 @@
             const x0 = side < 0 ? -W * (i - 1) : W * (i + 1);
             ctx.translate(i % 2 ? x0 : (side < 0 ? -W * i : W * i), 0);
             if (i % 2) ctx.scale(-1, 1);
-            ctx.drawImage(bg, 0, 0);
+            blit();
             ctx.restore();
           }
         }
@@ -571,7 +602,7 @@
       }
       ctx.save();
       ctx.beginPath(); ctx.rect(0, 0, W, v.H); ctx.clip();
-      ctx.drawImage(bg, 0, 0);
+      blit();
       const F = g.fx;
       addFx.length = 0;
 
@@ -593,6 +624,7 @@
       drawPlanes(F, g);
 
       drawWeather(g);
+      if (g.attack) drawDusk(g);
       drawWall(g);
       drawHeli(g);
       drawPickups();
@@ -754,8 +786,10 @@
     function drawEnemies(g) {
       sorted.length = 0;
       let alive = 0;
-      for (const e of g.enemies) if (e.alive) { sorted.push(e); alive++; }
+      let structs = null;
+      for (const e of g.enemies) if (e.alive) { if (e.struct) { (structs || (structs = [])).push(e); continue; } sorted.push(e); alive++; }
       sorted.sort((a, b) => (a.y + a.r) - (b.y + b.r));
+      if (structs) drawStructs(g, structs);
       const lod = alive > 200;   // 怪太多：整张图画，不切件
       sparksLeft = 6;
       // 影子
@@ -791,10 +825,98 @@
       }
     }
 
+    // ---------------------------------------------------------------- 攻城：建筑
+    // 有贴图（st_barricade / st_nest / st_core）就用贴图，没有就画几何占位
+    function drawStructs(g, list) {
+      list.sort((a, b) => a.y - b.y);
+      for (const e of list) {
+        if (e.y < -160) continue;
+        const ht = e.hitT === undefined ? 9 : g.time - e.hitT, hit = ht < 0.12 ? 1 - ht / 0.12 : 0;
+        const p = Math.max(0, e.hp / e.maxHp);
+        const im = A.img('st_' + e.type, p > 0.5 ? 0 : 1) || A.img('st_' + e.type);
+        let top = e.y - e.r;
+        if (e.type === 'barricade') {
+          const L = g.T.road[0] - 10, R = g.T.road[1] + 10, w = R - L, h = 70, y0 = e.y - h / 2;
+          top = y0;
+          ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(L + 6, y0 + h - 6, w, 14);
+          if (im) { const tw = im.naturalWidth * h / im.naturalHeight; for (let x = L; x < R; x += tw) ctx.drawImage(im, x, y0, Math.min(tw, R - x) + 0.5, h); }
+          else {
+            // 水泥墩一排 + 废车壳 + 拒马
+            const n = Math.max(3, Math.round(w / 110)), bw = w / n;
+            for (let i = 0; i < n; i++) {
+              const x = L + i * bw, car = (i + (e.uid & 1)) % 3 === 1;
+              if (car) {
+                ctx.fillStyle = '#5a3d2e'; ctx.fillRect(x + 6, y0 + 8, bw - 12, h - 14);
+                ctx.fillStyle = '#3a2a22'; ctx.fillRect(x + 14, y0 + 18, bw - 28, 22);
+                ctx.fillStyle = '#1c1a18'; ctx.fillRect(x + 2, y0 + 14, 8, 18); ctx.fillRect(x + bw - 10, y0 + 14, 8, 18); ctx.fillRect(x + 2, y0 + h - 30, 8, 18); ctx.fillRect(x + bw - 10, y0 + h - 30, 8, 18);
+              } else {
+                ctx.fillStyle = '#8b8c84'; ctx.fillRect(x + 4, y0 + 14, bw - 8, h - 22);
+                ctx.fillStyle = '#a4a59c'; ctx.fillRect(x + 4, y0 + 14, bw - 8, 10);
+                ctx.fillStyle = '#62635c'; ctx.fillRect(x + 4, y0 + h - 16, bw - 8, 8);
+                hazard(x + 8, y0 + 30, bw - 16, 10);
+              }
+              ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 3; ctx.strokeRect(x + 4, y0 + (car ? 8 : 14), bw - 8, h - (car ? 14 : 22));
+            }
+            ctx.strokeStyle = '#2b2622'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath();
+            for (let x = L + 30; x < R - 10; x += 74) { ctx.moveTo(x - 18, y0 + h + 4); ctx.lineTo(x + 18, y0 + h - 26); ctx.moveTo(x + 18, y0 + h + 4); ctx.lineTo(x - 18, y0 + h - 26); }
+            ctx.stroke(); ctx.lineCap = 'butt';
+            if (p < 0.6) {   // 打裂了
+              ctx.strokeStyle = 'rgba(15,12,10,0.75)'; ctx.lineWidth = 3; ctx.beginPath();
+              for (let i = 0; i < (p < 0.3 ? 7 : 3); i++) { const x = L + hash(e.uid * 7 + i) * w, yy = y0 + 14 + hash(e.uid + i * 3) * 30; ctx.moveTo(x, yy); ctx.lineTo(x + 14, yy + 16); ctx.lineTo(x + 4, yy + 30); }
+              ctx.stroke();
+            }
+          }
+          if (hit) { ctx.fillStyle = `rgba(255,255,255,${hit * 0.14})`; ctx.fillRect(L, y0, w, h); }
+        } else {
+          // 尸巢 / 核心：一团会鼓动的肉瘤，快吐怪时鼓起来
+          const core = e.type === 'core';
+          const sw = e.def.spawn && e.spawnT < 0.5 ? 1 - e.spawnT / 0.5 : 0;
+          const r = e.r * (1 + 0.04 * Math.sin(g.time * 3 + e.uid) + 0.1 * sw);
+          top = e.y - r;
+          ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(e.x + 6, e.y + r * 0.55, r * 1.15, r * 0.5, 0, 0, TAU); ctx.fill();
+          if (im) { const [w, h] = fit(im, r * 2.6); img(im, e.x, e.y, w, h, 0.5, 0.5); }
+          else {
+            // 伸出去的肉须
+            ctx.strokeStyle = '#4a1c2c'; ctx.lineWidth = core ? 12 : 7; ctx.lineCap = 'round'; ctx.beginPath();
+            const arms = core ? 8 : 5;
+            for (let i = 0; i < arms; i++) { const a = i / arms * TAU + hash(e.uid + i) * 0.6, l = r * (1.25 + hash(e.uid * 3 + i) * 0.5); ctx.moveTo(e.x, e.y); ctx.quadraticCurveTo(e.x + Math.cos(a + 0.5) * l * 0.6, e.y + Math.sin(a + 0.5) * l * 0.5, e.x + Math.cos(a) * l, e.y + Math.sin(a) * l * 0.8); }
+            ctx.stroke(); ctx.lineCap = 'butt';
+            ctx.fillStyle = core ? '#5e1f33' : '#6b2a40'; ctx.strokeStyle = 'rgba(20,6,10,0.8)'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.ellipse(e.x, e.y, r, r * 0.86, 0, 0, TAU); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = core ? '#8a3350' : '#94455f';
+            for (let i = 0; i < (core ? 9 : 5); i++) { const a = hash(e.uid * 5 + i) * TAU, d = r * (0.3 + hash(e.uid + i * 11) * 0.45), pr = r * (0.14 + hash(e.uid * 2 + i) * 0.12); ctx.beginPath(); ctx.arc(e.x + Math.cos(a) * d, e.y + Math.sin(a) * d * 0.86, pr, 0, TAU); ctx.fill(); }
+            // 洞口：核心是一颗发亮的心
+            const glow = core ? 0.6 + 0.4 * Math.sin(g.time * 5) : sw;
+            ctx.fillStyle = '#1a070d'; ctx.beginPath(); ctx.ellipse(e.x, e.y, r * 0.38, r * 0.3, 0, 0, TAU); ctx.fill();
+            ctx.fillStyle = core ? `rgba(255,${(90 + 60 * glow) | 0},60,${0.55 + 0.4 * glow})` : `rgba(210,90,120,${0.25 + 0.6 * glow})`;
+            ctx.beginPath(); ctx.ellipse(e.x, e.y, r * (core ? 0.26 : 0.22), r * (core ? 0.2 : 0.17), 0, 0, TAU); ctx.fill();
+          }
+          if (hit) { ctx.fillStyle = `rgba(255,220,230,${hit * 0.16})`; ctx.beginPath(); ctx.ellipse(e.x, e.y, r, r * 0.86, 0, 0, TAU); ctx.fill(); }
+        }
+        // 血条 + 名字
+        if (e.y > 60 && (p < 1 || e.def.block)) {
+          const w = e.type === 'nest' ? 80 : 220, by = top - 18;
+          ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(e.x - w / 2 - 2, by - 2, w + 4, 12);
+          ctx.fillStyle = e.type === 'barricade' ? '#d9b24a' : '#e0508a'; ctx.fillRect(e.x - w / 2, by, w * p, 8);
+          if (e.def.block) { ctx.textBaseline = 'middle'; label(e.def.name, e.x, by - 14, 18, '#f0e8c8'); }
+        }
+      }
+      base();
+    }
+
+    // 攻城：天色跟着时限变暗，最后一段时间发红
+    function drawDusk(g) {
+      const p = g.timeLimit ? g.clock / g.timeLimit : 0;
+      if (p < 0.5) return;
+      const k = Math.min(1, (p - 0.5) / 0.5);
+      ctx.fillStyle = `rgba(${(60 - 44 * k) | 0},${(28 - 16 * k) | 0},${(20 + 26 * k) | 0},${0.12 + 0.34 * k})`;
+      ctx.fillRect(0, 0, W, g.wallY);
+    }
+
     function drawEnemySprite(g, e, s, lod) {
       const b = s.rig, d = e.def, A2 = b.def.anim || {};
       const held = e.frozenT > 0 || e.stunT > 0;
-      const moving = Math.abs(e.y - s.ly) > 0.001;
+      const moving = Math.abs(e.y - s.ly - scrollStep) > 0.001;   // 被地面带着走不算自己在走
       s.ly = e.y;
       if (moving && !held) s.walk += dt * (A2.freq || 1.4) * (e.charging && !(e.slowT > 0) ? 2.4 : 1);
       // 攻击：贴墙后按引擎的攻击计时出动作，砸下去的瞬间对上扣血
@@ -1324,6 +1446,44 @@
       return h ? [h.mx, h.my] : [g.heroX, g.heroY - 30];
     }
 
+    // 攻城：城墙的位置换成车队的车头（装甲撞角）。有贴图 convoy_front 就平铺，没有画几何占位
+    function drawConvoyFront(g, y, hp) {
+      const moving = !g.blocked && g.state === 'run', jig = moving ? Math.sin(g.time * 40) * 0.8 : 0;
+      const im = A.img('convoy_front', hp > 0.5 ? 0 : 1) || A.img('convoy_front');
+      ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(0, y - 6 + jig, W, 12);
+      if (im) { const th = 96, tw = im.naturalWidth * th / im.naturalHeight; for (let x = 0; x < W; x += tw) ctx.drawImage(im, x, y - 12 + jig, tw + 0.5, th); }
+      else {
+        const yy = y + jig;
+        // 撞角：前沿一排斜钢板
+        ctx.fillStyle = '#2a2e31'; ctx.fillRect(0, yy + 20, W, 64);
+        ctx.fillStyle = '#596168'; ctx.beginPath(); ctx.moveTo(0, yy + 26); ctx.lineTo(W / 2, yy - 4); ctx.lineTo(W, yy + 26); ctx.lineTo(W, yy + 54); ctx.lineTo(0, yy + 54); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#7b848b'; ctx.beginPath(); ctx.moveTo(0, yy + 26); ctx.lineTo(W / 2, yy - 4); ctx.lineTo(W, yy + 26); ctx.lineTo(W, yy + 32); ctx.lineTo(W / 2, yy + 3); ctx.lineTo(0, yy + 32); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, yy + 26); ctx.lineTo(W / 2, yy - 4); ctx.lineTo(W, yy + 26); ctx.stroke();
+        for (let x = 60; x < W; x += 120) { ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.moveTo(x, yy + 54); ctx.lineTo(x, yy + 30 - (1 - Math.abs(x - W / 2) / (W / 2)) * 28); ctx.stroke(); rivet(x - 30, yy + 44); rivet(x + 30, yy + 44); }
+        hazard(0, yy + 56, W, 12);
+        ctx.fillStyle = '#3d4348'; ctx.fillRect(0, yy + 68, W, 16);
+        // 车灯
+        for (const x of [150, W - 150]) { ctx.fillStyle = '#ffe9a8'; ctx.fillRect(x - 16, yy + 36, 32, 10); ctx.strokeStyle = '#1b1608'; ctx.lineWidth = 2; ctx.strokeRect(x - 16, yy + 36, 32, 10); }
+        if (hp <= 0.5) {   // 挨打多了：焦痕
+          ctx.fillStyle = 'rgba(12,10,8,0.55)';
+          for (let i = 0; i < (hp <= 0.25 ? 8 : 4); i++) { ctx.beginPath(); ctx.ellipse(40 + hash(i * 7 + 3) * (W - 80), yy + 30 + hash(i * 5) * 26, 26 + hash(i) * 20, 10 + hash(i * 3) * 8, 0, 0, TAU); ctx.fill(); }
+        }
+      }
+      // 两侧履带跟着路面转
+      const o = (g.scrollY || 0) % 24;
+      for (const x of [0, W - 26]) {
+        ctx.fillStyle = '#15171a'; ctx.fillRect(x, y + 4, 26, 80);
+        ctx.fillStyle = '#3b4046'; for (let t = -24 + o; t < 80; t += 24) { const a = Math.max(y + 4, y + 4 + t), b = Math.min(y + 84, y + 4 + t + 10); if (b > a) ctx.fillRect(x + 3, a, 20, b - a); }
+      }
+      // 车灯光柱（天色暗下来更明显）
+      const dusk = g.timeLimit ? Math.max(0, g.clock / g.timeLimit - 0.5) * 2 : 0;
+      if (dusk > 0) {
+        ctx.fillStyle = `rgba(255,236,170,${0.09 * dusk})`;
+        for (const x of [150, W - 150]) { ctx.beginPath(); ctx.moveTo(x - 14, y + 30); ctx.lineTo(x - 90, y - 380); ctx.lineTo(x + 90, y - 380); ctx.lineTo(x + 14, y + 30); ctx.closePath(); ctx.fill(); }
+      }
+      if (hp <= 0.25) { ctx.fillStyle = `rgba(40,6,2,${0.18 + 0.12 * Math.sin(G.time * 6)})`; ctx.fillRect(0, y - 4, W, 88); }
+    }
+
     function drawWall(g) {
       const y = g.wallY, H = view.H, hp = g.wallHp / g.wallMax;
       const im = A.img(hp > 0.5 ? 'wall_ok' : hp > 0.25 ? 'wall_damaged' : 'wall_critical') || A.img(hp > 0.5 ? 'wall_ok' : 'wall_damaged');
@@ -1342,7 +1502,8 @@
         gr.addColorStop(0, '#2e3236'); gr.addColorStop(1, '#3d4246');
         ctx.fillStyle = gr; ctx.fillRect(0, y + 60, W, H - y - 60);
       }
-      if (im) {
+      if (g.attack) drawConvoyFront(g, y, hp);
+      else if (im) {
         const tw = im.naturalWidth / PX, th = im.naturalHeight / PX, top = y + 84 - th;
         ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, y + 84, W, 10);
         for (let x = 0; x < W; x += tw) ctx.drawImage(im, x, top, tw, th);
@@ -1578,9 +1739,12 @@
       ctx.globalAlpha = 1;
       hazard(0, 84, W, 7);
       ctx.fillStyle = '#000'; ctx.fillRect(0, 91, W, 2);
-      const m = Math.floor(g.time / 60), s = Math.floor(g.time % 60);
-      pill(`${m}:${String(s).padStart(2, '0')}`, 14, 30, 'left', '#c9c4ab', 20);
-      label(g.stress ? '压测模式' : g.endless ? `深渊 · 第 ${g.wave} 波` : `第 ${g.wave} / ${g.waves} 波`, 250, 30, 32, '#f0e8c8');
+      // 攻城显示离天黑还剩多久，最后 30 秒变红闪
+      const left = g.attack ? Math.max(0, g.timeLimit - g.clock) : g.time;
+      const m = Math.floor(left / 60), s = Math.floor(left % 60);
+      const hurry = g.attack && left < 30;
+      pill(`${g.attack ? '天黑 ' : ''}${m}:${String(s).padStart(2, '0')}`, 14, 30, 'left', hurry ? ((g.time * 3 | 0) % 2 ? '#ff6a4a' : '#ffd15c') : '#c9c4ab', 20);
+      label(g.stress ? '压测模式' : g.endless ? `深渊 · 第 ${g.wave} 波` : g.attack ? `攻城 · 第 ${g.wave} / ${g.waves} 段` : `第 ${g.wave} / ${g.waves} 波`, g.attack ? 270 : 250, 30, g.attack ? 28 : 32, '#f0e8c8');
       // 经验条 + 等级牌
       const p = Math.min(1, g.xp / g.need());
       groove(78, 60, xpEnd(v) - 78, 14, p, '#7cc4ff', '#2a6fc0');
@@ -1604,7 +1768,7 @@
       ctx.strokeStyle = 'rgba(10,11,8,0.95)'; ctx.lineWidth = 2; ctx.strokeRect(44, by - 8, W - 88, 44);
       rivet(53, by + 14); rivet(W - 53, by + 14);
       groove(64, by, W - 128, 26, hp, hp > 0.5 ? '#8fd04a' : hp > 0.25 ? '#ffd15c' : '#ff6a4a', hp > 0.5 ? '#3f7d1c' : hp > 0.25 ? '#b9790e' : '#8a1a10');
-      label(`城墙 ${Math.ceil(g.wallHp)} / ${g.wallMax}`, W / 2, by + 13, 19, '#f0e8c8');
+      label(`${g.attack ? '车队' : '城墙'} ${Math.ceil(g.wallHp)} / ${g.wallMax}`, W / 2, by + 13, 19, '#f0e8c8');
       pill(`击杀 ${g.kills}`, 14, H - 98, 'left', '#e6e2cc', 19);
       pill(`金币 ${Math.floor(g.coins)}`, W - 14, H - 98, 'right', '#ffcb4a', 19);
       if (info && info.fps) {
