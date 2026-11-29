@@ -1,0 +1,245 @@
+// 角色切件动画：把一张角色图按切件线切成零件，按参数驱动走路、攻击、受击、死亡。
+// 游戏和 rig-editor.html 共用。数据在 assets/rigs.js（window.ZD_RIGS）。
+(function (root) {
+  'use strict';
+  const TAU = Math.PI * 2;
+  const DEG = Math.PI / 180;
+
+  const ORDER = {
+    humanoid: ['legL', 'legR', 'torso', 'armL', 'armR', 'head'],
+    quad: ['legL', 'legR', 'torso', 'head'],
+    winged: ['armL', 'armR', 'torso'],
+    static: ['torso'],
+  };
+  const PART_NAMES = ['head', 'torso', 'armL', 'armR', 'legL', 'legR'];
+
+  // ---------------------------------------------------------------- 切件
+  // 每个零件 = 若干矩形区域的并集（像素坐标）。四肢、头往躯干方向多带 pad 像素，转动时不露缝
+  function regions(def, W, H) {
+    const c = def.cut;
+    const pad = Math.max(2, Math.round(H * 0.025));
+    const apad = Math.max(1, Math.round(W * 0.012));   // 手臂往躯干里只多带一点，抬手时不带出躯干边
+    const neck = c.neck * H, sh = c.sh * H, hip = c.hip * H, ab = c.armBot * H;
+    const tx0 = c.tx0 * W, tx1 = c.tx1 * W, sp = c.split * W;
+    const R = {};
+    R.head = [[0, 0, W, neck + pad]];
+    R.torso = [[0, neck, W, sh - neck], [tx0, sh, tx1 - tx0, hip - sh + pad]];
+    R.armL = [[0, sh - pad, tx0 + apad, ab - sh + pad]];
+    R.armR = [[tx1 - apad, sh - pad, W - tx1 + apad, ab - sh + pad]];
+    R.legL = [[tx0, hip - pad, sp - tx0 + 1, ab - hip + pad], [0, ab, sp + 1, H - ab]];
+    R.legR = [[sp - 1, hip - pad, tx1 - sp + 1, ab - hip + pad], [sp - 1, ab, W - sp + 1, H - ab]];
+    for (const k in R) R[k] = R[k].filter(r => r[2] > 0 && r[3] > 0);
+    return R;
+  }
+
+  function pivotOf(def, name, W, H) {
+    const p = def.pivot || {};
+    if (p[name]) return [p[name][0] * W, p[name][1] * H];
+    if (name === 'torso') return [(def.cut.split || 0.5) * W, (def.cut.hip < 1 ? def.cut.hip : 0.6) * H];
+    return [W / 2, H / 2];
+  }
+
+  function makeCanvas(w, h) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h));
+    return c;
+  }
+
+  // 同一形状染色（冰冻、焦黑、受击闪白用）
+  function tinted(src, color, amount) {
+    const c = makeCanvas(src.width, src.height);
+    const x = c.getContext('2d');
+    x.drawImage(src, 0, 0);
+    x.globalCompositeOperation = 'source-atop';
+    x.globalAlpha = amount;
+    x.fillStyle = color;
+    x.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+
+  function build(def, img) {
+    const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+    const R = regions(def, W, H);
+    const order = ORDER[def.type] || ORDER.humanoid;
+    const parts = {};
+    for (const name of order) {
+      const rs = R[name];
+      if (!rs || !rs.length) continue;
+      let x0 = W, y0 = H, x1 = 0, y1 = 0;
+      for (const r of rs) {
+        x0 = Math.min(x0, r[0]); y0 = Math.min(y0, r[1]);
+        x1 = Math.max(x1, r[0] + r[2]); y1 = Math.max(y1, r[1] + r[3]);
+      }
+      x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0));
+      x1 = Math.min(W, Math.ceil(x1)); y1 = Math.min(H, Math.ceil(y1));
+      if (x1 <= x0 || y1 <= y0) continue;
+      const cv = makeCanvas(x1 - x0, y1 - y0);
+      const g = cv.getContext('2d');
+      g.save();
+      g.beginPath();
+      for (const r of rs) g.rect(r[0] - x0, r[1] - y0, r[2], r[3]);
+      g.clip();
+      g.drawImage(img, -x0, -y0);
+      g.restore();
+      parts[name] = {
+        name, cv, ox: x0, oy: y0, pv: pivotOf(def, name, W, H),
+        white: tinted(cv, '#ffffff', 0.85), ice: tinted(cv, '#bfefff', 0.4), char: tinted(cv, '#140c08', 0.85),
+      };
+    }
+    return { def, W, H, order: order.filter(n => parts[n]), parts };
+  }
+
+  // ---------------------------------------------------------------- 姿势
+  // st: { walk: 走路相位（圈数，持续增加）, atk: 攻击进度 0~1（<0 不攻击）, hit: 受击剩余 0~1 }
+  // 返回 { root: {x, y, r, sx, sy}, 各零件: {x, y, r, sx, sy} }，x/y 单位是像素
+  function pose(b, st) {
+    const d = b.def, A = d.anim || {}, H = b.H;
+    const T = { root: { x: 0, y: 0, r: 0, sx: 1, sy: 1 } };
+    for (const n of b.order) T[n] = { x: 0, y: 0, r: 0, sx: 1, sy: 1 };
+    const ph = (st.walk || 0) * TAU;
+    const s = Math.sin(ph), c = Math.cos(ph);
+    const rt = T.root;
+
+    if (d.type === 'winged') {
+      const f = (A.flap || 24) * DEG;
+      if (T.armL) { T.armL.r = f * s; T.armL.sx = 1 - 0.18 * Math.abs(s); }
+      if (T.armR) { T.armR.r = -f * s; T.armR.sx = 1 - 0.18 * Math.abs(s); }
+      rt.y = -(A.bob || 0.04) * H * (0.5 + 0.5 * s);
+      rt.r = (A.sway || 4) * DEG * Math.sin(ph * 0.5);
+    } else if (d.type !== 'static') {
+      const lift = A.lift || 0.03, lr = (A.legRot || 6) * DEG;
+      const lL = Math.max(0, s), lR = Math.max(0, -s);
+      if (T.legL) { T.legL.y = -lift * H * lL; T.legL.sy = 1 - lift * 1.6 * lL; T.legL.r = lr * s * 0.5; }
+      if (T.legR) { T.legR.y = -lift * H * lR; T.legR.sy = 1 - lift * 1.6 * lR; T.legR.r = lr * s * 0.5; }
+      rt.y = -(A.bob || 0.015) * H * (0.5 - 0.5 * Math.cos(2 * ph));
+      rt.r = (A.sway || 3) * DEG * s * 0.5;
+      const sw = (A.armSwing || 0) * DEG;
+      if (T.armL) T.armL.r = -sw * s;
+      if (T.armR) T.armR.r = -sw * s;
+      if (T.head) T.head.r = (A.headTilt || 0) * DEG * Math.sin(ph + 0.6);
+    }
+
+    if (st.atk >= 0 && st.atk <= 1) {
+      const e = Math.sin(Math.PI * st.atk);
+      rt.y += (A.lunge || 0.06) * H * e;
+      rt.sx *= 1 + 0.05 * e; rt.sy *= 1 + 0.05 * e;
+      const ar = (A.armRaise || 0) * DEG * e;
+      if (T.armL) T.armL.r += ar;
+      if (T.armR) T.armR.r -= ar;
+      if (T.head) { T.head.sy *= 1 + 0.06 * e; T.head.y += 0.02 * H * e; }
+      if (d.type === 'winged') { if (T.armL) T.armL.r -= 0.6 * e; if (T.armR) T.armR.r += 0.6 * e; }
+    }
+    if (st.hit > 0) {
+      rt.y -= 0.035 * H * st.hit;
+      rt.r += 0.08 * st.hit * (st.hitSide || 1);
+    }
+    if (d.type === 'static' && st.recoil > 0) rt.y += (A.recoil || 0.04) * H * st.recoil;
+    return T;
+  }
+
+  // ---------------------------------------------------------------- 绘制
+  // (x, y) = 脚底中点（贴图底边中点），scale = 屏幕像素 / 贴图像素
+  // opt: { flash: 0~1 闪白, freeze: 0~1 冰冻色, char: 0~1 焦黑, alpha }
+  function draw(ctx, b, T, x, y, scale, opt) {
+    opt = opt || {};
+    const rt = T.root, hp = pivotOf(b.def, 'torso', b.W, b.H);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.translate(-b.W / 2, -b.H);
+    ctx.translate(hp[0] + rt.x, hp[1] + rt.y);
+    ctx.rotate(rt.r);
+    ctx.scale(rt.sx, rt.sy);
+    ctx.translate(-hp[0], -hp[1]);
+    const a0 = opt.alpha == null ? 1 : opt.alpha;
+    for (const n of b.order) {
+      const p = b.parts[n], t = T[n];
+      ctx.save();
+      ctx.translate(p.pv[0] + t.x, p.pv[1] + t.y);
+      ctx.rotate(t.r);
+      ctx.scale(t.sx, t.sy);
+      ctx.translate(-p.pv[0], -p.pv[1]);
+      drawPart(ctx, p, p.ox, p.oy, a0, opt);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawPart(ctx, p, x, y, a0, opt) {
+    ctx.globalAlpha = a0;
+    ctx.drawImage(p.cv, x, y);
+    if (opt.freeze > 0) { ctx.globalAlpha = a0 * opt.freeze; ctx.drawImage(p.ice, x, y); }
+    if (opt.char > 0) { ctx.globalAlpha = a0 * opt.char; ctx.drawImage(p.char, x, y); }
+    if (opt.flash > 0) { ctx.globalAlpha = a0 * opt.flash; ctx.drawImage(p.white, x, y); }
+    ctx.globalAlpha = 1;
+  }
+
+  // ---------------------------------------------------------------- 死亡：零件散开
+  // kind: shot 中弹倒地 / blast 炸飞 / ice 冻碎 / burn 烧焦化灰
+  // 坐标是伪 3D：x、y 在地面上，z 是离地高度（画的时候 y - z）
+  function burst(b, kind, seed, T) {
+    let s = (seed | 0) || 1;
+    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const H = b.H, cx = b.W / 2;
+    const P = { shot: [0.25, 0.25, 0.35], blast: [1.6, 1.2, 1.4], ice: [0.9, 0.7, 0.9], burn: [0.08, 0.05, 0.1] }[kind] || [0.4, 0.4, 0.4];
+    const out = [];
+    for (const n of b.order) {
+      const p = b.parts[n];
+      const t = T && T[n] ? T[n] : { x: 0, y: 0, r: 0 };
+      const mx = p.ox + p.cv.width / 2, my = p.oy + p.cv.height / 2;
+      const dx = (mx - cx) / b.W, up = (H - my) / H;
+      out.push({
+        p, x: (mx - cx) + t.x, y: 0, z: (H - my) - t.y, r: t.r,
+        vx: (dx * 2 + (rnd() - 0.5)) * H * P[0],
+        vy: (rnd() - 0.3) * H * P[0] * 0.5,
+        vz: (0.4 + up * 0.6 + rnd() * 0.4) * H * P[1] * (kind === 'shot' ? 0.6 : 1),
+        vr: (rnd() - 0.5) * 12 * P[2],
+      });
+    }
+    return { kind, pieces: out, t: 0 };
+  }
+
+  const GRAV = 4.2;   // 以贴图高度为单位的重力（每秒² 多少个 H）
+  function stepBurst(st, b, dt) {
+    st.t += dt;
+    const H = b.H, g = GRAV * H;
+    for (const q of st.pieces) {
+      if (st.kind === 'burn') { q.z = Math.max(0, q.z - H * 0.5 * dt); continue; }
+      q.vz -= g * dt;
+      q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.r += q.vr * dt;
+      if (q.z < q.p.cv.height * 0.15) {   // 落地：反弹、摩擦
+        q.z = q.p.cv.height * 0.15;
+        if (q.vz < 0) q.vz = -q.vz * 0.3;
+        q.vx *= 0.6; q.vy *= 0.6; q.vr *= 0.5;
+        if (Math.abs(q.vz) < H * 0.2) q.vz = 0;
+      }
+    }
+  }
+
+  // 画散开的零件；life = 总时长（秒），最后 30% 淡出
+  function drawBurst(ctx, st, b, x, y, scale, life) {
+    life = life || 1.6;
+    const k = st.t / life;
+    const fade = k < 0.7 ? 1 : Math.max(0, 1 - (k - 0.7) / 0.3);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    const list = st.pieces.slice().sort((a, b2) => a.y - b2.y);
+    for (const q of list) {
+      ctx.save();
+      ctx.translate(q.x, q.y - q.z);
+      ctx.rotate(q.r);
+      let sc = 1;
+      const opt = {};
+      if (st.kind === 'ice') opt.freeze = 0.65;
+      if (st.kind === 'burn') { opt.char = Math.min(1, st.t * 2.5); sc = Math.max(0.05, 1 - Math.max(0, st.t - 0.4) * 1.2); }
+      ctx.scale(sc, sc);
+      drawPart(ctx, q.p, -q.p.cv.width / 2, -q.p.cv.height / 2, fade, opt);
+      ctx.restore();
+    }
+    ctx.restore();
+    return k < 1;
+  }
+
+  root.ZD_RIG = { build, pose, draw, burst, stepBurst, drawBurst, regions, ORDER, PART_NAMES };
+})(window);

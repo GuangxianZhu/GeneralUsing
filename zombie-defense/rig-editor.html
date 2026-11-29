@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>尸潮防线 · 角色切件编辑器</title>
+<style>
+  :root { --bg:#16181b; --panel:#202328; --line:#30343a; --text:#e6e6e6; --dim:#9aa0a6; --acc:#ffb13b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  header { display:flex; flex-wrap:wrap; gap:6px; padding:10px 12px; border-bottom:1px solid var(--line); align-items:center; }
+  header h1 { font-size:15px; margin:0 12px 0 0; font-weight:700; }
+  button { background:#2b2f35; color:var(--text); border:1px solid #3a3f46; border-radius:6px; padding:5px 10px; font:inherit; cursor:pointer; }
+  button:hover { border-color:#5a616b; }
+  button.on { background:var(--acc); color:#111; border-color:var(--acc); font-weight:700; }
+  main { display:flex; gap:12px; padding:12px; flex-wrap:wrap; }
+  #left { flex:1 1 520px; min-width:320px; }
+  #right { flex:0 1 380px; min-width:300px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  canvas { display:block; background:#2a2e33; border-radius:8px; touch-action:none; }
+  #edit { width:100%; height:560px; cursor:default; }
+  #game { width:100%; height:200px; margin-top:10px; }
+  .cap { color:var(--dim); font-size:12px; margin:6px 2px 0; }
+  h2 { font-size:13px; margin:12px 0 6px; color:var(--acc); }
+  h2:first-child { margin-top:0; }
+  .row { display:flex; flex-wrap:wrap; gap:5px; }
+  .sl { display:grid; grid-template-columns:86px 1fr 52px; gap:6px; align-items:center; margin:3px 0; }
+  .sl label { color:var(--dim); font-size:12px; }
+  .sl input[type=range] { width:100%; }
+  .sl output { font-variant-numeric:tabular-nums; font-size:12px; text-align:right; }
+  #msg { color:#7cff7c; font-size:12px; min-height:18px; margin-top:6px; }
+  textarea { width:100%; height:120px; background:#111; color:#ccc; border:1px solid var(--line); border-radius:6px; font:11px/1.3 monospace; display:none; margin-top:6px; }
+  .legend span { display:inline-block; margin-right:10px; font-size:12px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>角色切件编辑器</h1>
+  <div class="row" id="chars"></div>
+</header>
+<main>
+  <div id="left">
+    <canvas id="edit"></canvas>
+    <div class="cap">拖动彩色线调整切件位置，拖动红点调整关节点。拖动时自动切到「静止」。</div>
+    <div class="legend cap" id="legend"></div>
+    <canvas id="game"></canvas>
+    <div class="cap">手机上的实际大小（中间是一个屏宽）：普通、精英（×1.7）和一群（相位错开）</div>
+  </div>
+  <div id="right">
+    <h2>动作</h2>
+    <div class="row" id="acts"></div>
+    <div class="sl"><label>播放速度</label><input type="range" id="speed" min="0.25" max="2" step="0.05" value="1"><output id="speedV">1.00</output></div>
+    <div class="row" style="margin-top:4px">
+      <button id="tFreeze">冰冻色</button>
+      <button id="tLines" class="on">切线</button>
+      <button id="tPivots" class="on">关节</button>
+      <button id="tParts">零件分色</button>
+    </div>
+    <h2>切件线（占图片比例）</h2>
+    <div id="cutBox"></div>
+    <h2>动画参数</h2>
+    <div id="animBox"></div>
+    <h2>导出</h2>
+    <div class="row">
+      <button id="bCopy">复制 JSON</button>
+      <button id="bSave">下载 rigs.js</button>
+      <button id="bReset">恢复文件里的版本</button>
+    </div>
+    <div id="msg"></div>
+    <textarea id="out" readonly></textarea>
+  </div>
+</main>
+
+<script src="assets/rigs.js"></script>
+<script src="js/rig.js"></script>
+<script>
+'use strict';
+const RIG = window.ZD_RIG;
+const FILE_RIGS = JSON.parse(JSON.stringify(window.ZD_RIGS || {}));
+const DRAFT_KEY = 'zd_rig_draft_v1';
+let rigs = JSON.parse(JSON.stringify(FILE_RIGS));
+try {
+  const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+  if (d) for (const k in d) if (rigs[k]) rigs[k] = d[k];
+} catch (e) { /* 浏览器不让存就不用草稿 */ }
+
+const NAMES = { z_walker_farmer:'行尸·农民', z_walker_worker:'行尸·工人', z_walker_woman:'行尸·女性', z_runner:'疾跑者',
+  z_shield:'持盾僵尸', z_bloater:'肥尸', z_dog:'疯狗', z_flyer:'飞行尸', hero:'英雄' };
+const CUT_LABEL = { neck:'脖子', sh:'手臂上沿', hip:'胯（腿上沿）', armBot:'手臂下沿', tx0:'躯干左边', tx1:'躯干右边', split:'两腿分界' };
+const CUT_COLOR = { neck:'#ffd400', sh:'#ff8a00', armBot:'#ff8a00', hip:'#00d8ff', tx0:'#ff4fc8', tx1:'#ff4fc8', split:'#2cff7a' };
+const CUT_KEYS = { humanoid:['neck','sh','hip','armBot','tx0','tx1','split'], quad:['neck','hip','split'], winged:['tx0','tx1'], static:[] };
+const PIVOT_LABEL = { head:'头', armL:'左臂', armR:'右臂', legL:'左腿', legR:'右腿' };
+const PART_COLOR = { head:'#ffd400', torso:'#7aa2ff', armL:'#ff4fc8', armR:'#c86bff', legL:'#2cff7a', legR:'#00d8ff' };
+const ANIM_RANGE = {
+  freq:[0.3,5,0.05,'步频（圈/秒）'], lift:[0,0.12,0.002,'抬腿'], legRot:[0,25,0.5,'腿摆角°'], armSwing:[0,40,0.5,'手臂摆角°'],
+  bob:[0,0.08,0.002,'身体起伏'], sway:[0,15,0.5,'身体左右摆°'], headTilt:[0,20,0.5,'头摆角°'], lunge:[0,0.2,0.005,'攻击前扑'],
+  armRaise:[0,120,1,'攻击抬手°'], flap:[0,60,1,'扇翅角°'], recoil:[0,0.15,0.005,'后坐'],
+};
+const ACTS = [['idle','静止'],['walk','走路'],['atk','攻击'],['hit','受击'],['shot','死亡·中弹'],['blast','死亡·炸飞'],['ice','死亡·冻碎'],['burn','死亡·烧焦']];
+
+const imgs = {}, built = {};
+let cur = Object.keys(rigs)[0];
+let act = 'walk', speed = 1, freeze = false, showLines = true, showPivots = true, showParts = false;
+let clock = 0, deathSt = null, deathWait = 0;
+const $ = id => document.getElementById(id);
+
+function loadImg(name) {
+  return new Promise((ok, bad) => {
+    const im = new Image();
+    im.onload = () => ok(im);
+    im.onerror = () => bad(new Error('图片加载失败：' + rigs[name].img));
+    im.src = rigs[name].img;
+  });
+}
+function rebuild(name) { if (imgs[name]) built[name] = RIG.build(rigs[name], imgs[name]); deathSt = null; }
+function saveDraft() {
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(rigs)); } catch (e) { /* 忽略 */ }
+}
+function say(t) { $('msg').textContent = t; }
+
+// ---------------------------------------------------------------- 面板
+function buildCharButtons() {
+  const box = $('chars'); box.innerHTML = '';
+  for (const k of Object.keys(rigs)) {
+    const b = document.createElement('button');
+    b.textContent = NAMES[k] || k; b.className = k === cur ? 'on' : '';
+    b.onclick = () => { cur = k; deathSt = null; buildCharButtons(); buildSliders(); };
+    box.appendChild(b);
+  }
+}
+function buildActButtons() {
+  const box = $('acts'); box.innerHTML = '';
+  for (const [k, t] of ACTS) {
+    const b = document.createElement('button');
+    b.textContent = t; b.className = k === act ? 'on' : '';
+    b.onclick = () => { act = k; clock = 0; deathSt = null; buildActButtons(); };
+    box.appendChild(b);
+  }
+}
+function slider(box, label, val, min, max, step, onInput) {
+  const row = document.createElement('div'); row.className = 'sl';
+  const l = document.createElement('label'); l.textContent = label;
+  const r = document.createElement('input'); r.type = 'range'; r.min = min; r.max = max; r.step = step; r.value = val;
+  const o = document.createElement('output'); o.textContent = (+val).toFixed(step < 0.01 ? 3 : step < 1 ? 2 : 0);
+  r.oninput = () => { o.textContent = (+r.value).toFixed(step < 0.01 ? 3 : step < 1 ? 2 : 0); onInput(+r.value); };
+  row.append(l, r, o); box.appendChild(row);
+  return r;
+}
+function buildSliders() {
+  const d = rigs[cur];
+  const cb = $('cutBox'); cb.innerHTML = '';
+  const keys = CUT_KEYS[d.type] || [];
+  if (!keys.length) cb.innerHTML = '<div class="cap">这个角色整张图一起动，不切件。</div>';
+  for (const k of keys) slider(cb, CUT_LABEL[k], d.cut[k], 0, 1, 0.001, v => { d.cut[k] = v; rebuild(cur); saveDraft(); });
+  const ab = $('animBox'); ab.innerHTML = '';
+  for (const k of Object.keys(d.anim)) {
+    const R = ANIM_RANGE[k] || [0, 1, 0.01, k];
+    slider(ab, R[3], d.anim[k], R[0], R[1], R[2], v => { d.anim[k] = v; saveDraft(); });
+  }
+  const lg = $('legend'); lg.innerHTML = '';
+  if (showParts) for (const n of (built[cur] || {}).order || [])
+    lg.insertAdjacentHTML('beforeend', `<span><i style="background:${PART_COLOR[n]}"></i>${({head:'头',torso:'躯干',armL:'左臂',armR:'右臂',legL:'左腿',legR:'右腿'})[n]}</span>`);
+}
+function toggle(id, get, set) {
+  $(id).onclick = () => { set(!get()); $(id).classList.toggle('on', get()); buildSliders(); };
+}
+
+// ---------------------------------------------------------------- 编辑画布
+const ed = $('edit'), ex = ed.getContext('2d');
+const gm = $('game'), gx = gm.getContext('2d');
+let view = { z: 2, X0: 0, Y0: 0 };
+function fitCanvas(c) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  return { w, h, dpr };
+}
+
+function stateAt(t, extraPhase) {
+  const d = rigs[cur], A = d.anim, st = { walk: 0, atk: -1, hit: 0, recoil: 0 };
+  if (act === 'walk') st.walk = t * (A.freq || 1) + (extraPhase || 0);
+  if (act === 'atk') { const k = (t % 1.2) / 0.6; st.atk = k <= 1 ? k : -1; st.walk = 0; if (d.type === 'static') st.recoil = k <= 1 ? Math.max(0, 1 - k * 3) : 0; }
+  if (act === 'hit') { const k = (t % 0.9) / 0.35; st.hit = k <= 1 ? 1 - k : 0; }
+  return st;
+}
+
+function drawEditor(dt) {
+  const { w, h, dpr } = fitCanvas(ed);
+  ex.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ex.clearRect(0, 0, w, h);
+  const b = built[cur];
+  if (!b) { ex.fillStyle = '#ccc'; ex.fillText('加载中…', 20, 30); return; }
+  const z = Math.min((h - 60) / b.H, (w - 60) / b.W);
+  view = { z, X0: w / 2 - b.W * z / 2, Y0: h - 30 - b.H * z };
+  const fx = w / 2, fy = h - 30;
+  // 地面线和影子
+  ex.fillStyle = 'rgba(0,0,0,0.3)';
+  ex.beginPath(); ex.ellipse(fx, fy, b.W * z * 0.32, b.W * z * 0.1, 0, 0, Math.PI * 2); ex.fill();
+  ex.imageSmoothingEnabled = true; ex.imageSmoothingQuality = 'high';
+  drawActor(ex, b, fx, fy, z, clock, 0, dt, true);
+  if (act === 'idle') drawOverlay(b);
+}
+
+function drawActor(ctx, b, x, y, z, t, phase, dt, main) {
+  if (['shot', 'blast', 'ice', 'burn'].includes(act)) {
+    if (main) {
+      if (!deathSt) { deathSt = RIG.burst(b, act, 12345, RIG.pose(b, { walk: 0, atk: -1, hit: 0 })); deathWait = 0; }
+      if (deathWait > 0) { deathWait -= dt; if (deathWait <= 0) deathSt = null; }
+      else RIG.stepBurst(deathSt, b, dt * speed);
+    }
+    if (deathSt) {
+      const alive = RIG.drawBurst(ctx, deathSt, b, x, y, z, 1.8);
+      if (main && !alive && deathWait <= 0) deathWait = 0.6;
+    }
+    return;
+  }
+  const st = act === 'idle' ? { walk: 0, atk: -1, hit: 0 } : stateAt(t, phase);
+  RIG.draw(ctx, b, RIG.pose(b, st), x, y, z, { flash: st.hit > 0.6 ? (st.hit - 0.6) * 2 : 0, freeze: freeze ? 0.85 : 0 });
+}
+
+function drawOverlay(b) {
+  const d = rigs[cur], c = d.cut, { z, X0, Y0 } = view, W = b.W, H = b.H;
+  const sx = u => X0 + u * W * z, sy = v => Y0 + v * H * z;
+  if (showParts) {
+    const R = RIG.regions(d, W, H);
+    for (const n of b.order) {
+      ex.fillStyle = PART_COLOR[n] + '33'; ex.strokeStyle = PART_COLOR[n];
+      for (const r of R[n]) {
+        ex.fillRect(X0 + r[0] * z, Y0 + r[1] * z, r[2] * z, r[3] * z);
+        ex.strokeRect(X0 + r[0] * z, Y0 + r[1] * z, r[2] * z, r[3] * z);
+      }
+    }
+  }
+  if (showLines) {
+    ex.lineWidth = 2;
+    for (const k of CUT_KEYS[d.type] || []) {
+      ex.strokeStyle = CUT_COLOR[k]; ex.beginPath();
+      if (k === 'tx0' || k === 'tx1') { ex.moveTo(sx(c[k]), sy(c.sh)); ex.lineTo(sx(c[k]), sy(c.armBot)); }
+      else if (k === 'split') { ex.moveTo(sx(c.split), sy(c.hip)); ex.lineTo(sx(c.split), sy(1)); }
+      else { ex.moveTo(X0 - 20, sy(c[k])); ex.lineTo(X0 + W * z + 20, sy(c[k])); }
+      ex.stroke();
+      ex.fillStyle = CUT_COLOR[k]; ex.font = '12px sans-serif';
+      if (k === 'tx0' || k === 'tx1') ex.fillText(CUT_LABEL[k], sx(c[k]) + 3, sy(c.sh) + 12);
+      else if (k === 'split') ex.fillText(CUT_LABEL[k], sx(c.split) + 3, sy(1) - 4);
+      else ex.fillText(CUT_LABEL[k], X0 + W * z + 22, sy(c[k]) + 4);
+    }
+  }
+  if (showPivots) {
+    for (const [k, p] of Object.entries(d.pivot || {})) {
+      ex.fillStyle = '#ff2b2b'; ex.strokeStyle = '#fff'; ex.lineWidth = 1.5;
+      ex.beginPath(); ex.arc(sx(p[0]), sy(p[1]), 6, 0, Math.PI * 2); ex.fill(); ex.stroke();
+      ex.fillStyle = '#fff'; ex.font = '11px sans-serif'; ex.fillText(PIVOT_LABEL[k] || k, sx(p[0]) + 8, sy(p[1]) - 6);
+    }
+  }
+}
+
+// 拖动
+let drag = null;
+function hitTest(px, py) {
+  const d = rigs[cur], b = built[cur]; if (!b) return null;
+  const { z, X0, Y0 } = view, W = b.W, H = b.H, c = d.cut;
+  const sx = u => X0 + u * W * z, sy = v => Y0 + v * H * z;
+  if (showPivots) for (const [k, p] of Object.entries(d.pivot || {}))
+    if (Math.hypot(px - sx(p[0]), py - sy(p[1])) < 10) return { kind: 'pivot', key: k };
+  if (showLines) for (const k of CUT_KEYS[d.type] || []) {
+    if (k === 'tx0' || k === 'tx1') { if (Math.abs(px - sx(c[k])) < 7 && py > sy(c.sh) - 6 && py < sy(c.armBot) + 6) return { kind: 'cutx', key: k }; }
+    else if (k === 'split') { if (Math.abs(px - sx(c.split)) < 7 && py > sy(c.hip)) return { kind: 'cutx', key: k }; }
+    else if (Math.abs(py - sy(c[k])) < 7) return { kind: 'cuty', key: k };
+  }
+  return null;
+}
+function evPos(e) { const r = ed.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+ed.addEventListener('pointerdown', e => {
+  const [x, y] = evPos(e);
+  if (act !== 'idle') { act = 'idle'; buildActButtons(); }
+  drag = hitTest(x, y);
+  if (drag) ed.setPointerCapture(e.pointerId);
+});
+ed.addEventListener('pointermove', e => {
+  const [x, y] = evPos(e);
+  if (!drag) { const h = act === 'idle' ? hitTest(x, y) : null; ed.style.cursor = !h ? 'default' : h.kind === 'cuty' ? 'ns-resize' : h.kind === 'cutx' ? 'ew-resize' : 'move'; return; }
+  const d = rigs[cur], b = built[cur], { z, X0, Y0 } = view;
+  const u = Math.max(0, Math.min(1, (x - X0) / (b.W * z))), v = Math.max(0, Math.min(1, (y - Y0) / (b.H * z)));
+  const r3 = n => Math.round(n * 1000) / 1000;
+  if (drag.kind === 'pivot') d.pivot[drag.key] = [r3(u), r3(v)];
+  else if (drag.kind === 'cutx') d.cut[drag.key] = r3(u);
+  else d.cut[drag.key] = r3(v);
+  rebuild(cur);
+});
+ed.addEventListener('pointerup', () => { if (drag) { drag = null; saveDraft(); buildSliders(); } });
+
+// ---------------------------------------------------------------- 实际大小预览
+const bgImg = new Image(); bgImg.src = 'assets/bg_plain.webp';
+function drawGame() {
+  const { w, h, dpr } = fitCanvas(gm);
+  gx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const U = 430 / 720;   // 手机：720 游戏单位 ≈ 430pt 宽
+  const pw = Math.min(430, w), px0 = (w - pw) / 2;
+  gx.fillStyle = '#1b1d20'; gx.fillRect(0, 0, w, h);
+  gx.save(); gx.beginPath(); gx.rect(px0, 0, pw, h); gx.clip();
+  if (bgImg.complete && bgImg.naturalWidth) {
+    const s = U * 720 / bgImg.naturalWidth;
+    const tw = bgImg.naturalWidth * s, th = bgImg.naturalHeight * s;
+    const off = act === 'walk' ? (clock * 40 * U) % th : 0;
+    for (let y = -th + off; y < h; y += th) gx.drawImage(bgImg, (w - tw) / 2, y, tw, th);
+  } else { gx.fillStyle = '#44473f'; gx.fillRect(px0, 0, pw, h); }
+  const b = built[cur]; if (!b) { gx.restore(); return; }
+  const d = rigs[cur], base = d.draw * U / b.H;
+  const spots = [[px0 + pw * 0.13, h - 20, 1, 0], [px0 + pw * 0.36, h - 14, 1.7, 0.3]];
+  for (let i = 0; i < 6; i++) spots.push([px0 + pw * (0.6 + (i % 3) * 0.13), h - 16 - (i < 3 ? 0 : 42) + (i % 2) * 6, 1, i * 0.37]);
+  spots.sort((a, c) => a[1] - c[1]);
+  for (const [x, y, k, ph] of spots) {
+    gx.fillStyle = 'rgba(0,0,0,0.3)';
+    gx.beginPath(); gx.ellipse(x, y, b.W * base * k * 0.3, b.W * base * k * 0.1, 0, 0, Math.PI * 2); gx.fill();
+    drawActor(gx, b, x, y, base * k, clock + ph, ph, 0, false);
+    if (k > 1) { gx.strokeStyle = '#ffb13b'; gx.lineWidth = 2; gx.beginPath(); gx.ellipse(x, y - 2, b.W * base * k * 0.42, b.W * base * k * 0.14, 0, 0, Math.PI * 2); gx.stroke(); }
+  }
+  gx.restore();
+}
+
+// ---------------------------------------------------------------- 导出
+function exportText() {
+  return '// 角色切件和动画参数。用 rig-editor.html 调整后导出覆盖本文件。\nwindow.ZD_RIGS = ' + JSON.stringify(rigs, null, 1) + ';\n';
+}
+$('bCopy').onclick = async () => {
+  const t = JSON.stringify(rigs);
+  try { await navigator.clipboard.writeText(t); say('已复制 JSON（' + t.length + ' 字）'); }
+  catch (e) { const o = $('out'); o.style.display = 'block'; o.value = t; o.select(); say('浏览器不让直接复制，已选中下面的文本，按 Ctrl+C'); }
+};
+$('bSave').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([exportText()], { type: 'text/javascript' }));
+  a.download = 'rigs.js'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  say('已下载 rigs.js，覆盖 assets/rigs.js 即可');
+};
+$('bReset').onclick = () => {
+  rigs[cur] = JSON.parse(JSON.stringify(FILE_RIGS[cur]));
+  rebuild(cur); saveDraft(); buildSliders(); say('已恢复 ' + (NAMES[cur] || cur) + ' 为文件里的版本');
+};
+$('speed').oninput = () => { speed = +$('speed').value; $('speedV').textContent = speed.toFixed(2); };
+toggle('tFreeze', () => freeze, v => freeze = v);
+toggle('tLines', () => showLines, v => showLines = v);
+toggle('tPivots', () => showPivots, v => showPivots = v);
+toggle('tParts', () => showParts, v => showParts = v);
+
+// ---------------------------------------------------------------- 启动
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  clock += dt * speed;
+  drawEditor(dt);
+  drawGame();
+  requestAnimationFrame(frame);
+}
+(async () => {
+  buildCharButtons(); buildActButtons();
+  const names = Object.keys(rigs);
+  if (!names.length) { say('没有找到 assets/rigs.js'); return; }
+  const res = await Promise.allSettled(names.map(async n => { imgs[n] = await loadImg(n); rebuild(n); }));
+  const bad = res.filter(r => r.status === 'rejected');
+  if (bad.length) say(bad.map(r => r.reason.message).join('；'));
+  buildSliders();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

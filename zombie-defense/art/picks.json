@@ -1,0 +1,267 @@
+{
+ "z_walker_farmer": [
+  "z_walker_farmer__89213329.png"
+ ],
+ "z_walker_worker": [
+  "z_walker_worker__883714014.png"
+ ],
+ "z_walker_woman": [
+  "z_walker_woman__1702002749.png"
+ ],
+ "z_runner": [
+  "z_runner__34226392.png"
+ ],
+ "z_shield": [
+  "z_shield__1471434465.png"
+ ],
+ "hero": [
+  "hero__338558231.png"
+ ],
+ "u_turret_barrel": [
+  "u_turret_barrel__1217486192.png"
+ ],
+ "fx_flame": [
+  "fx_flame__35297949.png",
+  "fx_flame__1239959139.png",
+  "fx_flame__1435007692.png"
+ ],
+ "prop_pole": [
+  "prop_pole__85049372.png"
+ ],
+ "prop_scarecrow": [
+  "prop_scarecrow__1356613256.png"
+ ],
+ "prop_deadtree": [
+  "prop_deadtree__605953056.png"
+ ],
+ "z_flyer": [
+  "z_flyer__213518481.png"
+ ],
+ "z_bloater": [
+  "z_bloater__252191497.png"
+ ],
+ "z_dog": [
+  "z_dog__1862926615.png"
+ ],
+ "fx_muzzle": [
+  "fx_muzzle__29271720.png",
+  "fx_muzzle__438816975.png",
+  "fx_muzzle__1824721867.png"
+ ],
+ "pad_gun": [
+  "pad_gun__1407914898.png"
+ ],
+ "pad_lance": [
+  "pad_lance__568412660.png"
+ ],
+ "pad_air": [
+  "pad_air__1706346516.png"
+ ],
+ "pad_thermo": [
+  "pad_thermo__1341407540.png"
+ ],
+ "pad_ice": [
+  "pad_ice__1837283919.png"
+ ],
+ "pad_drone": [
+  "pad_drone__1073437665.png"
+ ],
+ "pad_empty": [
+  "pad_empty__1007810777.png"
+ ],
+ "u_drone": [
+  "u_drone__1534360109.png"
+ ],
+ "u_bomb": [
+  "u_bomb__1772911571.png"
+ ],
+ "u_shell": [
+  "u_shell__839522573.png"
+ ],
+ "u_mine": [
+  "u_mine__2110173213.png"
+ ],
+ "u_turret_base": [
+  "u_turret_base__483489093.png"
+ ],
+ "fx_hitspark": [
+  "fx_hitspark__1012977002.png",
+  "fx_hitspark__1545948855.png"
+ ],
+ "fx_fireball": [
+  "fx_fireball__1218154689.png",
+  "fx_fireball__634020984.png",
+  "fx_fireball__1138543696.png"
+ ],
+ "fx_smoke": [
+  "fx_smoke__1647394385.png",
+  "fx_smoke__2016005814.png",
+  "fx_smoke__1175564286.png"
+ ],
+ "fx_ember": [
+  "fx_ember__882311225.png"
+ ],
+ "fx_iceshard": [
+  "fx_iceshard__635890079.png",
+  "fx_iceshard__736295662.png",
+  "fx_iceshard__1336429100.png"
+ ],
+ "fx_frostburst": [
+  "fx_frostburst__1608542994.png"
+ ],
+ "fx_spark_elec": [
+  "fx_spark_elec__1655603857.png",
+  "fx_spark_elec__1253987796.png"
+ ],
+ "fx_bloodmist": [
+  "fx_bloodmist__135060137.png",
+  "fx_bloodmist__2017675709.png"
+ ],
+ "tex_ice": [
+  "tex_ice__1012305677.png"
+ ],
+ "tex_char": [
+  "tex_char__2096520606.png"
+ ],
+ "fx_gib": [
+  "fx_gib__1900420630.png",
+  "fx_gib__1474766106.png",
+  "fx_gib__677778352.png",
+  "fx_gib__1275621363.png"
+ ],
+ "fx_ash": [
+  "fx_ash__225594553.png"
+ ],
+ "dc_blood": [
+  "dc_blood__335780228.png",
+  "dc_blood__1190145337.png",
+  "dc_blood__1319648652.png",
+  "dc_blood__1163626542.png"
+ ],
+ "dc_scorch": [
+  "dc_scorch__1542814254.png",
+  "dc_scorch__1841657727.png",
+  "dc_scorch__210178999.png"
+ ],
+ "dc_crater": [
+  "dc_crater__1512306001.png",
+  "dc_crater__1323152.png"
+ ],
+ "dc_frost": [
+  "dc_frost__269463537.png"
+ ],
+ "dc_puddle": [
+  "dc_puddle__1911659950.png",
+  "dc_puddle__174741702.png"
+ ],
+ "prop_tractor": [
+  "prop_tractor__798103726.png"
+ ],
+ "prop_crates": [
+  "prop_crates__1430490608.png"
+ ],
+ "prop_haybale": [
+  "prop_haybale__2122524795.png"
+ ],
+ "prop_drum": [
+  "prop_drum__900538005.png"
+ ],
+ "prop_tires": [
+  "prop_tires__752562952.png"
+ ],
+ "prop_bush": [
+  "prop_bush__1319184997.png",
+  "prop_bush__1630986384.png"
+ ],
+ "prop_rocks": [
+  "prop_rocks__1439362202.png"
+ ],
+ "wx_fog": [
+  "wx_fog__20011731.png"
+ ],
+ "wx_splash": [
+  "wx_splash__509437432.png"
+ ],
+ "wx_flake": [
+  "wx_flake__1455865344.png"
+ ],
+ "drop_coin": [
+  "drop_coin__140745190.png"
+ ],
+ "drop_casing": [
+  "drop_casing__1245035336.png"
+ ],
+ "fx_xporb": [
+  "fx_xporb__1495566008.png"
+ ],
+ "fx_levelup": [
+  "fx_levelup__43791531.png"
+ ],
+ "bg_plain": [
+  {
+   "file": "bg_plain__378758330.png",
+   "crop": [
+    104,
+    814
+   ]
+  }
+ ],
+ "bg_rain": [
+  {
+   "file": "bg_rain__1018387543.png",
+   "crop": [
+    128,
+    786
+   ]
+  }
+ ],
+ "bg_bridge": [
+  {
+   "file": "bg_bridge__64991905.png",
+   "crop": [
+    197,
+    671
+   ]
+  }
+ ],
+ "bg_snow": [
+  "bg_snow__1963994368.png"
+ ],
+ "wall_ok": [
+  "wall_ok__30245638.png"
+ ],
+ "wall_damaged": [
+  "wall_damaged__1360428961.png"
+ ],
+ "wall_critical": [
+  "wall_critical__1051734847.png"
+ ],
+ "u_bomber": [
+  "u_bomber__1207477859.png"
+ ],
+ "dc_corpse": [
+  "dc_corpse__241777572.png",
+  "dc_corpse__1977082577.png",
+  "dc_corpse__1499689640.png"
+ ],
+ "prop_car_a": [
+  "prop_car_a__300530456.png"
+ ],
+ "prop_car_b": [
+  "prop_car_b__1761992767.png"
+ ],
+ "prop_fence": [
+  "prop_fence__1316261882.png"
+ ],
+ "fx_tracer": [
+  "fx_tracer__236005842.png"
+ ],
+ "fx_laser": [
+  "fx_laser__217379429.png"
+ ],
+ "fx_lightning": [
+  "fx_lightning__1015646859.png",
+  "fx_lightning__1268082161.png",
+  "fx_lightning__1749850818.png"
+ ]
+}

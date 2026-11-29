@@ -1,0 +1,1399 @@
+{
+  "version": 1,
+  "res": 1.25,
+  "candidates": 4,
+  "styles": {
+    "sprite": "Semi-realistic hand-painted sprite for a mobile zombie defense game. Thick painterly brushwork, thin dark outline, high contrast, bold silhouette that stays readable at small size, realistic proportions. {view} Soft key light from the upper left. One subject only, centered, entirely inside the frame with empty margin. Plain flat white background, no ground, no cast shadow, no text, no watermark.",
+    "strip": "Semi-realistic hand-painted sprite strip for a mobile zombie defense game. Thick painterly brushwork, thin dark outline, high contrast. {view} Soft key light from the upper left. The object spans the full width of the image from the left edge to the right edge and repeats seamlessly left to right. Plain flat white background above and below it, no cast shadow, no text, no watermark.",
+    "vfx": "Visual effect texture for a mobile game, semi-realistic painted look. One effect element only, centered, entirely inside the frame with black margin on all sides. Pure black background, no other objects, no text, no watermark.",
+    "vfx_strip": "Visual effect texture for a mobile game, semi-realistic painted look. The effect runs the full length of the image edge to edge. Pure black background, no other objects, no text, no watermark.",
+    "lumalpha": "Grayscale effect texture for a mobile game. One soft element only, centered, white and light grey shapes on a pure black background, soft edges, entirely inside the frame, no text, no watermark.",
+    "decal": "Ground decal texture for a mobile game, seen straight from above, semi-realistic painted look. One decal only, centered, irregular soft edges, entirely inside the frame. Plain pure white background, no text, no watermark.",
+    "tile": "Top-down game background texture, semi-realistic digital painting with visible painterly brush strokes and slightly muted colors. {subject} Seamless and tileable, seen from straight above with no perspective and no vanishing point, even lighting, no characters, no vehicles, no text, no watermark.",
+    "tile_mono": "Seamless tileable grayscale texture for a mobile game, white and light grey shapes on black, evenly distributed over the whole image, soft edges, no text, no watermark.",
+    "char": "Dark semi-realistic digital painting, game character concept art sprite, gritty survival horror mood. {subject} Realistic anatomy and proportions, realistic small eyes, detailed painterly brush strokes, muted desaturated colors, crisp dark edge outline for a clear silhouette. {view} Soft key light from the upper left. One figure only, full body, centered, entirely inside the frame with empty margin. Plain flat white background, no ground, no shadow, no text, no watermark.",
+    "ground": "Aerial drone photograph looking straight down, orthographic top-down view. {subject} Even overcast lighting, no perspective, all edges parallel, seamless vertical tiling, slightly desaturated colors, no people, no vehicles, no text, no watermark."
+  },
+  "views": {
+    "front": "Three-quarter top-down view, camera about 45 degrees above, the subject faces the camera.",
+    "back": "Three-quarter top-down view, camera about 45 degrees above, the subject is seen from behind and faces the top of the image.",
+    "top": "Seen straight from above, orthographic top-down view.",
+    "wall": "Three-quarter top-down view, camera about 45 degrees above, looking at the inner face and top of the wall from the defender side.",
+    "front_high": "High-angle view from above at about 45 degrees, looking down at the figure as it comes toward the camera: the top of the head and the shoulders are visible and the legs are foreshortened.",
+    "back_high": "High-angle rear view from behind and above at about 45 degrees: we see the back, the back of the helmet and the backpack, the face is not visible, the figure faces away from the camera toward the top of the image."
+  },
+  "posts": {
+    "cutout": "白底生成 → BiRefNet 抠图 → 裁掉透明边 → 缩放到 px",
+    "additive": "黑底生成 → 不抠图，存 RGB → 运行时 globalCompositeOperation = 'lighter'",
+    "lumalpha": "黑底生成 → alpha = 亮度，RGB 存白色 → 运行时着色",
+    "unwhite": "白底生成 → 按和纯白的差值反解 alpha 与颜色",
+    "tile_v": "上下无缝",
+    "tile_h": "左右无缝",
+    "tile_hv": "上下左右无缝"
+  },
+  "items": [
+    {
+      "id": "z_walker_farmer",
+      "name": "行尸·农民",
+      "pri": "P0",
+      "group": "enemy",
+      "style": "char",
+      "view": "front_high",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 192,
+      "draw": 86,
+      "prompt": "A dead middle-aged farmer turned zombie, gaunt human face with hollow cheeks, narrow sunken eyes and decayed grey-green skin, torn denim overalls over a dirty plaid shirt, frayed straw hat, both arms reaching forward, walking toward the camera."
+    },
+    {
+      "id": "z_walker_worker",
+      "name": "行尸·工人",
+      "pri": "P0",
+      "group": "enemy",
+      "style": "char",
+      "view": "front_high",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 192,
+      "draw": 86,
+      "prompt": "A dead middle-aged man turned zombie, gaunt human face with hollow cheeks, half-closed droopy eyelids and decayed grey-green skin, wearing a torn dirty orange high-visibility safety vest over a grey work shirt, dented yellow hard hat pushed back, both arms reaching forward, walking toward the camera."
+    },
+    {
+      "id": "z_walker_woman",
+      "name": "行尸·女性",
+      "pri": "P0",
+      "group": "enemy",
+      "style": "char",
+      "view": "front_high",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 192,
+      "draw": 86,
+      "prompt": "A shambling zombie woman in a torn blood-stained floral dress, messy long dark hair, pale grey-green rotting skin, sunken eyes, one arm reaching forward, walking toward the camera."
+    },
+    {
+      "id": "z_runner",
+      "name": "疾跑者",
+      "pri": "P0",
+      "group": "enemy",
+      "style": "char",
+      "view": "front_high",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 160,
+      "draw": 72,
+      "prompt": "A dead young man turned fast zombie, gaunt human face with hollow cheeks, narrow bloodshot eyes and sallow decayed skin, ragged mustard-yellow hoodie with the hood down, torn jeans, hunched forward, sprinting toward the camera."
+    },
+    {
+      "id": "z_shield",
+      "name": "持盾僵尸",
+      "pri": "P0",
+      "group": "enemy",
+      "style": "char",
+      "view": "front_high",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 208,
+      "draw": 96,
+      "prompt": "A zombie in battered dark grey police riot armor and a cracked helmet visor, holding a large rectangular scratched riot shield squarely in front of its body with both hands, walking toward the camera."
+    },
+    {
+      "id": "z_flyer",
+      "name": "飞行尸",
+      "pri": "P0",
+      "group": "enemy",
+      "style": "char",
+      "view": "front_high",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 192,
+      "draw": 84,
+      "prompt": "A mutated flying zombie with large torn leathery bat-like wings spread wide, emaciated purple-grey corpse body, clawed hands, flying toward the camera."
+    },
+    {
+      "id": "z_bloater",
+      "name": "肥尸",
+      "pri": "P0",
+      "group": "enemy",
+      "style": "char",
+      "view": "front_high",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 256,
+      "draw": 120,
+      "prompt": "A huge bloated zombie corpse, swollen belly with bulging veins and pustules, mottled pale olive-green skin, torn stained tank top, heavy lumbering walk toward the camera."
+    },
+    {
+      "id": "z_dog",
+      "name": "疯狗",
+      "pri": "P0",
+      "group": "enemy",
+      "style": "char",
+      "view": "front_high",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "draw": 56,
+      "prompt": "An undead zombie dog, rotting mangy grey-brown fur falling off in patches, exposed ribs and open wounds, milky white eyes, snarling bloody teeth, gaunt and skeletal, running toward the camera."
+    },
+    {
+      "id": "bg_plain",
+      "name": "地面·柏油路草地（平原/雾/夜）",
+      "pri": "P0",
+      "group": "tile",
+      "style": "ground",
+      "post": [
+        "tile_v"
+      ],
+      "gen": [
+        896,
+        1280
+      ],
+      "px": [
+        900,
+        1280
+      ],
+      "prompt": "A straight rural two-lane asphalt road running vertically from the top edge to the bottom edge, filling the middle three quarters of the width, cracked worn asphalt with a faded dashed yellow center line, grass verges with weeds and dirt along the left and right edges. Close aerial view: the road surface fills about 80 percent of the image width, with only narrow verge strips at the far left and right edges."
+    },
+    {
+      "id": "bg_rain",
+      "name": "地面·湿路面（雨）",
+      "pri": "P0",
+      "group": "tile",
+      "style": "ground",
+      "post": [
+        "tile_v"
+      ],
+      "gen": [
+        896,
+        1280
+      ],
+      "px": [
+        900,
+        1280
+      ],
+      "prompt": "A straight rural two-lane asphalt road running vertically from the top edge to the bottom edge, filling the middle three quarters of the width, dark wet glossy asphalt with small puddles, faded dashed yellow center line, soaked grass verges along the left and right edges. Close aerial view: the road surface fills about 80 percent of the image width, with only narrow verge strips at the far left and right edges."
+    },
+    {
+      "id": "bg_bridge",
+      "name": "地面·石桥河面（窄桥）",
+      "pri": "P0",
+      "group": "tile",
+      "style": "ground",
+      "post": [
+        "tile_v"
+      ],
+      "gen": [
+        896,
+        1280
+      ],
+      "px": [
+        900,
+        1280
+      ],
+      "prompt": "An old stone bridge deck running vertically from the top edge to the bottom edge, cobblestone road surface in the middle 55 percent of the width, low weathered stone parapets along both sides, dark greenish river water along the far left and right edges."
+    },
+    {
+      "id": "bg_snow",
+      "name": "地面·雪路（雪地）",
+      "pri": "P0",
+      "group": "tile",
+      "style": "ground",
+      "post": [
+        "tile_v"
+      ],
+      "gen": [
+        896,
+        1280
+      ],
+      "px": [
+        900,
+        1280
+      ],
+      "prompt": "A straight rural road covered in packed snow with tire tracks, running vertically from the top edge to the bottom edge in the middle three quarters of the width, snowbanks and frosted grass along the left and right edges. Close aerial view: the road surface fills about 80 percent of the image width, with only narrow verge strips at the far left and right edges."
+    },
+    {
+      "id": "wall_ok",
+      "name": "城墙·完好",
+      "pri": "P0",
+      "group": "wall",
+      "style": "strip",
+      "view": "wall",
+      "post": [
+        "cutout",
+        "tile_h"
+      ],
+      "gen": [
+        1536,
+        448
+      ],
+      "px": [
+        480,
+        128
+      ],
+      "prompt": "A fortified defensive wall made of reinforced concrete blocks with bolted steel plates, a row of sandbags along the top, battle-worn but intact."
+    },
+    {
+      "id": "wall_damaged",
+      "name": "城墙·破损",
+      "pri": "P0",
+      "group": "wall",
+      "style": "strip",
+      "view": "wall",
+      "post": [
+        "cutout",
+        "tile_h"
+      ],
+      "gen": [
+        1536,
+        448
+      ],
+      "px": [
+        480,
+        128
+      ],
+      "prompt": "A fortified defensive wall made of reinforced concrete blocks with bolted steel plates and sandbags along the top, cracked concrete, several torn sandbags, bullet holes and scorch marks."
+    },
+    {
+      "id": "wall_critical",
+      "name": "城墙·濒危",
+      "pri": "P0",
+      "group": "wall",
+      "style": "strip",
+      "view": "wall",
+      "post": [
+        "cutout",
+        "tile_h"
+      ],
+      "gen": [
+        1536,
+        448
+      ],
+      "px": [
+        480,
+        128
+      ],
+      "prompt": "A heavily damaged defensive wall of reinforced concrete blocks, large cracks and missing chunks, exposed bent rebar, collapsed sandbags, soot and smoke stains."
+    },
+    {
+      "id": "base_floor",
+      "name": "墙后地面",
+      "pri": "P0",
+      "group": "tile",
+      "style": "ground",
+      "post": [
+        "tile_v"
+      ],
+      "gen": [
+        1280,
+        768
+      ],
+      "px": [
+        900,
+        540
+      ],
+      "prompt": "A concrete military base floor with painted yellow and black hazard markings, oil stains and scattered empty ammo boxes near the edges."
+    },
+    {
+      "id": "hero",
+      "name": "英雄（背影持步枪）",
+      "pri": "P0",
+      "group": "hero",
+      "style": "char",
+      "view": "back_high",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 192,
+      "draw": 96,
+      "prompt": "A modern soldier in a tactical helmet, olive plate carrier vest and a small backpack, holding an assault rifle raised and aimed forward, away from the camera, steady stance."
+    },
+    {
+      "id": "fx_muzzle",
+      "name": "枪口火",
+      "pri": "P0",
+      "group": "vfx",
+      "style": "vfx",
+      "post": [
+        "additive"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "n": 6,
+      "pick": 3,
+      "prompt": "A bright rifle muzzle flash seen from above, star-shaped burst of yellow-white flame with orange edges, pointing upward."
+    },
+    {
+      "id": "pad_gun",
+      "name": "技能台·枪械（弹药补给站）",
+      "pri": "P0",
+      "group": "pad",
+      "style": "sprite",
+      "view": "back",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "draw": 96,
+      "prompt": "An ammunition supply station: stacked olive rifle ammo boxes and a belt-fed ammo feeder on a round bolted steel platform."
+    },
+    {
+      "id": "pad_lance",
+      "name": "技能台·电磁穿刺",
+      "pri": "P0",
+      "group": "pad",
+      "style": "sprite",
+      "view": "back",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "draw": 96,
+      "prompt": "An electromagnetic railgun emplacement: compact turret with twin parallel metal rails and glowing blue coils, on a round bolted steel platform."
+    },
+    {
+      "id": "pad_air",
+      "name": "技能台·空投轰炸",
+      "pri": "P0",
+      "group": "pad",
+      "style": "sprite",
+      "view": "back",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "draw": 96,
+      "prompt": "An air strike radio beacon station: rugged military field radio with a tall antenna and a red beacon light, on a round bolted steel platform with a sandbag edge."
+    },
+    {
+      "id": "pad_thermo",
+      "name": "技能台·温压弹",
+      "pri": "P0",
+      "group": "pad",
+      "style": "sprite",
+      "view": "back",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "draw": 96,
+      "prompt": "A heavy mortar emplacement: thick short mortar tube angled upward with orange warning stripes and shell crates beside it, on a round bolted steel platform."
+    },
+    {
+      "id": "pad_ice",
+      "name": "技能台·冰爆发生器",
+      "pri": "P0",
+      "group": "pad",
+      "style": "sprite",
+      "view": "back",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "draw": 96,
+      "prompt": "A cryogenic blast generator: cylindrical tank with frost-covered pipes, glowing cyan core and vents leaking cold vapor, on a round bolted steel platform."
+    },
+    {
+      "id": "pad_drone",
+      "name": "技能台·无人机坞",
+      "pri": "P0",
+      "group": "pad",
+      "style": "sprite",
+      "view": "back",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "draw": 96,
+      "prompt": "A drone dock station: compact landing pad with a charging cradle, small lime-green status lights and a folded antenna, on a round bolted steel platform."
+    },
+    {
+      "id": "pad_empty",
+      "name": "技能台·空",
+      "pri": "P0",
+      "group": "pad",
+      "style": "sprite",
+      "view": "back",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "draw": 96,
+      "prompt": "An empty round bolted steel deployment platform with a yellow and black hazard stripe border."
+    },
+    {
+      "id": "u_drone",
+      "name": "无人机",
+      "pri": "P0",
+      "group": "unit",
+      "style": "sprite",
+      "view": "top",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 64,
+      "draw": 44,
+      "prompt": "A small military quadcopter drone, dark grey body with lime green accent lights, four rotors."
+    },
+    {
+      "id": "u_bomber",
+      "name": "轰炸机",
+      "pri": "P0",
+      "group": "unit",
+      "style": "sprite",
+      "view": "top",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1216,
+        832
+      ],
+      "px": 224,
+      "draw": 170,
+      "prompt": "A military ground attack jet aircraft, grey camouflage paint, swept wings, nose pointing to the right."
+    },
+    {
+      "id": "u_bomb",
+      "name": "炸弹",
+      "pri": "P0",
+      "group": "unit",
+      "style": "sprite",
+      "view": "top",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 48,
+      "draw": 34,
+      "prompt": "A single aircraft bomb, olive drab body with a yellow band and tail fins, nose pointing down."
+    },
+    {
+      "id": "u_shell",
+      "name": "温压弹弹体",
+      "pri": "P0",
+      "group": "unit",
+      "style": "sprite",
+      "view": "top",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 48,
+      "draw": 30,
+      "prompt": "A thermobaric mortar shell, dark metal body with an orange warning band and tail fins, nose pointing up."
+    },
+    {
+      "id": "u_mine",
+      "name": "地雷",
+      "pri": "P0",
+      "group": "unit",
+      "style": "sprite",
+      "view": "top",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 48,
+      "draw": 30,
+      "prompt": "A round land mine, dull olive metal casing with a small red indicator light in the center."
+    },
+    {
+      "id": "u_turret_base",
+      "name": "墙上炮塔·底座",
+      "pri": "P0",
+      "group": "unit",
+      "style": "sprite",
+      "view": "top",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 64,
+      "draw": 40,
+      "prompt": "A compact machine gun turret base, square armored steel housing with bolts and a round swivel ring in the center."
+    },
+    {
+      "id": "u_turret_barrel",
+      "name": "墙上炮塔·炮管",
+      "pri": "P0",
+      "group": "unit",
+      "style": "sprite",
+      "view": "top",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 64,
+      "draw": 40,
+      "prompt": "A machine gun barrel assembly pointing straight up, black metal with a perforated cooling jacket and a small receiver at the bottom."
+    },
+    {
+      "id": "fx_tracer",
+      "name": "子弹曳光",
+      "pri": "P0",
+      "group": "vfx",
+      "style": "vfx",
+      "post": [
+        "additive"
+      ],
+      "gen": [
+        384,
+        1536
+      ],
+      "px": [
+        32,
+        128
+      ],
+      "prompt": "A glowing bullet tracer streak, thin vertical line of bright yellow-white light, brightest at the top, fading to orange toward the bottom tail."
+    },
+    {
+      "id": "fx_hitspark",
+      "name": "命中火花",
+      "pri": "P0",
+      "group": "vfx",
+      "style": "vfx",
+      "post": [
+        "additive"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 96,
+      "n": 6,
+      "pick": 2,
+      "prompt": "A small burst of bright yellow-orange sparks radiating from the center, bullet impact."
+    },
+    {
+      "id": "fx_fireball",
+      "name": "爆炸火球",
+      "pri": "P0",
+      "group": "vfx",
+      "style": "vfx",
+      "post": [
+        "additive"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 256,
+      "n": 6,
+      "pick": 3,
+      "prompt": "A large explosion fireball seen from above, roiling orange and yellow flame core with dark red edges, roughly round."
+    },
+    {
+      "id": "fx_smoke",
+      "name": "烟团",
+      "pri": "P0",
+      "group": "vfx",
+      "style": "lumalpha",
+      "post": [
+        "lumalpha"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 192,
+      "n": 6,
+      "pick": 3,
+      "prompt": "A single soft billowing smoke puff, roughly round."
+    },
+    {
+      "id": "fx_flame",
+      "name": "火苗",
+      "pri": "P0",
+      "group": "vfx",
+      "style": "vfx",
+      "post": [
+        "additive"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 128,
+      "n": 6,
+      "pick": 3,
+      "prompt": "A single flickering fire flame tongue, orange and yellow with a white-hot base, pointing upward, painterly."
+    },
+    {
+      "id": "fx_ember",
+      "name": "火星",
+      "pri": "P0",
+      "group": "vfx",
+      "style": "vfx",
+      "post": [
+        "additive"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 96,
+      "prompt": "A loose cluster of small glowing orange embers and sparks."
+    },
+    {
+      "id": "fx_iceshard",
+      "name": "冰晶碎片",
+      "pri": "P0",
+      "group": "vfx",
+      "style": "vfx",
+      "post": [
+        "additive"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 96,
+      "n": 6,
+      "pick": 3,
+      "prompt": "A small cluster of jagged translucent ice crystal shards, pale cyan and white with bright edges."
+    },
+    {
+      "id": "fx_frostburst",
+      "name": "冰爆环",
+      "pri": "P0",
+      "group": "vfx",
+      "style": "vfx",
+      "post": [
+        "additive"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 384,
+      "prompt": "A circular frost explosion seen from above, ring of icy cyan mist and sharp ice crystals radiating outward, bright white center."
+    },
+    {
+      "id": "fx_lightning",
+      "name": "电弧条",
+      "pri": "P0",
+      "group": "vfx",
+      "style": "vfx_strip",
+      "post": [
+        "additive"
+      ],
+      "gen": [
+        1536,
+        320
+      ],
+      "px": [
+        512,
+        96
+      ],
+      "n": 6,
+      "pick": 3,
+      "prompt": "A horizontal jagged electric lightning bolt from the left edge to the right edge, bright white core with electric blue glow and thin branching arcs."
+    },
+    {
+      "id": "fx_spark_elec",
+      "name": "电火花",
+      "pri": "P0",
+      "group": "vfx",
+      "style": "vfx",
+      "post": [
+        "additive"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 96,
+      "n": 4,
+      "pick": 2,
+      "prompt": "A small crackling electric spark burst, bright white and blue arcs."
+    },
+    {
+      "id": "fx_laser",
+      "name": "激光束",
+      "pri": "P0",
+      "group": "vfx",
+      "style": "vfx_strip",
+      "post": [
+        "additive",
+        "tile_v"
+      ],
+      "gen": [
+        384,
+        1536
+      ],
+      "px": [
+        32,
+        128
+      ],
+      "prompt": "A straight vertical laser beam from the top edge to the bottom edge, bright lime green core with soft glow, uniform along its length."
+    },
+    {
+      "id": "fx_bloodmist",
+      "name": "血雾",
+      "pri": "P0",
+      "group": "vfx",
+      "style": "decal",
+      "post": [
+        "unwhite"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 96,
+      "n": 4,
+      "pick": 2,
+      "prompt": "A small spray of dark red blood mist droplets from an impact."
+    },
+    {
+      "id": "tex_ice",
+      "name": "冰面纹理（冻结叠加）",
+      "pri": "P1",
+      "group": "tile",
+      "style": "tile",
+      "post": [
+        "tile_hv"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        256,
+        256
+      ],
+      "prompt": "Cracked blue-white ice surface with frost patterns, flat and evenly lit."
+    },
+    {
+      "id": "tex_char",
+      "name": "焦黑纹理（电/火死亡）",
+      "pri": "P1",
+      "group": "tile",
+      "style": "tile",
+      "post": [
+        "tile_hv"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        256,
+        256
+      ],
+      "prompt": "Charred burnt black surface with glowing orange cracks and ember spots, flat and evenly lit."
+    },
+    {
+      "id": "fx_gib",
+      "name": "碎块",
+      "pri": "P1",
+      "group": "vfx",
+      "style": "sprite",
+      "view": "top",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 48,
+      "n": 8,
+      "pick": 4,
+      "prompt": "A small chunk of rotten zombie flesh and bone debris, dark red and grey-green."
+    },
+    {
+      "id": "fx_ash",
+      "name": "灰烬",
+      "pri": "P1",
+      "group": "vfx",
+      "style": "lumalpha",
+      "post": [
+        "lumalpha"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "prompt": "A dispersing cloud of ash flakes and dust particles."
+    },
+    {
+      "id": "dc_blood",
+      "name": "血迹",
+      "pri": "P1",
+      "group": "decal",
+      "style": "decal",
+      "post": [
+        "unwhite"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 160,
+      "n": 8,
+      "pick": 4,
+      "prompt": "A dark red blood splatter stain on the ground with irregular splashes."
+    },
+    {
+      "id": "dc_scorch",
+      "name": "焦痕",
+      "pri": "P1",
+      "group": "decal",
+      "style": "decal",
+      "post": [
+        "unwhite"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 224,
+      "n": 6,
+      "pick": 3,
+      "prompt": "A black scorch burn mark on the ground from an explosion, soot streaks radiating outward."
+    },
+    {
+      "id": "dc_crater",
+      "name": "弹坑",
+      "pri": "P1",
+      "group": "decal",
+      "style": "sprite",
+      "view": "top",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 160,
+      "n": 4,
+      "pick": 2,
+      "prompt": "A small shallow explosion crater in asphalt with broken asphalt chunks around the rim."
+    },
+    {
+      "id": "dc_frost",
+      "name": "冰霜残留",
+      "pri": "P1",
+      "group": "decal",
+      "style": "lumalpha",
+      "post": [
+        "lumalpha"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 224,
+      "prompt": "A circular patch of white frost and small ice crystals spreading on the ground, seen from above."
+    },
+    {
+      "id": "dc_corpse",
+      "name": "尸体残骸",
+      "pri": "P1",
+      "group": "decal",
+      "style": "char",
+      "view": "front_high",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1216,
+        832
+      ],
+      "px": 128,
+      "n": 6,
+      "pick": 3,
+      "prompt": "A zombie corpse lying face down flat on the ground, torn clothes, limbs sprawled."
+    },
+    {
+      "id": "dc_puddle",
+      "name": "水洼（雨）",
+      "pri": "P1",
+      "group": "decal",
+      "style": "decal",
+      "post": [
+        "unwhite"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 224,
+      "n": 4,
+      "pick": 2,
+      "prompt": "An irregular water puddle on asphalt, dark blue-grey reflective surface with a light rim."
+    },
+    {
+      "id": "prop_car_a",
+      "name": "道具·废弃轿车",
+      "pri": "P1",
+      "group": "prop",
+      "style": "sprite",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1216,
+        832
+      ],
+      "px": 224,
+      "draw": 150,
+      "prompt": "An abandoned rusty sedan car wreck with broken windows and flat tires, parked at a diagonal angle."
+    },
+    {
+      "id": "prop_car_b",
+      "name": "道具·翻倒皮卡",
+      "pri": "P1",
+      "group": "prop",
+      "style": "sprite",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1216,
+        832
+      ],
+      "px": 224,
+      "draw": 150,
+      "prompt": "An abandoned rusty pickup truck wreck lying on its side."
+    },
+    {
+      "id": "prop_tractor",
+      "name": "道具·废弃拖拉机",
+      "pri": "P1",
+      "group": "prop",
+      "style": "sprite",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 192,
+      "draw": 130,
+      "prompt": "An abandoned rusty old farm tractor with faded red paint."
+    },
+    {
+      "id": "prop_barrier",
+      "name": "道具·水泥路障",
+      "pri": "P1",
+      "group": "prop",
+      "style": "sprite",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1216,
+        832
+      ],
+      "px": 128,
+      "draw": 80,
+      "prompt": "A concrete jersey road barrier with faded red and white stripes, chipped edges."
+    },
+    {
+      "id": "prop_crates",
+      "name": "道具·木箱堆",
+      "pri": "P1",
+      "group": "prop",
+      "style": "sprite",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "draw": 80,
+      "prompt": "A small stack of weathered wooden supply crates."
+    },
+    {
+      "id": "prop_haybale",
+      "name": "道具·草垛",
+      "pri": "P1",
+      "group": "prop",
+      "style": "sprite",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 128,
+      "draw": 76,
+      "prompt": "A round hay bale, golden straw, slightly weathered."
+    },
+    {
+      "id": "prop_fence",
+      "name": "道具·破栅栏",
+      "pri": "P1",
+      "group": "prop",
+      "style": "sprite",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1216,
+        832
+      ],
+      "px": 112,
+      "draw": 70,
+      "prompt": "A broken wooden farm fence segment with a few leaning planks."
+    },
+    {
+      "id": "prop_pole",
+      "name": "道具·电线杆",
+      "pri": "P1",
+      "group": "prop",
+      "style": "sprite",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 224,
+      "draw": 160,
+      "prompt": "A wooden utility pole with a crossbar and cut sagging wires."
+    },
+    {
+      "id": "prop_scarecrow",
+      "name": "道具·稻草人",
+      "pri": "P1",
+      "group": "prop",
+      "style": "sprite",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 160,
+      "draw": 110,
+      "prompt": "A creepy tattered scarecrow on a wooden post, burlap sack head, torn coat."
+    },
+    {
+      "id": "prop_drum",
+      "name": "道具·油桶",
+      "pri": "P1",
+      "group": "prop",
+      "style": "sprite",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 96,
+      "draw": 56,
+      "prompt": "A rusty dented oil drum."
+    },
+    {
+      "id": "prop_tires",
+      "name": "道具·轮胎堆",
+      "pri": "P1",
+      "group": "prop",
+      "style": "sprite",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 96,
+      "draw": 60,
+      "prompt": "A pile of old worn car tires."
+    },
+    {
+      "id": "prop_bush",
+      "name": "道具·灌木",
+      "pri": "P1",
+      "group": "prop",
+      "style": "sprite",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 112,
+      "draw": 64,
+      "n": 6,
+      "pick": 2,
+      "prompt": "A wild green shrub bush."
+    },
+    {
+      "id": "prop_deadtree",
+      "name": "道具·枯树",
+      "pri": "P1",
+      "group": "prop",
+      "style": "sprite",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        832,
+        1216
+      ],
+      "px": 256,
+      "draw": 180,
+      "prompt": "A dead leafless tree with gnarled twisted branches."
+    },
+    {
+      "id": "prop_rocks",
+      "name": "道具·石块",
+      "pri": "P1",
+      "group": "prop",
+      "style": "sprite",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 96,
+      "draw": 56,
+      "prompt": "A small cluster of grey rocks."
+    },
+    {
+      "id": "wx_fog",
+      "name": "雾团（平铺滚动）",
+      "pri": "P1",
+      "group": "tile",
+      "style": "tile_mono",
+      "post": [
+        "lumalpha",
+        "tile_hv"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        512,
+        512
+      ],
+      "prompt": "Soft wispy fog and mist clouds."
+    },
+    {
+      "id": "wx_splash",
+      "name": "雨滴溅起",
+      "pri": "P1",
+      "group": "vfx",
+      "style": "vfx",
+      "post": [
+        "additive"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 48,
+      "prompt": "A tiny water droplet splash crown, pale blue-white."
+    },
+    {
+      "id": "wx_flake",
+      "name": "雪花",
+      "pri": "P1",
+      "group": "vfx",
+      "style": "vfx",
+      "post": [
+        "additive"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 24,
+      "prompt": "A single soft white snowflake."
+    },
+    {
+      "id": "drop_coin",
+      "name": "金币",
+      "pri": "P1",
+      "group": "drop",
+      "style": "sprite",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 48,
+      "draw": 26,
+      "prompt": "A shiny gold coin with a star emblem, slightly tilted."
+    },
+    {
+      "id": "drop_casing",
+      "name": "弹壳",
+      "pri": "P1",
+      "group": "drop",
+      "style": "sprite",
+      "view": "top",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 24,
+      "draw": 12,
+      "prompt": "A single brass rifle bullet casing."
+    },
+    {
+      "id": "fx_xporb",
+      "name": "经验球",
+      "pri": "P1",
+      "group": "vfx",
+      "style": "vfx",
+      "post": [
+        "additive"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 48,
+      "prompt": "A small glowing blue energy orb with a bright white center."
+    },
+    {
+      "id": "fx_levelup",
+      "name": "升级光爆",
+      "pri": "P1",
+      "group": "vfx",
+      "style": "vfx",
+      "post": [
+        "additive"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 384,
+      "prompt": "A radial burst of golden light rays and sparkles from the center."
+    }
+  ]
+}
