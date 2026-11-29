@@ -127,11 +127,11 @@
     clearTimeout(autoTimer);
     const bar = $('autoBar').firstElementChild;
     bar.style.transition = 'none'; bar.style.width = '0';
-    requestAnimationFrame(() => { bar.style.transition = 'width 0.8s linear'; bar.style.width = '100%'; });
+    requestAnimationFrame(() => { bar.style.transition = 'width 1.8s linear'; bar.style.width = '100%'; });
     autoTimer = setTimeout(() => {
       if (!cardsShown || !settings.auto || paused) return;
       choose(game.autoPickIndex(game.cards));
-    }, 850);
+    }, 1850);
   }
 
   let choosing = false;
