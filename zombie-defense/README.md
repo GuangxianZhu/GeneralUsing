@@ -138,7 +138,8 @@ js/meta.js             局外：实验室、城防、装备、地图、奖励、
 js/render.js           Canvas 绘制：有贴图用贴图，没有或没加载完退回几何画法
 js/sprites.js          贴图加载、染色副本、角色切件缓存
 js/audio.js            音效（WebAudio 现场合成）和震动
-js/ui.js               基地界面、选卡、结算、主循环
+js/ui.js               基地界面、选卡、结算、主循环、标题画面、界面动效
+js/changelog.js        更新记录（标题画面里看）
 tools/sim.js           局内平衡：node tools/sim.js 20 [balanced|gun|boom|elem]
 tools/calibrate.js     各区域、地形、波数下无养成 70% 胜率的血量倍率：node tools/calibrate.js 12 - [farm|highway|port|chem|city]
 tools/weapons.js       各主武器 / 载具无养成 70% 胜率的血量倍率：node tools/weapons.js 10 [weapons|vehicles]
@@ -168,6 +169,7 @@ tools/audio_levels.py  量音效响度、算音量倍率：python3 tools/audio_l
 - 深渊：2 倍速下一局 2~5 分钟（`node tools/abyss.js`）
 - 界面新增了文字（js/*.js、index.html）就重跑 `tools/font_subset.py`，没裁进去的字会退回系统字体
 - css/game.css 里 url() 相对 css/ 目录；JS 往 CSS 变量里塞图片地址要写成绝对地址
+- 每次发版：`sw.js` 的 CACHE 加 1，`js/changelog.js` 最前面加一条
 - 新音效加进 `js/audio.js` 的 `SFX` 表（`[最短间隔秒, 音量倍率, 函数]`），倍率先写 1，跑 `tools/audio_levels.py --write`；BOSS、警报这类比中位数大一点，环境里偶尔一声小一半
 - 环境底噪在 `LOOP` 表里（`amb_*`），平均响度对齐到 0.04 左右；地形对应哪些底噪见 `render.js` 的 `AMB`、`AMB_ONE`
 - 存档 key：`zd_profile_v2`（局外）、`zd_run_v1`（进行中的一局）、`zd_settings_v1`；存档结构变了就升版本并写迁移
