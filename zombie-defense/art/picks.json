@@ -571,8 +571,8 @@
   "ui_title_wide__169906990.png"
  ],
  "st_barricade": [
-  "st_barricade__1360348058.png",
-  "st_barricade_dmg__1931229615.png"
+  {"file": "st_barricade__131129812.png", "crop": [352, 1504]},
+  {"file": "st_barricade_dmg__371838704.png", "crop": [304, 1408]}
  ],
  "convoy_front": [
   "convoy_front__1934876617.png",

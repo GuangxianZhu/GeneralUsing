@@ -17,7 +17,8 @@
     "map": "Hand-painted top-down strategy game map, semi-realistic painterly style, muted post-apocalyptic colors, soft even lighting, seen straight from above. {subject} No text, no labels, no letters, no icons, no markers, no people, no watermark.",
     "scene": "Dark semi-realistic digital matte painting for a mobile zombie survival game, painterly brush strokes, muted desaturated colors, moody cinematic lighting. {subject} No people in the foreground, no text, no letters, no watermark.",
     "uitex": "Seamless tileable texture, highly detailed macro photograph of a material surface seen straight on, uniform brightness across the whole image with no light gradient and no vignette. {subject} No objects, no text, no letters, no numbers, no logo, no watermark.",
-    "organic": "Dark semi-realistic digital painting for a mobile zombie defense game, gritty survival horror mood. {subject} Realistic wet organic textures, detailed painterly brush strokes, muted desaturated colors, crisp dark edge outline for a clear silhouette. {view} Soft key light from the upper left. One subject only, centered, entirely inside the frame with empty margin. Plain flat white background, no ground, no cast shadow, no text, no watermark."
+    "organic": "Dark semi-realistic digital painting for a mobile zombie defense game, gritty survival horror mood. {subject} Realistic wet organic textures, detailed painterly brush strokes, muted desaturated colors, crisp dark edge outline for a clear silhouette. {view} Soft key light from the upper left. One subject only, centered, entirely inside the frame with empty margin. Plain flat white background, no ground, no cast shadow, no text, no watermark.",
+    "organic_strip": "Dark semi-realistic digital painting, sprite strip for a mobile zombie defense game, gritty survival horror mood. {subject} Realistic wet organic textures, detailed painterly brush strokes, muted desaturated colors, crisp dark edge outline. {view} Soft key light from the upper left. The object spans the full width of the image from the left edge to the right edge and repeats seamlessly left to right. Plain flat white background above and below it, no cast shadow, no text, no watermark."
   },
   "views": {
     "front": "Three-quarter top-down view, camera about 45 degrees above, the subject faces the camera.",
@@ -328,10 +329,10 @@
     },
     {
       "id": "st_barricade",
-      "name": "攻城·路障",
+      "name": "攻城·生化路障",
       "pri": "P1",
       "group": "wall",
-      "style": "strip",
+      "style": "organic_strip",
       "view": "wall",
       "post": [
         "keywhite",
@@ -342,9 +343,9 @@
         448
       ],
       "px": 1000,
-      "prompt": "A makeshift road barricade: a row of concrete jersey barriers with faded yellow and black hazard stripes, rusted burnt-out car wrecks wedged between them, welded steel anti-vehicle hedgehogs and coils of razor wire in front.",
+      "prompt": "A road barricade grown out of zombie hive flesh, blocking the whole road: a long low wall of glistening dark crimson flesh, grey sinew and pale fatty membranes, thick ropey tendrils woven through it, swollen dark pustules, a few bones and torn rags stuck in it, wet slime dripping down its front. No face, no eyes, no teeth.",
       "pick": 2,
-      "prompt2": "A wrecked makeshift road barricade after heavy fighting: cracked and broken concrete jersey barriers with chunks blown off and exposed rebar, faded yellow and black hazard stripes scorched black, crushed burnt-out car wrecks, bent steel anti-vehicle hedgehogs and torn razor wire, chunks of rubble scattered in front.",
+      "prompt2": "A torn and ruptured road barricade grown out of zombie hive flesh: a long low wall of dark crimson flesh ripped open with gaping wounds, grey sinew hanging loose, deflated pale membranes, burst pustules leaking dark fluid, scorched blackened patches, chunks of torn flesh and bones scattered in front. No face, no eyes, no teeth.",
       "key": [
         0.16,
         0.12
