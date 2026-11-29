@@ -30,10 +30,12 @@ function hp70(waves, terrain, special, B) {
   return Math.sqrt(lo * hi);
 }
 
-const cases = [
-  [20, 'plain', null], [10, 'plain', null], [10, 'plain', 'dog'],
-  [10, 'fog', 'dog'], [10, 'rain', 'dog'], [10, 'bridge', 'dog'], [10, 'night', 'dog'], [20, 'night', 'dog'],
-];
+const all = {
+  farm: [[10, 'plain', 'dog'], [10, 'fog', 'dog'], [10, 'bridge', 'dog'], [20, 'night', 'dog']],
+  highway: [[10, 'highway', 'rammer'], [10, 'plain', 'rammer'], [10, 'fog', 'rammer'], [20, 'highway', 'rammer']],
+  port: [[10, 'dock', 'drowner'], [10, 'rain', 'drowner'], [10, 'night', 'drowner'], [20, 'dock', 'drowner']],
+};
+const cases = all[process.argv[4] || 'farm'];
 const arg = process.argv[3];
 for (const [w, t, sp] of cases) {
   const B = arg === 'dmg2' ? { dmg: 2 } : undefined;

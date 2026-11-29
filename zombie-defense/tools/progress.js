@@ -1,23 +1,25 @@
-// 养成节奏模拟：一个虚拟玩家从零开始打第一区域，看多少局能打过 BOSS
-// 用法：node tools/progress.js [种子]
+// 养成节奏模拟：虚拟玩家从零开始，每天通勤两次、每次打 5 局，看多久打过每个区域的 BOSS
+// 每次打开：收前哨产出、处理反扑、领任务、开补给箱、扫荡、升级、穿装备
+// 用法：node tools/progress.js [种子] [最多局数]
 const path = require('path');
 const DATA = require(path.join(__dirname, '../js/data.js'));
 const { Game } = require(path.join(__dirname, '../js/engine.js'));
 const M = require(path.join(__dirname, '../js/meta.js'));
 
 let seed = Number(process.argv[2] || 1);
+const maxRuns = Number(process.argv[3] || 400);
 const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
 const P = M.newProfile();
-const region = M.REGIONS[0];
+const T0 = Date.parse('2026-12-01T07:30:00+09:00');
+let now = T0;
 const PRIORITY = [['research', 'r_dmg'], ['defense', 'd_wall'], ['research', 'r_luck'], ['defense', 'd_turret'], ['research', 'r_crit'],
   ['research', 'r_reroll'], ['defense', 'd_armor'], ['research', 'r_xp'], ['research', 'r_boom'], ['research', 'r_elec'], ['research', 'r_fire'],
+  ['research', 'r_ice'], ['research', 'r_ball'], ['research', 'r_laser'],
   ['research', 'r_start'], ['research', 'r_slot'], ['defense', 'd_mine'], ['defense', 'd_regen']];
 
 function spend() {
-  let bought = true;
-  while (bought) {
-    bought = false;
+  for (;;) {
     let best = null, bc = 1e18;
     for (const [table, id] of PRIORITY) {
       const def = (table === 'research' ? M.RESEARCH : M.DEFENSE).find(d => d.id === id);
@@ -27,48 +29,75 @@ function spend() {
       const v = c.coin + c.chip * 150;
       if (P.coins >= c.coin && P.chips >= c.chip && v < bc) { bc = v; best = [def, table]; }
     }
-    if (best) bought = M.upgrade(P, best[0], best[1]);
+    if (!best || !M.upgrade(P, best[0], best[1])) break;
   }
+}
+
+function gearUp() {
+  M.autoEquip(P);
+  for (let r = 0; r < 3; r++) while (M.mergeOnce(P, r, rand)) { /* 合到不能合 */ }
+  M.autoEquip(P);
+  if (P.bag.length > 40) M.salvage(P, P.bag.filter(it => !M.isEquipped(P, it) && it.rar < 2).map(it => it.id));
 }
 
 function play(node) {
   const B = M.bonus(P);
-  const g = new Game({ diff: { level: 0, hp: node.hp, count: 1, wall: 1, reward: node.reward }, B, waves: node.waves, terrain: node.terrain,
-    special: region.special, seed: (rand() * 1e9) | 0, showNumbers: false, H: 1400, ctx: { mode: 'node', id: node.id } });
+  const region = M.REGIONS.find(r => r.id === node.region);
+  const sg = M.siegeOf(P, node.id);
+  const g = new Game({ diff: { level: 0, hp: node.hp * (sg ? 1.15 : 1), count: 1, wall: 1, reward: node.reward }, B, waves: node.waves, terrain: node.terrain,
+    special: region.special, seed: (rand() * 1e9) | 0, showNumbers: false, H: 1400, ctx: { mode: 'node', id: node.id, build: 'balanced' } });
   let n = 0;
   while (g.state !== 'win' && g.state !== 'lose' && n < 30 * 900) {
     if (g.state === 'choose') g.pick(g.cards[g.autoPickIndex(g.cards)]); else g.update(1 / 30);
     n++;
   }
-  return { g, R: M.finishRun(P, g, { mode: 'node', id: node.id }, rand) };
+  now += g.time / 2 * 1000;   // 2 倍速
+  return { g, R: M.finishRun(P, g, { mode: 'node', id: node.id, build: 'balanced' }, rand, now) };
 }
 
-let runs = 0, minutes = 0;
-const firstWin = {}, tries = {};
-console.log('局  据点        结果  星  战力  推荐  金币  芯片  装备');
-while (runs < 150) {
-  const pw = M.power(M.bonus(P));
-  const open = region.nodes.filter(n => M.nodeOpen(P, n.id));
-  // 优先打还没三星、推荐战力不超过自己 1.15 倍的最高据点；否则刷已通关的最高据点
-  let target = open.filter(n => (P.nodes[n.id] ? P.nodes[n.id].stars : 0) < 3 && n.rec <= pw * 1.15).pop();
-  if (!target) target = open.filter(n => P.nodes[n.id] && P.nodes[n.id].stars > 0).pop() || open[0];
-  const { g, R } = play(target);
-  runs++; minutes += g.time / 60 / 2;  // 2 倍速
-  tries[target.id] = (tries[target.id] || 0) + 1;
-  if (R.win && !firstWin[target.id]) firstWin[target.id] = { pw, tries: tries[target.id], run: runs };
-  M.autoEquip(P);
-  for (let r = 0; r < 3; r++) while (M.mergeOnce(P, r, rand)) { /* 合成到不能合 */ }
-  M.autoEquip(P);
-  if (P.bag.length > 40) M.salvage(P, P.bag.filter(it => !M.isEquipped(P, it) && it.rar < 2).map(it => it.id));
-  spend();
-  if (runs <= 6 || runs % 5 === 0 || target.boss) {
-    console.log(String(runs).padStart(3), target.name.padEnd(6, '　'), R.win ? '胜' : '败', '  ', R.stars, String(pw).padStart(5), String(target.rec).padStart(5),
-      String(P.coins).padStart(5), String(P.chips).padStart(5), P.bag.length, ' 本局+', R.coins, '金', R.chips, '芯', R.items.map(it => DATA.RARITY[it.rar].name[0]).join(''));
-  }
-  if (target.boss && R.win) break;
+function session() {
+  M.collect(P, now);
+  M.updateSieges(P, now, rand);
+  M.dailyEnsure(P, now);
+  for (let i = 0; i < 3; i++) M.claimTask(P, now, i);
+  M.claimBonus(P, now);
+  M.openBox(P, now, rand, true);
+  while (P.tickets >= M.BOX_COST) M.openBox(P, now, rand, false);
+  // 燃料拿去扫荡最高的三星据点
+  const three = Object.keys(P.nodes).filter(id => M.canSweep(P, id)).sort((a, b) => M.NODES[b].rec - M.NODES[a].rec);
+  while (three.length && M.canSweep(P, three[0])) M.sweep(P, three[0], now, rand);
+  gearUp(); spend();
 }
-console.log('首胜：' + region.nodes.map(n => firstWin[n.id] ? `${n.name}(推荐${n.rec}) 战力${firstWin[n.id].pw} 第${firstWin[n.id].tries}次` : '').filter(Boolean).join(' | '));
-console.log(`\n共 ${runs} 局，约 ${minutes.toFixed(0)} 分钟（2 倍速），最终战力 ${M.power(M.bonus(P))}`);
+
+let runs = 0, sessions = 0;
+const bossAt = {};
+while (runs < maxRuns) {
+  session(); sessions++;
+  for (let k = 0; k < 5 && runs < maxRuns; k++) {
+    const pw = M.power(M.bonus(P));
+    const open = M.REGIONS.filter(r => M.regionOpen(P, r)).flatMap(r => r.nodes).filter(n => M.nodeOpen(P, n.id));
+    // 先守被围攻、失守的；再打还没三星且推荐不超过自己 1.15 倍的最高据点；否则刷最高的已通关据点
+    let target = open.find(n => M.siegeOf(P, n.id) || (P.nodes[n.id] && P.nodes[n.id].lost));
+    if (!target) target = open.filter(n => (P.nodes[n.id] ? P.nodes[n.id].stars : 0) < 3 && n.rec <= pw * 1.15).sort((a, b) => a.rec - b.rec).pop();
+    if (!target) target = open.filter(n => P.nodes[n.id] && P.nodes[n.id].stars > 0).sort((a, b) => a.rec - b.rec).pop() || open[0];
+    const { R } = play(target);
+    runs++;
+    if (target.boss && R.win && !bossAt[target.region]) {
+      bossAt[target.region] = { runs, days: ((now - T0) / 864e5).toFixed(1), pw };
+      console.log(`打过 ${M.REGIONS.find(r => r.id === target.region).name} BOSS：第 ${runs} 局，第 ${bossAt[target.region].days} 天，战力 ${pw}`);
+    }
+    gearUp(); spend();
+  }
+  if (runs % 50 === 0) console.log(`  …第 ${runs} 局，第 ${((now - T0) / 864e5).toFixed(1)} 天，战力 ${M.power(M.bonus(P))}`);
+  // 两次通勤：早 7:30 / 晚 18:30
+  const next = new Date(now); next.setMinutes(30); next.setSeconds(0);
+  if (new Date(now).getHours() < 18) next.setHours(18); else { next.setDate(next.getDate() + 1); next.setHours(7); }
+  now = next.getTime();
+  if (bossAt.port) break;
+}
+console.log(`\n共 ${runs} 局，${sessions} 次打开，最终战力 ${M.power(M.bonus(P))}`);
+console.log('资源:', JSON.stringify({ coins: P.coins, chips: P.chips, parts: P.parts, fuel: P.fuel, tickets: P.tickets, box: P.box.opened }));
 console.log('研究:', JSON.stringify(P.research));
 console.log('城防:', JSON.stringify(P.defense));
-console.log('装备:', M.SLOTS.map(s => { const it = M.itemById(P, P.equip[s.k]); return it ? s.name + DATA.RARITY[it.rar].name : s.name + '空'; }).join(' '));
+console.log('装备:', M.SLOTS.map(s => { const it = M.itemById(P, P.equip[s.k]); return it ? s.name + DATA.RARITY[it.rar].name + '+' + it.enh : s.name + '空'; }).join(' '));
+console.log('失守中:', Object.keys(P.nodes).filter(id => P.nodes[id].lost).join(',') || '无');

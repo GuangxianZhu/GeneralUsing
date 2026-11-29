@@ -44,8 +44,19 @@
   /* 基地 */
   #base { position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column; background: #16181b; }
   #base.show { display: flex; }
-  #resBar { display: flex; gap: 14px; align-items: center; padding: 10px 14px; background: #0f1113; border-bottom: 1px solid #2a2e33; font-size: 15px; font-weight: 700; }
-  #resBar .pw { margin-left: auto; color: #8fd3ff; }
+  #resBar { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 8px 12px; background: #0f1113; border-bottom: 1px solid #2a2e33; font-size: 14px; font-weight: 700; }
+  #resLine { display: flex; flex-wrap: wrap; gap: 4px 12px; flex: 1 1 100%; }
+  #resLine span b { color: #8a9099; font-weight: 400; margin-right: 3px; }
+  #resBar .pw { color: #8fd3ff; }
+  #btnSet { margin-left: auto; background: #2b2f34; border-radius: 6px; padding: 3px 10px; font-size: 13px; color: #ccc; }
+  #tabs div { position: relative; }
+  #tabs div.dot::after { content: ''; position: absolute; top: 8px; right: 24%; width: 8px; height: 8px; border-radius: 50%; background: #ff4a3a; }
+  .seg { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+  .seg button { flex: 1; margin: 0; padding: 9px 4px; font-size: 14px; }
+  .alert { background: #3a1716; border: 1px solid #7a2a26; border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; font-size: 14px; }
+  .alert b { color: #ff8a7a; }
+  .prog { height: 8px; background: #15171a; border-radius: 4px; overflow: hidden; margin-top: 4px; }
+  .prog div { height: 100%; background: #59c36a; }
   #page { flex: 1; overflow-y: auto; padding: 12px 14px 24px; -webkit-overflow-scrolling: touch; }
   #tabs { display: flex; background: #0f1113; border-top: 1px solid #2a2e33; padding-bottom: env(safe-area-inset-bottom); }
   #tabs div { flex: 1; text-align: center; padding: 12px 0; font-size: 15px; color: #8a9099; font-weight: 700; }
@@ -134,14 +145,14 @@
 
 <!-- 基地 -->
 <div id="base" class="show">
-  <div id="resBar"><span id="rCoin"></span><span id="rChip"></span><span class="pw" id="rPow"></span></div>
+  <div id="resBar"><div id="resLine"></div><span class="pw" id="rPow"></span><span id="btnSet">设置</span></div>
   <div id="page"></div>
   <div id="tabs">
     <div data-tab="map" class="on">地图</div>
-    <div data-tab="lab">实验室</div>
-    <div data-tab="def">城防</div>
+    <div data-tab="grow">养成</div>
     <div data-tab="gear">装备</div>
-    <div data-tab="set">设置</div>
+    <div data-tab="supply">补给</div>
+    <div data-tab="task">任务</div>
   </div>
 </div>
 

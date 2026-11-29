@@ -121,6 +121,10 @@
     flyer:   { name: '飞行尸',   hp: 40,  speed: 78,  r: 15, xp: 1, coin: 1, atk: 14, atkCd: 0.9, color: '#9b7ad1', fly: true, res: { explosive: 0, fire: 0, burn: 0, ballistic: 1.3 } },
     bloater: { name: '肥尸',     hp: 280, speed: 30,  r: 27, xp: 3, coin: 3, atk: 40, atkCd: 1.4, color: '#8d9440', res: { fire: 1.6, burn: 1.6, ice: 0.5, ballistic: 0.8 } },
     dog:     { name: '疯狗',     hp: 22,  speed: 150, r: 11, xp: 0.5, coin: 0.5, atk: 8, atkCd: 0.6, color: '#9a5a32', res: { ice: 1.5 } },
+    // 撞车尸：进入射程后冲刺，撞到城墙造成一次大伤害后自爆；麻痹、冻结能打断冲刺
+    rammer:  { name: '撞车尸',   hp: 90,  speed: 46,  r: 19, xp: 1.5, coin: 1.5, atk: 150, atkCd: 1, color: '#b0413e', ram: true, solo: true, res: { electric: 1.3 } },
+    // 水鬼：从场地中段的水里冒出来，跳过逼近区
+    drowner: { name: '水鬼',     hp: 70,  speed: 55,  r: 17, xp: 1, coin: 1, atk: 16, atkCd: 0.9, color: '#3f8f8a', solo: true, res: { ice: 0.6, electric: 1.4 } },
   };
 
   // 地形：range 射程倍率，speed 僵尸移速倍率，el 伤害类型倍率，road 路面左右边界，freeze 冻结加时
@@ -131,6 +135,8 @@
     bridge: { name: '窄桥', desc: '路面变窄，僵尸挤成一团', road: [160, 560] },
     night:  { name: '夜晚', desc: '射程 -20%，电 +20%', range: 0.8, el: { electric: 1.2 } },
     snow:   { name: '雪地', desc: '僵尸移速 -15%，冻结 +0.5 秒', speed: 0.85, freeze: 0.5 },
+    highway: { name: '高速路', desc: '僵尸移速 +20%', speed: 1.2 },
+    dock:   { name: '码头', desc: '两侧是水，水鬼多 50%', road: [110, 610], water: true, special: 1.5 },
   };
 
   // 局外加成（实验室、城防、装备汇总后交给战斗）
@@ -138,6 +144,7 @@
     return {
       dmg: 1, crit: 0, el: {}, vs: {}, wall: 1, armor: 1, regen: 0, turrets: 0, mines: 0,
       rerolls: 0, luck: 0, xp: 1, coin: 1, slots: 5, startSkill: false, skillEff: [],
+      medkit: 0, startPicks: 0, firstGreen: false, planes: 0,
     };
   }
 

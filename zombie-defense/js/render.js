@@ -54,11 +54,11 @@
       return view;
     }
 
-    function buildBackground(H, terrain, road) {
+    function buildBackground(H, terrain, road, water) {
       const c = document.createElement('canvas');
       c.width = W; c.height = H;
       const x = c.getContext('2d');
-      const snow = terrain === 'snow', bridge = terrain === 'bridge';
+      const snow = terrain === 'snow', bridge = terrain === 'bridge' || water, highway = terrain === 'highway';
       x.fillStyle = snow ? '#c9cfd3' : '#3a3d37'; x.fillRect(0, 0, W, H);
       // 路面：中间沥青，两侧草地 / 雪地 / 河水
       if (bridge) {
@@ -84,6 +84,11 @@
       }
       x.strokeStyle = 'rgba(220,210,170,0.18)'; x.lineWidth = 6; x.setLineDash([40, 50]);
       x.beginPath(); x.moveTo(W / 2, 0); x.lineTo(W / 2, H); x.stroke();
+      if (highway) {
+        x.beginPath(); x.moveTo(W / 2 - 140, 0); x.lineTo(W / 2 - 140, H); x.moveTo(W / 2 + 140, 0); x.lineTo(W / 2 + 140, H); x.stroke();
+        x.setLineDash([]); x.strokeStyle = 'rgba(240,240,240,0.35)'; x.lineWidth = 5;
+        x.beginPath(); x.moveTo(96, 0); x.lineTo(96, H); x.moveTo(W - 96, 0); x.lineTo(W - 96, H); x.stroke();
+      }
       x.setLineDash([]);
       return c;
     }
@@ -113,7 +118,7 @@
       ctx.save();
       ctx.beginPath(); ctx.rect(0, 0, W, v.H); ctx.clip();
       const key = v.H + g.terrain;
-      if (key !== bgKey) { bg = buildBackground(v.H, g.terrain, g.T.road); bgKey = key; }
+      if (key !== bgKey) { bg = buildBackground(v.H, g.terrain, g.T.road, !!(root.ZD_DATA.TERRAIN[g.terrain] || {}).water); bgKey = key; }
       ctx.drawImage(bg, 0, 0);
       const F = g.fx;
       // 地雷
@@ -265,6 +270,9 @@
           const e = arr[i];
           if (type === 'runner') {
             ctx.moveTo(e.x, e.y + e.r); ctx.lineTo(e.x - e.r, e.y - e.r * 0.8); ctx.lineTo(e.x + e.r, e.y - e.r * 0.8); ctx.closePath();
+          } else if (type === 'rammer') {
+            // 方头 + 冲刺时的拖尾
+            ctx.rect(e.x - e.r, e.y - e.r * 0.8, e.r * 2, e.r * 1.7);
           } else if (type === 'flyer') {
             // 菱形身体 + 两侧翅膀
             const r = e.r, f = Math.sin(e.y * 0.08) * 0.5;
@@ -276,6 +284,20 @@
           }
         }
         ctx.fill(); ctx.stroke();
+        if (type === 'rammer') {
+          ctx.strokeStyle = 'rgba(255,120,90,0.55)'; ctx.lineWidth = 4; ctx.beginPath();
+          for (let i = 2; i < arr.length; i++) {
+            const e = arr[i];
+            if (!e.charging || e.slowT > 0) continue;
+            for (const dx of [-0.6, 0, 0.6]) { ctx.moveTo(e.x + dx * e.r, e.y - e.r); ctx.lineTo(e.x + dx * e.r, e.y - e.r - 40); }
+          }
+          ctx.stroke();
+        }
+        if (type === 'drowner') {
+          ctx.strokeStyle = 'rgba(140,220,230,0.6)'; ctx.lineWidth = 3; ctx.beginPath();
+          for (let i = 2; i < arr.length; i++) { const e = arr[i]; ctx.moveTo(e.x + e.r + 6, e.y + 4); ctx.ellipse(e.x, e.y + 4, e.r + 6, (e.r + 6) * 0.45, 0, 0, TAU); }
+          ctx.stroke();
+        }
         if (type === 'bloater') {
           ctx.fillStyle = 'rgba(60,70,20,0.55)'; ctx.beginPath();
           for (let i = 2; i < arr.length; i++) { const e = arr[i]; ctx.moveTo(e.x + e.r * 0.45, e.y + e.r * 0.15); ctx.arc(e.x, e.y + e.r * 0.15, e.r * 0.45, 0, TAU); }

@@ -44,7 +44,7 @@
       this.waves = opt.waves || DATA.WAVES;
       this.terrain = TERRAIN[opt.terrain] ? opt.terrain : 'plain';
       const T = TERRAIN[this.terrain];
-      this.T = { range: T.range || 1, speed: T.speed || 1, el: T.el || {}, road: T.road || [40, W - 40], freeze: T.freeze || 0 };
+      this.T = { range: T.range || 1, speed: T.speed || 1, el: T.el || {}, road: T.road || [40, W - 40], freeze: T.freeze || 0, specialMul: T.special || 1 };
       this.special = opt.special || null;
       this.luck = (opt.luck || 0) + this.B.luck;   // 幸运：提高蓝卡以上的出现概率
       this.maxSlots = this.B.slots;
@@ -56,8 +56,12 @@
       for (const e of this.B.skillEff) this.applyEff(e, 1);
       this.S.gun.crit += this.B.crit;
       this.S.ice.freeze += this.T.freeze;
+      this.S.air.planes += this.B.planes;
       this.mines = []; this.turretT = 0;
       this.elitesKilled = 0; this.bossKilled = 0;
+      this.killsByType = {}; this.goldPicks = 0; this.evoPicks = 0;
+      this.medkitUsed = false;
+      this.firstPickMin = this.B.firstGreen ? 1 : 0;   // 雷达站：第一次升级选卡至少绿色
       this.cardLv = {};
       this.owned = ['gun'];
       this.uid = 1;
@@ -83,7 +87,10 @@
         this.cardLv['learn_' + opt.startSkill] = 1;
       }
       if (this.stress) this.setupStress();
-      else this.startWave(1);
+      else {
+        this.startWave(1);
+        for (let i = 0; i < this.B.startPicks; i++) this.pickQueue.push(2);   // 空投箱：开局送蓝卡
+      }
     }
 
     setHeight(H) {
@@ -149,6 +156,19 @@
           for (let i = 0; i < size; i++) list.push({ t: t + i * 0.08, type: 'dog', elite: false, boss: false, x: x + (this.rand() - 0.5) * 60 });
         }
       }
+      // 撞车尸：成组冲刺
+      if (this.special === 'rammer' && w >= 2) {
+        const groups = Math.round((1 + ew / 7) * this.diff.count);
+        for (let g = 0; g < groups; g++) {
+          const t = 1 + this.rand() * (SPAWN_SPAN - 1), size = 2 + ((this.rand() * 2) | 0);
+          for (let i = 0; i < size; i++) list.push({ t: t + i * 0.4, type: 'rammer', elite: false, boss: false });
+        }
+      }
+      // 水鬼：从场地中段冒出来
+      if (this.special === 'drowner' && w >= 2) {
+        const n = Math.round((2 + ew * 0.5) * this.T.specialMul * this.diff.count);
+        for (let i = 0; i < n; i++) list.push({ t: this.rand() * SPAWN_SPAN, type: 'drowner', elite: false, boss: false, mid: true });
+      }
       if (last && this.waves >= 20) {
         list.push({ t: 3, type: 'shield', elite: true, boss: true });
         list.push({ t: 6, type: 'walker', elite: true, boss: false });
@@ -170,7 +190,7 @@
       // 难度血量倍率在前 8 波逐步生效，前期先让你升起级来
       const dHp = 1 + (this.diff.hp - 1) * Math.min(1, w / 8);
       const hpMul = this.waveHp(w) * dHp * (boss ? 70 : elite ? 14 : 1);
-      const cd = boss || elite ? 1 : CROWD;
+      const cd = boss || elite || d.solo ? 1 : CROWD;
       const e = {
         uid: this.uid++, type, def: d, elite, boss,
         x: x !== undefined ? Math.max(this.T.road[0], Math.min(this.T.road[1], x)) : this.T.road[0] + this.rand() * (this.T.road[1] - this.T.road[0]),
@@ -187,8 +207,15 @@
       return e;
     }
 
-    spawn(type, elite, boss, x) {
+    spawn(type, elite, boss, x, mid) {
       const e = this.makeEnemy(type, elite, boss, x);
+      if (mid) {
+        // 从路边的水里冒出来
+        const [L, R] = this.T.road;
+        e.x = this.rand() < 0.5 ? L + 15 + this.rand() * 40 : R - 15 - this.rand() * 40;
+        e.y = this.targetY + 60 + this.rand() * Math.max(40, this.wallY - this.targetY - 280);
+        this.fx.booms.push({ x: e.x, y: e.y, r: 36, t: 0, T: 0.5, c: '#5fb8d8' });
+      }
       this.enemies.push(e);
       return e;
     }
@@ -220,12 +247,17 @@
         const L = this.spawnList;
         while (this.spawnIdx < L.length && L[this.spawnIdx].t <= this.waveT) {
           const s = L[this.spawnIdx++];
-          this.spawn(s.type, s.elite, s.boss, s.x);
+          this.spawn(s.type, s.elite, s.boss, s.x, s.mid);
         }
       }
 
       this.updateEnemies(dt);
       if (this.B.regen > 0) this.wallHp = Math.min(this.wallMax, this.wallHp + this.wallMax * this.B.regen * dt);
+      if (this.B.medkit && !this.medkitUsed && this.wallHp > 0 && this.wallHp < this.wallMax * 0.4) {
+        this.medkitUsed = true;
+        this.wallHp = Math.min(this.wallMax, this.wallHp + this.wallMax * 0.3);
+        this.fx.booms.push({ x: W / 2, y: this.wallY + 40, r: 260, t: 0, T: 0.8, c: '#6fe08a' });
+      }
       this.buildGrid();
       this.findFront();
       this.updateMines();
@@ -237,7 +269,7 @@
       this.updateNums(dt);
 
       // 升级
-      while (this.xp >= this.need()) { this.xp -= this.need(); this.level++; this.pickQueue.push(0); }
+      while (this.xp >= this.need()) { this.xp -= this.need(); this.level++; this.pickQueue.push(this.firstPickMin); this.firstPickMin = 0; }
 
       // 胜负与波次
       if (this.wallHp <= 0) { this.wallHp = 0; this.state = 'lose'; return; }
@@ -270,11 +302,20 @@
         if (e.slowT > 0) e.slowT -= dt;
         const held = e.stunT > 0 || e.frozenT > 0;
         const stopY = this.wallY - e.r * 0.6;
+        if (e.def.ram && !held && e.y > this.targetY - 40) e.charging = true;
         if (e.y < stopY) {
           if (!held) {
-            e.y += e.speed * (e.slowT > 0 ? 0.5 : 1) * dt;
+            // 冲刺中的撞车尸被减速就冲不起来
+            const mul = e.charging ? (e.slowT > 0 ? 0.5 : 4.5) : (e.slowT > 0 ? 0.5 : 1);
+            e.y += e.speed * mul * dt;
             if (e.y > stopY) e.y = stopY;
           }
+        } else if (e.def.ram) {
+          // 撞墙自爆
+          e.alive = false;
+          if (!this.stress) { this.wallHp -= e.atk * this.B.armor; this.shake = 10; }
+          this.fx.booms.push({ x: e.x, y: e.y, r: 70, t: 0, T: 0.45, c: '#ff5a3a' });
+          continue;
         } else if (!held) {
           e.atkT -= dt;
           if (e.atkT <= 0) {
@@ -363,6 +404,7 @@
     kill(e) {
       e.alive = false;
       this.kills++;
+      this.killsByType[e.type] = (this.killsByType[e.type] || 0) + 1;
       if (!this.stress) this.xp += e.xp * this.xpMult;
       this.coins += e.coin * this.diff.reward * this.B.coin;
       if (e.boss) { this.pickQueue.push(3, 3); this.bossKilled++; } else if (e.elite) { this.pickQueue.push(2); this.elitesKilled++; }
@@ -730,6 +772,8 @@
         this.applyDef(d, card.m);
       }
       this.cardLv[d.id] = (this.cardLv[d.id] || 0) + 1;
+      if (card.rar >= GOLD) this.goldPicks++;
+      if (d.evo) this.evoPicks++;
       this.pickQueue.shift();
       if (this.pickQueue.length) this.cards = this.rollCards(this.pickQueue[0]);
       else { this.cards = null; this.state = 'run'; }
@@ -771,6 +815,7 @@
     serialize() {
       return {
         v: 2, opt: this.opt, rerolls: this.rerolls, elitesKilled: this.elitesKilled, bossKilled: this.bossKilled,
+        killsByType: this.killsByType, goldPicks: this.goldPicks, evoPicks: this.evoPicks, medkitUsed: this.medkitUsed, firstPickMin: this.firstPickMin,
         diff: this.diff, S: this.S, cardLv: this.cardLv, owned: this.owned,
         wave: this.wave, waveT: this.waveT, spawnList: this.spawnList.slice(this.spawnIdx),
         level: this.level, xp: this.xp, pickQueue: this.pickQueue,
@@ -790,6 +835,8 @@
         cd: data.cd, dmgBySkill: data.dmgBySkill || {},
         rerolls: data.rerolls !== undefined ? data.rerolls : g.rerolls,
         elitesKilled: data.elitesKilled || 0, bossKilled: data.bossKilled || 0,
+        killsByType: data.killsByType || {}, goldPicks: data.goldPicks || 0, evoPicks: data.evoPicks || 0,
+        medkitUsed: !!data.medkitUsed, firstPickMin: data.firstPickMin || 0,
       });
       // 旧存档缺的新字段用默认值补上
       const base = DATA.baseStats();
