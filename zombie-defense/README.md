@@ -4,7 +4,7 @@
 
 ## 在手机上玩
 
-1. 用 Safari 打开 `https://guangxianzhu.github.io/GeneralUsing/zombie-defense/`
+1. 用 Safari 打开 [guangxianzhu.github.io/GeneralUsing/zombie-defense](https://guangxianzhu.github.io/GeneralUsing/zombie-defense/)
 2. 分享 → **添加到主屏幕**，以后从主屏幕图标打开（全屏、离线可玩，存档不会被 Safari 清掉）
 3. 设置页里定期「复制存档」存到备忘录
 4. 设置页可以开关：贴图画面（关掉换回几何画法，旧手机卡的时候用）、音效、震动
