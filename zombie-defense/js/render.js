@@ -844,10 +844,10 @@
 
     // ---------------------------------------------------------------- 攻城：建筑
     // 有贴图（st_barricade / st_nest / st_core）就用贴图，没有就画几何占位；两张图时血量 > 50% 用第 1 张
-    // 动画：受击抖动 + 碎块，被车头顶时扬尘；尸巢呼吸、肉须蠕动、吐怪前鼓起、吐的时候喷一圈黏液；核心按心跳发光；
-    // 残血：路障熏黑、冒烟、起火，尸巢变暗、渗液、抽搐；倒塌见 structDeath
-    const CONC = ['#8d8e86', '#6f7069', '#a9a89e', '#5e4a3a'];   // 水泥渣、锈铁
+    // 动画：受击抖动 + 血肉碎块，被车头顶时溅血雾；尸巢呼吸、肉须蠕动、吐怪前鼓起、吐的时候喷一圈黏液；核心按心跳发光；
+    // 残血：路障（生化肉墙）和尸巢一样变暗、渗液、抽搐；倒塌见 structDeath
     const FLESH = ['#5a1424', '#7a2a3a', '#3c0e18', '#8a4050'];
+    const OOZE = ['#3a0812', '#5a1424', '#22050b'];   // 渗出来的暗色体液
     function sOf(e) {
       let s = SS.get(e);
       if (!s) { s = { lh: e.hitT, lb: e.brood || 0, chipT: -9, fxT: 0 }; SS.set(e, s); }
@@ -872,12 +872,14 @@
           if (bar) {
             const [L, R] = barSpan(g), ram = e.lastDmg === 'ram';
             const x = ram ? L + Math.random() * (R - L) : e.x + (Math.random() - 0.5) * (R - L) * 0.7;
-            chips(ram ? 6 : 2, x, e.y + 12, CONC, { size: 8 });
+            chips(ram ? 6 : 2, x, e.y + 12, FLESH, { size: 8, vz: 150 });
             if (ram) {
-              for (let i = 0; i < 3; i++) part('fx_smoke', i, L + Math.random() * (R - L), e.y + 30, { vy: -15, vx: (Math.random() - 0.5) * 40, s0: 30, s1: 90, T: 0.9, a: 0.6, rot: Math.random() * TAU, tint: ['#9a8f7a', 0.6] });
-              snd('st_ram');
-            } else snd('st_hit', 1, panOf(x));
-            if (e.lastDmg === 'ballistic' && sparksLeft > 0) { sparksLeft--; part('fx_hitspark', e.uid, x, e.y - 5, { s0: 22, s1: 30, T: 0.1, add: true, rot: Math.random() * TAU }); }
+              for (let i = 0; i < 3; i++) part('fx_bloodmist', e.uid + i, L + Math.random() * (R - L), e.y + 24, { s0: 30, s1: 80, T: 0.4, rot: Math.random() * TAU, tint: ['#3a0510', 0.35] });
+              snd('st_ram'); snd('st_hit_flesh', 1, panOf(x));
+            } else {
+              if (Math.random() < 0.3) part('fx_bloodmist', e.uid, x, e.y, { s0: 18, s1: 42, T: 0.3, rot: Math.random() * TAU, tint: ['#3a0510', 0.35] });
+              snd('st_hit_flesh', 1, panOf(x));
+            }
           } else {
             const a = Math.random() * TAU;
             chips(2, e.x + Math.cos(a) * e.r * 0.5, e.y + Math.sin(a) * e.r * 0.4, FLESH, { size: 7, vz: 150 });
@@ -888,12 +890,13 @@
       }
       const b = e.brood || 0;
       if (b !== s.lb) { s.lb = b; spitFx(e); }
-      // 残血：路障冒烟，尸巢渗液；核心一直往上飘火星
+      // 残血：路障从几道伤口往下渗液、快塌了喷血雾，尸巢渗液；核心一直往上飘火星
       if (g.time >= s.fxT) {
-        if (bar && p < 0.4) {
-          s.fxT = g.time + (p < 0.2 ? 0.22 : 0.4);
-          const [L, R] = barSpan(g), i = (Math.random() * 3) | 0;
-          part('fx_smoke', i, barFire(e, L, R, i), e.y - 10, { vy: -35, vx: 8, s0: 26, s1: 110, T: 1.6, a: 0.55, rot: Math.random() * TAU, tint: ['#2e2a26', 0.75] });
+        if (bar && p < 0.5) {
+          s.fxT = g.time + (p < 0.25 ? 0.18 : 0.35);
+          const [L, R] = barSpan(g), i = (Math.random() * 3) | 0, x = barWound(e, L, R, i);
+          chips(1, x, e.y + 8, OOZE, { size: 6, vz: 40, sp: 30, T: 0.7 });
+          if (p < 0.25 && Math.random() < 0.4) part('fx_bloodmist', e.uid + i, x, e.y, { s0: 20, s1: 50, T: 0.35, rot: Math.random() * TAU, tint: ['#3a0510', 0.35] });
         } else if (!bar && p < 0.5) {
           s.fxT = g.time + (p < 0.25 ? 0.35 : 0.7);
           const a = Math.random() * TAU;
@@ -904,7 +907,7 @@
         } else s.fxT = g.time + 0.3;
       }
     }
-    function barFire(e, L, R, i) { return L + (0.17 + 0.33 * i) * (R - L) + (hash(e.uid + i) - 0.5) * 60; }
+    function barWound(e, L, R, i) { return L + (0.17 + 0.33 * i) * (R - L) + (hash(e.uid + i) - 0.5) * 60; }
     // 尸巢吐怪：洞口喷一圈黏液
     function spitFx(e) {
       const y = e.y + e.r * 0.15;
@@ -946,45 +949,36 @@
         let im = A.img(id, ik);
         let top = e.y - e.r;
         if (e.type === 'barricade') {
+          // 生化肉墙：慢慢起伏，残血变暗、抽搐
           const [L, R] = barSpan(g), w = R - L, h = im ? BAR_H : 70, y0 = e.y - h / 2 + ram * 3;
-          top = y0;
+          const t = g.time + hash(e.uid) * 7, br = Math.sin(t * (p < 0.3 ? 5 : 2.2)) * 0.025;
+          const tw = p < 0.3 ? (hash(((g.time * 20) | 0) + e.uid) - 0.5) * 3 : 0;
+          const hh = h * (1 + br), yy = y0 + h - hh;
+          top = yy;
           ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(L + 6, y0 + h - 6, w, 14);
-          ctx.save(); ctx.translate(shk, 0);
+          ctx.save(); ctx.translate(shk + tw, 0);
           if (im) {
-            if (p < 0.3) im = A.tinted(id, ik, '#1a1410', 0.3) || im;   // 熏黑
-            tileX(im, L, R, y0, h);
-            if (hit > 0.3) { const wi = A.tinted(id, ik, '#ffffff', 0.6); if (wi) { ctx.globalAlpha = hit * 0.22; tileX(wi, L, R, y0, h); ctx.globalAlpha = 1; } }
+            if (p < 0.5) im = A.tinted(id, ik, '#14040a', p < 0.25 ? 0.4 : 0.22) || im;
+            tileX(im, L, R, yy, hh);
+            if (hit > 0.3) { const wi = A.tinted(id, ik, '#ffffff', 0.6); if (wi) { ctx.globalAlpha = hit * 0.22; tileX(wi, L, R, yy, hh); ctx.globalAlpha = 1; } }
           } else {
-            // 水泥墩一排 + 废车壳 + 拒马
-            const n = Math.max(3, Math.round(w / 110)), bw = w / n;
-            for (let i = 0; i < n; i++) {
-              const x = L + i * bw, car = (i + (e.uid & 1)) % 3 === 1;
-              if (car) {
-                ctx.fillStyle = '#5a3d2e'; ctx.fillRect(x + 6, y0 + 8, bw - 12, h - 14);
-                ctx.fillStyle = '#3a2a22'; ctx.fillRect(x + 14, y0 + 18, bw - 28, 22);
-                ctx.fillStyle = '#1c1a18'; ctx.fillRect(x + 2, y0 + 14, 8, 18); ctx.fillRect(x + bw - 10, y0 + 14, 8, 18); ctx.fillRect(x + 2, y0 + h - 30, 8, 18); ctx.fillRect(x + bw - 10, y0 + h - 30, 8, 18);
-              } else {
-                ctx.fillStyle = '#8b8c84'; ctx.fillRect(x + 4, y0 + 14, bw - 8, h - 22);
-                ctx.fillStyle = '#a4a59c'; ctx.fillRect(x + 4, y0 + 14, bw - 8, 10);
-                ctx.fillStyle = '#62635c'; ctx.fillRect(x + 4, y0 + h - 16, bw - 8, 8);
-                hazard(x + 8, y0 + 30, bw - 16, 10);
-              }
-              ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 3; ctx.strokeRect(x + 4, y0 + (car ? 8 : 14), bw - 8, h - (car ? 14 : 22));
-            }
-            ctx.strokeStyle = '#2b2622'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath();
-            for (let x = L + 30; x < R - 10; x += 74) { ctx.moveTo(x - 18, y0 + h + 4); ctx.lineTo(x + 18, y0 + h - 26); ctx.moveTo(x + 18, y0 + h + 4); ctx.lineTo(x - 18, y0 + h - 26); }
+            // 一排肉瘤连成墙，上面鼓着脓包，底下拖着肉须
+            const n = Math.max(5, Math.round(w / 60)), bw = w / n;
+            ctx.strokeStyle = '#2a0c16'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath();
+            for (let i = 0; i < n; i++) { const x = L + (i + 0.5) * bw, l = 18 + hash(e.uid + i * 5) * 16, wig = 6 * Math.sin(t * 2 + i); ctx.moveTo(x, yy + hh - 8); ctx.quadraticCurveTo(x + wig, yy + hh + l * 0.5, x + wig * 1.6, yy + hh + l); }
             ctx.stroke(); ctx.lineCap = 'butt';
-            if (p < 0.6) {   // 打裂了
-              ctx.strokeStyle = 'rgba(15,12,10,0.75)'; ctx.lineWidth = 3; ctx.beginPath();
-              for (let i = 0; i < (p < 0.3 ? 7 : 3); i++) { const x = L + hash(e.uid * 7 + i) * w, yy = y0 + 14 + hash(e.uid + i * 3) * 30; ctx.moveTo(x, yy); ctx.lineTo(x + 14, yy + 16); ctx.lineTo(x + 4, yy + 30); }
-              ctx.stroke();
+            ctx.fillStyle = p < 0.3 ? '#4a1626' : '#6b2a40'; ctx.strokeStyle = 'rgba(20,6,10,0.8)'; ctx.lineWidth = 3;
+            for (let i = 0; i < n; i++) {
+              const x = L + (i + 0.5) * bw, rx = bw * (0.62 + hash(e.uid * 3 + i) * 0.2), ry = hh * (0.42 + hash(e.uid + i * 7) * 0.12) * (1 + 0.04 * Math.sin(t * 2.6 + i));
+              ctx.beginPath(); ctx.ellipse(x, yy + hh * 0.55, rx, ry, 0, 0, TAU); ctx.fill(); ctx.stroke();
             }
-            if (hit) { ctx.fillStyle = `rgba(255,255,255,${hit * 0.14})`; ctx.fillRect(L, y0, w, h); }
-          }
-          // 快塌了：两三处起火
-          if (p < 0.2) for (let i = 0; i < 3; i++) {
-            const f = A.img('fx_flame', ((g.time * 10) | 0) + i * 3);
-            if (f) add(f, barFire(e, L, R, i) + shk, y0 + h * 0.35, 26, 52, 0, 0.8 + 0.2 * Math.sin(g.time * 17 + i));
+            ctx.fillStyle = '#94455f';
+            for (let i = 0; i < n * 2; i++) { const x = L + hash(e.uid * 5 + i) * w, yb = yy + hh * (0.3 + hash(e.uid + i * 11) * 0.4), pr = 5 + hash(e.uid * 2 + i) * 6; ctx.beginPath(); ctx.arc(x, yb, pr * (1 + 0.15 * Math.sin(t * 3 + i)), 0, TAU); ctx.fill(); }
+            if (p < 0.6) {   // 撕开的伤口
+              ctx.fillStyle = '#1a070d';
+              for (let i = 0; i < (p < 0.3 ? 5 : 2); i++) { const x = L + hash(e.uid * 7 + i) * w, yb = yy + hh * (0.4 + hash(e.uid + i * 3) * 0.3); ctx.beginPath(); ctx.ellipse(x, yb, 10, 6, 0.3, 0, TAU); ctx.fill(); }
+            }
+            if (hit) { ctx.fillStyle = `rgba(255,220,230,${hit * 0.14})`; ctx.fillRect(L, yy, w, hh); }
           }
           ctx.restore();
         } else {
@@ -1039,7 +1033,7 @@
       base();
     }
 
-    // 建筑倒塌：路障分段倒下、压扁成一地碎渣留在路上（车队开过去）；尸巢先胀一下再瘪掉；核心连着炸几下再炸开
+    // 建筑倒塌：路障（肉墙）分段瘫软、压扁成一摊烂肉留在路上（车队开过去）；尸巢先胀一下再瘪掉；核心连着炸几下再炸开
     // 核心被打掉时剩下的尸巢一个接一个塌（engine 同一帧全部判死，这里错开 0.15~0.7 秒）
     function structDeath(e) {
       const delay = G.coreDead && e.type === 'nest' && e.lastDmg === 'explosive' ? 0.15 + hash(e.uid) * 0.55 : 0;
@@ -1058,10 +1052,13 @@
       const x = w.x, y = w.y, r = w.r;
       if (w.kind === 'barricade') {
         const L = w.L, R = w.R;
-        for (let i = 0; i < 7; i++) part('fx_smoke', i, L + (i + 0.5) / 7 * (R - L), y + 10, { vx: (Math.random() - 0.5) * 50, vy: -20 - Math.random() * 20, s0: 50, s1: 150, T: 1.5, a: 0.75, rot: Math.random() * TAU, tint: ['#968a74', 0.6] });
-        for (let i = 0; i < 6; i++) chips(3, L + Math.random() * (R - L), y, CONC, { size: 12, vz: 260, sp: 200, T: 1.1 });
-        for (let i = 0; i < 5; i++) part('fx_ember', 0, L + Math.random() * (R - L), y, { vx: (Math.random() - 0.5) * 260, vy: (Math.random() - 0.5) * 80, vz: 120 + Math.random() * 200, g: 600, s0: 12, s1: 5, T: 0.6, add: true });
-        snd('st_break');
+        for (let i = 0; i < 4; i++) decal('dc_blood', L + (i + 0.5) / 4 * (R - L), y + 20, 70, { a: 0.6, tint: ['#2a0306', 0.6] });
+        for (let i = 0; i < 5; i++) part('fx_bloodmist', w.uid + i, L + (i + 0.5) / 5 * (R - L), y, { s0: 50, s1: 120, T: 0.45, rot: Math.random() * TAU, tint: ['#3a0510', 0.35] });
+        for (let i = 0; i < 4; i++) part('fx_smoke', i, L + (i + 0.5) / 4 * (R - L), y + 10, { vx: (Math.random() - 0.5) * 40, vy: -18, s0: 50, s1: 130, T: 1.3, a: 0.55, rot: Math.random() * TAU, tint: ['#4a2030', 0.6] });
+        for (let i = 0; i < 6; i++) chips(3, L + Math.random() * (R - L), y, FLESH, { size: 11, vz: 280, sp: 200, T: 1.1 });
+        for (let i = 0; i < 6; i++) part('fx_gib', i % 4, L + Math.random() * (R - L), y, { z: 20, vx: (Math.random() - 0.5) * 300, vy: (Math.random() - 0.5) * 120, vz: 200 + Math.random() * 240, g: 900, vr: (Math.random() - 0.5) * 14, s0: 20, s1: 20, T: 1.2 });
+        snd('nest_burst', 1, panOf(L + (R - L) * 0.3));
+        later.push({ at: G.time + 0.12, fn: () => snd('nest_burst', 1, panOf(L + (R - L) * 0.7)) });
         return;
       }
       const core = w.kind === 'core';
@@ -1088,22 +1085,21 @@
       ctx.globalAlpha = 1; base();
     }
     function drawBarWreck(w) {
-      const ik = imgK('st_barricade', 0), im = A.img('st_barricade', ik), dark = im && A.tinted('st_barricade', ik, '#1c1814', 0.5);
+      const ik = imgK('st_barricade', 0), im = A.img('st_barricade', ik), dark = im && A.tinted('st_barricade', ik, '#120306', 0.6);
       const h = im ? BAR_H : 70, y0 = w.y - h / 2, L = w.L, R = w.R;
       for (const sg of w.segs) {
         const k = Math.max(0, Math.min(1, (w.t - sg.d) / 0.45)), e2 = 1 - Math.pow(1 - k, 3);
         const cx = sg.x0 + sg.w / 2;
         ctx.save();
-        ctx.translate(cx + sg.dir * 10 * e2, y0 + h + 6 * e2);
-        ctx.rotate(sg.dir * 0.25 * e2 * sg.f);
-        ctx.scale(1 - 0.08 * e2, 1 - 0.62 * e2 * sg.f);
+        ctx.translate(cx + sg.dir * 6 * e2, y0 + h + 6 * e2);
+        ctx.rotate(sg.dir * 0.08 * e2 * sg.f);
+        ctx.scale(1 + 0.06 * e2, 1 - 0.7 * e2 * sg.f);   // 瘫软：往下压扁、往两边摊开
         ctx.beginPath(); ctx.rect(-sg.w / 2 - 1, -h, sg.w + 2, h); ctx.clip();
         if (im) {
           tileX(k >= 1 && dark ? dark : im, L - cx, R - cx, -h, h);
           if (k > 0.3 && k < 1 && dark) { ctx.globalAlpha = (k - 0.3) / 0.7; tileX(dark, L - cx, R - cx, -h, h); ctx.globalAlpha = 1; }
         } else {
-          ctx.fillStyle = k >= 1 ? '#55564f' : '#8b8c84'; ctx.fillRect(-sg.w / 2 + 4, -h + 14, sg.w - 8, h - 22);
-          ctx.fillStyle = k >= 1 ? '#3a3b36' : '#62635c'; ctx.fillRect(-sg.w / 2 + 4, -16, sg.w - 8, 8);
+          ctx.fillStyle = k >= 1 ? '#2a0c14' : '#6b2a40'; ctx.beginPath(); ctx.ellipse(0, -h * 0.45, sg.w * 0.6, h * 0.45, 0, 0, TAU); ctx.fill();
         }
         ctx.restore();
       }

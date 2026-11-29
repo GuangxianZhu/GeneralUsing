@@ -144,7 +144,7 @@
   // 攻城模式的参数：一段路多长、车速、天黑时限 = timeBase + 段数 × secTime、守军数量倍率（其余由尸巢补）、
   // zspeed = 车队前进时僵尸自己走路的速度倍率（车在迎上去）、ram = 车头顶着路障 / 核心时每秒顶掉它多少血（占满血的比例）、
   // 从检查点出发的车队血量、撞开尸巢掉多少血、路障离本段起点多远
-  const ATTACK = { secLen: 900, speed: 90, zspeed: 0.55, ram: { barricade: 0.16, core: 0.05 }, timeBase: 90, secTime: 30, count: 1, cpHp: 0.6, ramDmg: 0.04, barAt: 780, blockGap: 330, structExp: 0.6 };
+  const ATTACK = { secLen: 900, speed: 65, zspeed: 0.55, ram: { barricade: 0.16, core: 0.05 }, timeBase: 90, secTime: 34, count: 1, cpHp: 0.6, ramDmg: 0.04, barAt: 780, blockGap: 330, structExp: 0.6 };
 
   // 地形：range 射程倍率，speed 僵尸移速倍率，el 伤害类型倍率，road 路面左右边界，freeze 冻结加时
   const TERRAIN = {

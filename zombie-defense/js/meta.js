@@ -157,31 +157,31 @@
   // [名字, 地形, 推荐战力, 产出, 全局加成]
   const REGION_DEF = [
     { id: 'farm', pre: 'f', name: '城郊农场', special: 'dog', specialName: '疯狗群', specialDesc: '极快，成群冲过来，怕冰',
-      hp70: { 10: 1.75, 20: 2.07 }, hp70a: { 10: 1.2, 20: 1.1 }, prodMul: 1, mirror: false, nodes: [
+      hp70: { 10: 1.75, 20: 2.07 }, hp70a: { 10: 1.36, 20: 1.12 }, prodMul: 1, mirror: false, nodes: [
         ['农场入口', 'plain', 600, 'coin'], ['麦田', 'plain', 800, 'coin'], ['雾谷', 'fog', 900, 'fuel'],
         ['老石桥', 'bridge', 1100, 'parts'], ['雨中果园', 'rain', 1300, 'coin'], ['夜路', 'night', 1600, 'chips'],
         ['粮仓', 'snow', 2000, 'coin', { k: 'wall', v: 0.1, text: '城墙血量 +10%' }], ['农场主宅', 'night', 2500, 'coin'],
       ] },
     { id: 'highway', pre: 'h', name: '高速公路', special: 'rammer', specialName: '撞车尸', specialDesc: '进射程后冲刺撞墙，伤害很高；麻痹、冻结、减速能拦住',
-      hp70: { 10: 1.32, 20: 1.34 }, hp70a: { 10: 0.66, 20: 0.71 }, prodMul: 1.8, mirror: true, nodes: [
+      hp70: { 10: 1.32, 20: 1.34 }, hp70a: { 10: 0.78, 20: 0.82 }, prodMul: 1.8, mirror: true, nodes: [
         ['收费站', 'highway', 3000, 'coin'], ['服务区', 'plain', 3400, 'coin'], ['加油站', 'rain', 3800, 'fuel'],
         ['高架桥', 'bridge', 4300, 'parts'], ['物流园', 'fog', 4900, 'parts'], ['雷达站', 'night', 5600, 'chips', { k: 'firstGreen', text: '每局第一次升级选卡至少绿色' }],
         ['隧道口', 'fog', 6500, 'coin'], ['立交枢纽', 'highway', 8000, 'coin'],
       ] },
     { id: 'port', pre: 'p', name: '港口', special: 'drowner', specialName: '水鬼', specialDesc: '从场地中段的水里冒出来，跳过逼近区；怕电',
-      hp70: { 10: 1.75, 20: 1.98 }, hp70a: { 10: 0.95, 20: 0.85 }, prodMul: 3, mirror: false, nodes: [
+      hp70: { 10: 1.75, 20: 1.98 }, hp70a: { 10: 1.07, 20: 0.82 }, prodMul: 3, mirror: false, nodes: [
         ['渔码头', 'dock', 10000, 'coin'], ['集装箱堆场', 'dock', 11500, 'parts'], ['油库', 'rain', 13000, 'fuel'],
         ['跨海大桥', 'bridge', 15000, 'coin'], ['发电厂', 'night', 17000, 'chips', { k: 'el_electric', v: 0.1, text: '电伤害 +10%' }],
         ['灯塔', 'fog', 19000, 'coin'], ['机场', 'rain', 22000, 'fuel', { k: 'planes', v: 1, text: '空投轰炸每次多 1 架' }], ['港务大楼', 'dock', 25000, 'coin'],
       ] },
     { id: 'chem', pre: 'k', name: '化工园区', special: 'toxic', specialName: '毒尸', specialDesc: '死在城墙附近会放毒雾腐蚀城墙，要在远处杀；怕火',
-      hp70: { 10: 2.05, 20: 2.16 }, hp70a: { 10: 0.93, 20: 1.01 }, prodMul: 4.5, mirror: true, nodes: [
+      hp70: { 10: 2.05, 20: 2.16 }, hp70a: { 10: 1.05, 20: 1.02 }, prodMul: 4.5, mirror: true, nodes: [
         ['化工厂大门', 'chemical', 28000, 'coin'], ['储罐区', 'chemical', 32000, 'fuel'], ['污水处理站', 'fog', 37000, 'parts'],
         ['管廊桥', 'bridge', 42000, 'coin'], ['实验楼', 'night', 48000, 'chips', { k: 'el_fire', v: 0.1, text: '火焰、燃烧伤害 +10%' }],
         ['仓储中心', 'rain', 55000, 'parts'], ['控制室', 'chemical', 63000, 'coin', { k: 'vehicle', v: 0.2, text: '载具伤害 +20%' }], ['反应塔', 'chemical', 72000, 'coin'],
       ] },
     { id: 'city', pre: 'm', name: '市中心', special: 'spitter', specialName: '狙击尸 + 飞行尸群', specialDesc: '狙击尸停在射程边缘远程打城墙，还带着成群的飞行尸',
-      hp70: { 10: 1.5, 20: 1.94 }, hp70a: { 10: 1.03, 20: 0.72 }, prodMul: 7, mirror: false, nodes: [
+      hp70: { 10: 1.5, 20: 1.94 }, hp70a: { 10: 1.06, 20: 0.78 }, prodMul: 7, mirror: false, nodes: [
         ['环线入口', 'ruins', 70000, 'coin'], ['商业街', 'ruins', 77000, 'coin'], ['地铁站', 'night', 85000, 'parts'],
         ['医院', 'fog', 93000, 'chips', { k: 'wall', v: 0.1, text: '城墙血量 +10%' }], ['电视塔', 'rain', 102000, 'fuel'],
         ['军械库', 'night', 112000, 'parts', { k: 'gun', v: 0.15, text: '主武器伤害 +15%' }], ['市政厅', 'ruins', 123000, 'coin'], ['指挥中心', 'night', 135000, 'coin'],
