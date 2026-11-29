@@ -124,6 +124,49 @@ summary { font-family: var(--dy); font-weight: 400; font-size: 21px; color: var(
 .val { font-family: var(--dy); font-size: 19px; color: var(--yellow); }
 .boxImg { filter: drop-shadow(0 0 16px rgba(255, 200, 80, 0.4)) drop-shadow(0 8px 8px rgba(0, 0, 0, 0.7)); }
 
+/* ---------- 基地地块 ---------- */
+.bwall { font-family: var(--dy); font-size: 16px; letter-spacing: 6px; color: #221a06; border: 2px solid #000;
+  background: linear-gradient(rgba(255, 240, 180, 0.2), rgba(0, 0, 0, 0.25)), var(--hazard); box-shadow: 0 3px 0 #050604, 0 4px 10px rgba(0, 0, 0, 0.5); }
+.bwall span { background: var(--plate-yellow); border: 1px solid #2a1e05; padding: 0 10px 0 16px; text-shadow: 0 1px 0 rgba(255, 240, 180, 0.6); }
+.tile { border: 2px solid #0a0b08; box-shadow: inset 0 1px 0 rgba(255, 255, 230, 0.08), 0 3px 0 #050604; }
+.tile .tn { font-family: var(--dy); font-weight: 400; font-size: 21px; letter-spacing: 1px; }
+.tile.built { color: var(--ink); text-shadow: 0 1px 0 #000, 0 0 6px rgba(0, 0, 0, 0.6);
+  background: linear-gradient(160deg, rgba(255, 255, 230, 0.2), rgba(0, 0, 0, 0.1) 45%, rgba(0, 0, 0, 0.45)), var(--tex-steel) center / 256px, var(--bc);
+  background-blend-mode: normal, soft-light, normal; box-shadow: var(--bevel), 0 3px 0 #050604, 0 5px 10px rgba(0, 0, 0, 0.45); }
+.tile.built .tl { color: #f6efd2; font-weight: 700; }
+.tile.empty { color: var(--khaki); border: 2px dashed rgba(200, 195, 160, 0.45); background: rgba(8, 9, 6, 0.45); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7); }
+.tile.empty .tn { font-size: 26px; color: var(--yellow); line-height: 1; }
+.tile.lock { color: #6a6c5c; background: repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.55) 0 8px, rgba(30, 32, 26, 0.6) 8px 16px); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8); }
+.tile.hq { color: #221a06; text-shadow: 0 1px 0 rgba(255, 240, 180, 0.6); background: var(--plate-yellow); border-color: #2a1e05;
+  box-shadow: inset 0 2px 0 rgba(255, 245, 190, 0.75), inset 0 -3px 0 rgba(110, 60, 0, 0.75), 0 3px 0 #120d03; }
+.tile.hq .tl { font-weight: 700; }
+.tile.off { filter: grayscale(0.85) brightness(0.62); }
+.tile.sel { outline: 3px solid var(--yellow); outline-offset: 1px; box-shadow: 0 0 14px rgba(255, 203, 74, 0.55); }
+.tile.from { outline: 3px solid #8fd3ff; outline-offset: 1px; }
+.tile.target { outline: 2px dashed var(--yellow); outline-offset: 1px; animation: zdPulse 1.2s ease-in-out infinite; }
+.tile .ttr { font-family: var(--dy); font-size: 13px; border: 1px solid #000; text-shadow: none; }
+.ttr.wall { background: #c9a23a; color: #1a1406; }
+.ttr.high { background: #7d93a8; color: #0c1218; }
+.ttr.water { background: #3f86b8; color: #fff; }
+.ttr.cellar { background: #6b5a8c; color: #fff; }
+.tile .tstop { font-family: var(--dy); font-size: 13px; border: 1px solid #000; }
+.amark { border: 2px solid #000; font-family: var(--dy); font-weight: 400; font-size: 18px; }
+.amark.g { background: #7ac83e; color: #0d1606; box-shadow: 0 0 8px rgba(130, 220, 80, 0.7), 0 2px 0 #000; }
+.amark.r { background: #d8362a; color: #fff; box-shadow: 0 0 8px rgba(255, 70, 50, 0.6), 0 2px 0 #000; }
+.amark.dim { filter: grayscale(1); opacity: 0.5; }
+.pwr .pl { font-family: var(--dy); font-weight: 400; font-size: 18px; color: var(--khaki); text-shadow: 0 1px 0 #000; }
+.pwr b { font-family: var(--dy); font-weight: 400; font-size: 20px; color: var(--ink); text-shadow: 0 1px 0 #000; }
+.pwr .pbar { background: #0b0c09; border: 1px solid #000; box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.9); position: relative; }
+.pwr .pbar div { background: repeating-linear-gradient(90deg, #ffd34a 0 10px, #c9921a 10px 12px); box-shadow: 0 0 6px rgba(255, 210, 80, 0.5); }
+.pwr.over .pbar div { background: repeating-linear-gradient(90deg, #ff5a3a 0 10px, #a8241a 10px 12px); }
+.pwr.over b { color: #ff8a6a; }
+.note { color: var(--ink); background: var(--plate-dark); border: 1px solid #000; border-left: 6px solid var(--yellow); box-shadow: var(--bevel); }
+.bitem .bsw { font-family: var(--dy); font-weight: 400; font-size: 26px; color: var(--ink); text-shadow: 0 1px 0 #000; border: 1px solid #000;
+  background: linear-gradient(160deg, rgba(255, 255, 230, 0.22), rgba(0, 0, 0, 0.4)), var(--bc); box-shadow: var(--bevel); }
+.prow { border-bottom: 1px dashed rgba(190, 185, 150, 0.22); color: var(--ink); }
+.boxCard .boxMini { filter: drop-shadow(0 0 10px rgba(255, 200, 80, 0.35)) drop-shadow(0 4px 4px rgba(0, 0, 0, 0.7)); }
+.no { color: #ff6a5a; }
+
 /* ---------- 弹窗 ---------- */
 .overlay.dim { background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.82)); }
 .panel { padding: 22px 20px 18px; }

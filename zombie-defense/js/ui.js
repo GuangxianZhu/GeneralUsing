@@ -1,4 +1,4 @@
-// 界面：基地（地图、深渊、养成、装备、补给、任务、设置）、局内选卡、暂停、结算、存档、主循环
+// 界面：基地页面（地图、深渊、基地地块和建筑、人员、装备、任务、设置）、局内选卡、暂停、结算、存档、主循环
 (function () {
   'use strict';
   const DATA = window.ZD_DATA, { Game } = window.ZD_ENGINE, M = window.ZD_META;
@@ -50,7 +50,8 @@
   layoutDesk();
 
   let game = null, paused = false, cardsShown = false, ended = false, autoTimer = 0, saveT = 0;
-  let tab = 'map', growTab = 'lab', taskTab = 'daily', selNode = null, regionIdx = -1, importArmed = false, rebirthArmed = false;
+  let tab = 'map', taskTab = 'daily', selNode = null, regionIdx = -1, importArmed = false, rebirthArmed = false;
+  let baseSel = -1, moveFrom = -1, demoArmed = -1, toTop = false;   // 基地页：选中的地块、搬迁起点、拆除确认
 
   function show(id, on) { $(id).classList.toggle('show', on); }
   const rarColor = r => RARITY[r].color;
@@ -82,15 +83,25 @@
     M.updateSieges(P, now); M.dailyEnsure(P, now); saveP();
     show('base', true); show('hudBtns', false); show('devPanel', false);
     renderBase();
-    if (P.notice === 'v3') {   // 旧存档升上来：说明一次地图重置
-      P.notice = ''; saveP();
-      openRewards('攻城模式上线', [
-        '<span>新玩法</span><span>没收复的据点改成攻城：车队推进，打掉尸巢核心</span>',
-        '<span>守城</span><span>收复后的据点打守城：反扑、巡防、无尽深渊</span>',
-        '<span>地图</span><span>据点全部重置，要用攻城重新收复</span>',
-        '<span>保留</span><span>实验室、城防、装备、武器、载具、图鉴、资源</span>',
-        '<span>前哨产出</span><span>重置前攒的已经自动收取</span>',
-      ]);
+    if (P.notice) {   // 旧存档升上来：说明一次（v3 地图重置、v4 基地重盖）
+      const ns = String(P.notice).split(',');
+      const lines = [];
+      if (ns.indexOf('v3') >= 0) lines.push(
+        '<span>攻城</span><span>没收复的据点改成攻城：车队推进，打掉尸巢核心；收复后打守城</span>',
+        '<span>地图</span><span>据点全部重置，要用攻城重新收复；重置前攒的前哨产出已经自动收取</span>');
+      if (ns.indexOf('v4') >= 0) {
+        const rf = P.refund || { coin: 0, chip: 0 }, B = M.baseOf(P);
+        lines.push(
+          '<span>新基地</span><span>3 × 5 地块，自己决定每块盖什么，相邻的建筑互相加成</span>',
+          `<span>指挥部</span><span>Lv ${B.hq}（按打过的区域 BOSS 算），开放 ${M.openTiles(B.hq).length} 块地</span>`,
+          `<span>研究、城防</span><span>等级清零，花掉的全额返还：芯片 +${fmt(rf.chip)}、金币 +${fmt(rf.coin)}</span>`,
+          ...(rf.addCoin || rf.addParts ? [`<span>盖建筑补贴</span><span>够把建筑盖回原来等级的档位：${rf.addCoin ? '金币 +' + fmt(rf.addCoin) + '、' : ''}零件 +${fmt(rf.addParts)}</span>`] : []),
+          '<span>先盖建筑</span><span>实验室才能研究，城防工坊才能升城防；没有武器库只能用突击步枪，没有机库不能带载具，没有补给站不能带消耗品</span>',
+          '<span>保留</span><span>主武器等级和星级、载具、装备、图鉴、消耗品、据点、检查点</span>',
+          '<span>页签</span><span>养成、补给并进基地：点建筑打开原来的面板，补给箱在基地页顶部；没打完的那一局作废</span>');
+      }
+      P.notice = ''; delete P.refund; saveP();
+      if (lines.length) openRewards(ns.indexOf('v4') >= 0 ? '基地改建' : '攻城模式上线', lines);
     }
   }
 
@@ -103,12 +114,14 @@
     $('rPow').innerHTML = (UI_IMG.ui_res_power ? ico('ui_res_power', '战力') : '战力 ') + fmt(myPower());
     const d = M.dailyEnsure(P, now);
     const taskDot = d.tasks.some(t => !t.claimed && t.prog >= t.goal) || (!d.bonus && d.tasks.every(t => t.claimed)) || achReady();
+    const baseDot = M.boxFreeToday(P, now) || baseCanBuild() || Object.keys(M.stoppedSet(P)).length > 0;
     for (const t of $('tabs').children) {
       t.classList.toggle('on', t.dataset.tab === tab);
-      t.classList.toggle('dot', (t.dataset.tab === 'task' && taskDot) || (t.dataset.tab === 'supply' && M.boxFreeToday(P, now)));
+      t.classList.toggle('dot', (t.dataset.tab === 'task' && taskDot) || (t.dataset.tab === 'base' && baseDot));
     }
-    const html = { map: pageMap, grow: pageGrow, gear: pageGear, supply: pageSupply, task: pageTask, set: pageSet }[tab]();
-    const keep = $('page').scrollTop;
+    const html = { map: pageMap, base: pageBase, people: pagePeople, gear: pageGear, task: pageTask, set: pageSet }[tab]();
+    const keep = toTop ? 0 : $('page').scrollTop;
+    toTop = false;
     $('page').innerHTML = html;
     $('page').scrollTop = keep;
     if (tab === 'map') refreshFree();
@@ -124,7 +137,8 @@
   $('tabs').onclick = e => {
     const t = e.target.closest('[data-tab]');
     if (!t) return;
-    tab = t.dataset.tab; importArmed = false; rebirthArmed = false;
+    if (tab === 'base' && t.dataset.tab === 'base') { baseSel = -1; moveFrom = -1; }   // 在基地页再点一次「基地」：回到地块图
+    tab = t.dataset.tab; importArmed = false; rebirthArmed = false; demoArmed = -1;
     $('page').scrollTop = 0;
     renderBase(); pageEnter();
   };
@@ -170,10 +184,10 @@
     b.classList.remove('deny'); void b.offsetWidth; b.classList.add('deny');
   }, true);
   // 点按钮的声音：结果要看成没成功的（升级、领取、开箱）在各自的处理里放
-  const ACT_SND = { node: 'ui_tab', region: 'ui_tab', growTab: 'ui_tab', taskTab: 'ui_tab', siegeGo: 'ui_tab', item: 'ui_open',
+  const ACT_SND = { node: 'ui_tab', region: 'ui_tab', taskTab: 'ui_tab', siegeGo: 'ui_tab', item: 'ui_open', tile: 'ui_tab', bBack: 'ui_tab', bMove: 'ui_open', prioUp: 'ui_equip',
     start: 'ui_start', free: 'ui_start', abyss: 'ui_start', resume: 'ui_start',
     wEquip: 'ui_equip', vEquip: 'ui_equip', autoEquip: 'ui_equip', equip: 'ui_equip', unequip: 'ui_equip', salvageLow: 'ui_salvage', salvage: 'ui_salvage' };
-  const ACT_LATER = { up: 1, wLv: 1, wStar: 1, vBuild: 1, vLv: 1, craft: 1, enhance: 1, merge: 1, collect: 1, claim: 1, claimAch: 1, claimBonus: 1, box: 1, boxFree: 1, sweep: 1 };
+  const ACT_LATER = { up: 1, wLv: 1, wStar: 1, vBuild: 1, vLv: 1, craft: 1, enhance: 1, merge: 1, collect: 1, claim: 1, claimAch: 1, claimBonus: 1, box: 1, boxFree: 1, sweep: 1, bBuild: 1, bUp: 1, hqUp: 1, bDemo: 1 };
   document.addEventListener('click', e => {
     const el = e.target.closest('button, [data-act], [data-tab], [data-sact], #hudBtns > div');
     if (!el || el.closest('#title')) return;
@@ -336,20 +350,25 @@
     let h = `<div class="sw"><label><input type="checkbox" data-set="auto" ${settings.auto ? 'checked' : ''}>自动选卡</label>
       <label style="flex-basis:100%">流派 <select data-set="build" style="margin-left:auto">${Object.entries(BUILDS).map(([k, b]) =>
         `<option value="${k}" ${settings.build === k ? 'selected' : ''}>${b.name}${b.skills.length ? '（' + b.skills.map(s => SKILLS[s].short).join('') + '）' : ''}</option>`).join('')}</select></label>`;
-    const ws = Object.keys(WEAPONS).filter(w => M.weaponUnlocked(P, w));
-    if (ws.length > 1) h += `<label style="flex-basis:100%">主武器 <select data-pset="weapon" style="margin-left:auto">${ws.map(w => `<option value="${w}" ${P.weapon === w ? 'selected' : ''}>${WEAPONS[w].name}</option>`).join('')}</select></label>`;
-    const vs = Object.keys(VEHICLES).filter(v => P.garage[v]);
-    if (vs.length) h += `<label style="flex-basis:100%">载具 <select data-pset="vehicle" style="margin-left:auto"><option value="">不带</option>${vs.map(v => `<option value="${v}" ${P.vehicle === v ? 'selected' : ''}>${VEHICLES[v].name} Lv${P.garage[v].lv}</option>`).join('')}</select></label>`;
+    // 没有武器库只能用突击步枪；载具看机库等级；补给能带几个看补给站
+    const ws = M.bLv(P, 'armory') ? Object.keys(WEAPONS).filter(w => M.weaponUnlocked(P, w)) : [];
+    const cw = M.curWeapon(P);
+    if (ws.length > 1) h += `<label style="flex-basis:100%">主武器 <select data-pset="weapon" style="margin-left:auto">${ws.map(w => `<option value="${w}" ${cw === w ? 'selected' : ''}>${WEAPONS[w].name}</option>`).join('')}</select></label>`;
+    const vs = Object.keys(VEHICLES).filter(v => P.garage[v] && M.vehAllowed(P, v)), cv = M.useVehicle(P);
+    if (vs.length) h += `<label style="flex-basis:100%">载具 <select data-pset="vehicle" style="margin-left:auto"><option value="">不带</option>${vs.map(v => `<option value="${v}" ${cv === v ? 'selected' : ''}>${VEHICLES[v].name} Lv${P.garage[v].lv}</option>`).join('')}</select></label>`;
     if (P.research.r_start) {
       h += `<label style="flex-basis:100%">开局技能 <select data-set="startSkill" style="margin-left:auto">${Object.keys(SKILLS).filter(k => k !== 'gun').map(k =>
         `<option value="${k}" ${settings.startSkill === k ? 'selected' : ''}>${SKILLS[k].name}</option>`).join('')}</select></label>`;
     }
-    if (M.SUPPLIES.some(s => P.supplies[s.id] > 0)) {
+    const ns = M.supplySlots(P);
+    if (ns && M.SUPPLIES.some(s => P.supplies[s.id] > 0)) {
       if (!(P.supplies[settings.sup1] > 0)) settings.sup1 = '';
-      if (!(P.supplies[settings.sup2] > 0) || settings.sup2 === settings.sup1) settings.sup2 = '';
-      h += `<label style="flex-basis:100%">补给 1 <select data-set="sup1" style="margin-left:auto">${supplyOptions(settings.sup1, settings.sup2)}</select></label>
-        <label style="flex-basis:100%">补给 2 <select data-set="sup2" style="margin-left:auto">${supplyOptions(settings.sup2, settings.sup1)}</select></label>`;
+      if (!(P.supplies[settings.sup2] > 0) || settings.sup2 === settings.sup1 || ns < 2) settings.sup2 = '';
+      h += `<label style="flex-basis:100%">补给 1 <select data-set="sup1" style="margin-left:auto">${supplyOptions(settings.sup1, settings.sup2)}</select></label>`;
+      if (ns >= 2) h += `<label style="flex-basis:100%">补给 2 <select data-set="sup2" style="margin-left:auto">${supplyOptions(settings.sup2, settings.sup1)}</select></label>`;
     }
+    const miss = [!M.bLv(P, 'armory') && '武器库能换主武器', !M.bLv(P, 'hangar') && '机库能带载具', !M.bLv(P, 'depot') && '补给站能带消耗品'].filter(Boolean);
+    if (miss.length) h += `<div class="muted" style="flex-basis:100%">基地里盖了${miss.join('，')}</div>`;
     return h + '</div>';
   }
 
@@ -382,34 +401,202 @@
     $('multInfo').innerHTML = `怪物血量 <b>×${d.hp.toFixed(2)}</b> · 数量 <b>×${d.count.toFixed(2)}</b> · 城墙 <b>×${d.wall.toFixed(2)}</b><br>金币奖励 <b>×${d.reward.toFixed(2)}</b>`;
   }
 
-  // ---------- 养成：实验室 / 城防 ----------
+  // ---------- 研究 / 城防一行 ----------
   function upRow(def, table) {
-    const lv = P[table][def.id] || 0, c = M.costOf(def, lv), full = lv >= def.max;
-    const reqOk = M.reqMet(P, def);
-    const can = !full && reqOk && P.coins >= c.coin && P.chips >= c.chip;
+    const lv = P[table][def.id] || 0, c = M.upCost(P, def, table, lv), full = lv >= def.max;
+    const reqOk = M.reqMet(P, def), gate = M.upGate(P, def, table), cap = M.upCap(P, def, table);
+    const can = !full && !gate && reqOk && P.coins >= c.coin && P.chips >= c.chip;
     let cost;
     if (full) cost = '已满级';
+    else if (gate) cost = `<span class="no">${gate}</span>`;
     else if (!reqOk) cost = '<span class="no">需要：' + Object.entries(def.req).map(([k, v]) => M.RESEARCH.find(r => r.id === k).name + ' Lv' + v).join('、') + '</span>';
     else cost = (c.chip ? `<span class="${P.chips < c.chip ? 'no' : ''}">芯片 ${fmt(c.chip)}</span> · ` : '') + `<span class="${P.coins < c.coin ? 'no' : ''}">金币 ${fmt(c.coin)}</span>`;
-    return `<div class="up">${ico('ui_' + def.id, '', 'uico')}<div class="info"><div class="n">${def.name}<small>Lv ${lv} / ${def.max}</small></div>
+    return `<div class="up">${ico('ui_' + def.id, '', 'uico')}<div class="info"><div class="n">${def.name}<small>Lv ${lv} / ${def.max}${!full && cap < def.max ? `（上限 ${cap}）` : ''}</small></div>
       <div class="d">${def.max > 1 ? '每级：' : ''}${def.unit}</div><div class="c">${cost}</div></div>
       <button class="small" data-act="up" data-t="${table}" data-id="${def.id}" ${can ? '' : 'disabled'}>${full ? '满级' : '升级'}</button></div>`;
   }
+  const pctTxt = v => Math.round(v * 100) + '%';
+  function labPanel() {
+    const d = M.labDisc(P);
+    let h = `<h3>研究</h3><div class="muted">研究立即生效。芯片来自精英、BOSS、据点星级、雷达站类前哨和补给箱。${d ? `<span style="color:#9fe07a">现在研究金币 -${pctTxt(d)}</span>` : ''}</div>`;
+    for (const br of ['火力', '战术']) h += `<h3>${br}</h3><div class="grid">` + M.RESEARCH.filter(r => r.br === br).map(r => upRow(r, 'research')).join('') + '</div>';
+    return h;
+  }
+  function defPanel() {
+    const m = M.defMul(P);
+    return `<h3>城防</h3><div class="muted">城防只花金币，立即生效。攻城时装在车队上：城墙血量就是车队血量，炮塔在车头，地雷抛在车前。${m > 1 ? `<span style="color:#9fe07a">靠墙：城墙加固、装甲板、自动修复效果 +${pctTxt(m - 1)}</span>` : ''}</div><div class="grid">` + M.DEFENSE.map(d => upRow(d, 'defense')).join('') + '</div>';
+  }
 
-  function pageGrow() {
-    let h = segBar(growTab, 'growTab', [['lab', '实验室'], ['def', '城防'], ['arm', '武器库'], ['veh', '机库']]);
-    if (growTab === 'arm') return h + pageArmory();
-    if (growTab === 'veh') return h + pageHangar();
-    if (growTab === 'lab') {
-      h += '<div class="muted">研究立即生效。芯片来自精英、BOSS、据点星级、雷达站类前哨和补给箱。</div>';
-      for (const br of ['火力', '战术']) h += `<h3>${br}</h3><div class="grid">` + M.RESEARCH.filter(r => r.br === br).map(r => upRow(r, 'research')).join('') + '</div>';
-    } else {
-      h += '<div class="muted">城防只花金币，立即生效。攻城时装在车队上：城墙血量就是车队血量，炮塔在车头，地雷抛在车前。</div><div class="grid">' + M.DEFENSE.map(d => upRow(d, 'defense')).join('') + '</div>';
+  // ================= 基地：3 × 5 地块 =================
+  const BN = M.BUILDINGS;
+  const costSpan2 = c => costSpan(P.coins, c.coin, '金币') + (c.parts ? ' · ' + costSpan(P.parts, c.parts, '零件') : '');
+  function baseCanBuild() {
+    if (!M.hqBlock(P)) return true;
+    const B = M.baseOf(P);
+    return M.openTiles(B.hq).some(i => !B.tiles[i] && M.B_ORDER.some(k => !M.buildBlock(P, i, k)));
+  }
+  // 每级效果的说明
+  function levelText(type, lv) {
+    const supNames = M.SUPPLIES.filter(s => (s.depot || 1) <= lv).map(s => s.name).join('、');
+    switch (type) {
+      case 'lab': return `每项研究上限 = 满级的 ${lv * 20}%${lv >= 5 ? '；能研究预先部署、扩展平台' : lv >= 3 ? '；能研究预先部署' : ''}`;
+      case 'workshop': return `每项城防上限 = 满级的 ${lv * 20}%`;
+      case 'armory': return `主武器 Lv ${6 * lv} 以内、${lv} 星以内`;
+      case 'hangar': return `能用${Object.keys(M.VEH_HANGAR).filter(v => M.VEH_HANGAR[v] <= lv).map(v => VEHICLES[v].name).join('、')}；载具 Lv ${4 * lv} 以内`;
+      case 'depot': return `出战带 ${lv >= 3 ? 2 : 1} 个；配方：${supNames}`;
+      case 'gen': return `电力 +${M.GEN_POWER * lv}；挨着实验室：研究金币 -${2 * lv}%`;
+      case 'store': return `前哨产出上限 +${2 * lv} 小时；挨着补给站：制作花费 -${4 * lv}%`;
+    }
+    return '';
+  }
+  function traitLine(i, type) {
+    const tr = M.traitOf(i);
+    if (!tr) return '';
+    const T = M.TRAITS[tr], fx = Object.entries(T.fx);
+    const txt = fx.length ? fx.map(([k, v]) => `<span style="color:${!type || type === k ? '#e6e2cc' : '#8a8a78'}">${BN[k].name}：${v}</span>`).join('<br>') : '后续开放的建筑才用得上';
+    return `<div class="kv2"><span>地块特性 · ${T.name}</span><span>${txt}</span></div>`;
+  }
+  const fxLines = fx => fx.map(f => `<div class="fx ${f.good ? 'g' : 'r'}">${f.good ? '＋' : '－'} ${f.text}</div>`).join('');
+
+  function powerStrip() {
+    const sup = M.powerSupply(P), use = M.powerUse(P), n = Object.keys(M.stoppedSet(P)).length;
+    const p = Math.min(1, use / Math.max(1, sup));
+    let h = `<div class="pwr${use > sup ? ' over' : ''}"><span class="pl">电力</span><div class="pbar"><div style="width:${(p * 100).toFixed(1)}%"></div></div><b>${use} / ${sup}</b><span class="pl hqx">指挥部 Lv${M.baseOf(P).hq}</span></div>`;
+    if (n) h += `<div class="alert">电力不够：${n} 座建筑停工。盖或升发电机、升指挥部，或者在指挥部里调停工顺序。</div>`;
+    return h;
+  }
+  function baseGrid() {
+    const B = M.baseOf(P), st = M.stoppedSet(P), open = M.openTiles(B.hq);
+    let h = '<div class="bmap"><div class="bwall"><span>城墙</span></div><div class="btiles">';
+    for (let i = 0; i < M.BASE_COLS * M.BASE_ROWS; i++) {
+      const t = B.tiles[i], tr = M.traitOf(i), isOpen = open.indexOf(i) >= 0, cls = ['tile'];
+      let inner = '', style = '';
+      if (i === M.HQ_TILE) { cls.push('hq'); inner = `<div class="tn">指挥部</div><div class="tl">Lv ${B.hq}</div>`; }
+      else if (!isOpen) { cls.push('lock'); inner = `<div class="tl">指挥部</div><div class="tl">Lv${M.tileUnlockLv(i)} 开放</div>`; }
+      else if (!t) { cls.push('empty'); inner = '<div class="tn">＋</div><div class="tl">空地</div>'; }
+      else {
+        cls.push('built'); style = `--bc:${BN[t.b].color}`;
+        if (st[t.u]) cls.push('off');
+        inner = `<div class="tn">${BN[t.b].name}</div><div class="tl">Lv ${t.lv}</div>${st[t.u] ? '<div class="tstop">停工</div>' : ''}`;
+      }
+      if (tr) inner += `<span class="ttr ${tr}">${M.TRAITS[tr].name}</span>`;
+      if (i === baseSel && moveFrom < 0) cls.push('sel');
+      if (moveFrom >= 0) { if (i === moveFrom) cls.push('from'); else if (isOpen && i !== M.HQ_TILE) cls.push('target'); }
+      h += `<div class="${cls.join(' ')}" data-act="tile" data-i="${i}" style="${style}">${inner}</div>`;
+    }
+    // 相邻加成标记：画在两块地中间
+    for (const m of M.adjMarks(P)) {
+      const r = Math.floor(m.a / M.BASE_COLS), c = m.a % M.BASE_COLS;
+      const pos = m.b === m.a + 1
+        ? `left:calc(${c + 1} * (100% - 2 * var(--tg)) / 3 + ${c + 0.5} * var(--tg));top:calc(${r + 0.5} * var(--th) + ${r} * var(--tg))`
+        : `left:calc(${c + 0.5} * (100% - 2 * var(--tg)) / 3 + ${c} * var(--tg));top:calc(${r + 1} * var(--th) + ${r + 0.5} * var(--tg))`;
+      h += `<i class="amark ${m.good ? 'g' : 'r'}${m.on ? '' : ' dim'}" style="${pos}">${m.good ? '+' : '−'}</i>`;
+    }
+    return h + '</div></div>';
+  }
+  function boxCard() {
+    const bx = P.box, free = M.boxFreeToday(P, Date.now());
+    return `<div class="card2 boxCard">${UI_IMG.ui_box ? `<img class="boxMini" src="${uimg('ui_box')}" alt="">` : ''}<div class="bci"><div class="title">补给箱</div>
+      <div class="muted">补给券 ${P.tickets}（开一次 ${M.BOX_COST} 张）· 再开 ${10 - bx.pity10} 次必出史诗，${40 - bx.pity40} 次必出传说</div>
+      <div class="btnRow"><button class="small" data-act="boxFree" ${free ? '' : 'disabled'}>${free ? '免费开 1 次' : '今日免费已用'}</button>
+        <button class="small alt" data-act="box" data-n="1" ${P.tickets >= M.BOX_COST ? '' : 'disabled'}>开 1 次</button>
+        <button class="small alt" data-act="box" data-n="10" ${P.tickets >= M.BOX_COST * 10 ? '' : 'disabled'}>开 10 次</button></div></div></div>`;
+  }
+  function pageBase() {
+    const mv = moveFrom >= 0 ? `<div class="note">搬迁${BN[M.baseOf(P).tiles[moveFrom].b].name}：点目标地块（空地，或者和别的建筑互换）<button class="small alt" data-act="bMoveCancel">取消</button></div>` : '';
+    const map = powerStrip() + mv + baseGrid() + '<div class="muted btip">点空地建造，点建筑升级、搬迁、拆除，进去用原来的功能（研究、城防、武器、载具、制作）。两块地中间的 ＋ 是相邻加成。</div>';
+    if (desk) {
+      const right = baseSel >= 0 ? tilePanel(baseSel) : baseSummary();
+      return `<div class="cols"><div class="colA sticky">${boxCard()}${map}</div><div class="colB">${right}</div></div>`;
+    }
+    if (baseSel >= 0) return '<button class="alt back" data-act="bBack">‹ 返回基地</button>' + tilePanel(baseSel);
+    return boxCard() + map;
+  }
+  // 电脑版右栏（没选地块时）：基地概况
+  function baseSummary() {
+    const B = M.baseOf(P), st = M.stoppedSet(P);
+    let h = `<div class="card2"><div class="title">基地概况</div><div class="muted">左边点地块：空地建造，建筑升级、搬迁、拆除，进去用研究、城防、武器、载具、制作。</div>`;
+    h += `<div class="kv2"><span>指挥部</span><span>Lv ${B.hq} · 开放 ${M.openTiles(B.hq).length} / 14 块地 · 建筑最高 Lv${M.bCap(P)}</span></div>`;
+    for (const k of M.B_ORDER) {
+      const list = B.tiles.filter(t => t && t.b === k);
+      h += `<div class="kv2"><span>${BN[k].name}</span><span>${list.length ? list.map(t => 'Lv' + t.lv + (st[t.u] ? '（停工）' : '')).join('、') : '<span class="no">没盖</span>'}</span></div>`;
+    }
+    return h + `<div class="kv2"><span>前哨产出上限</span><span>${M.collectCap(P)} 小时</span></div></div>`;
+  }
+  function tilePanel(i) {
+    const B = M.baseOf(P);
+    if (i === M.HQ_TILE) return hqPanel();
+    if (!M.tileOpen(P, i)) return `<div class="card2"><div class="title">没开放的地块</div><div class="muted">指挥部升到 Lv${M.tileUnlockLv(i)} 开放。</div>${traitLine(i)}</div>`;
+    const t = B.tiles[i];
+    if (!t) return buildList(i);
+    return bPanel(i, t) + ({ lab: labPanel, workshop: defPanel, armory: pageArmory, hangar: pageHangar, depot: depotPanel }[t.b] || (() => ''))();
+  }
+  function buildList(i) {
+    let h = `<div class="card2"><div class="title">空地 · 建造</div>${traitLine(i)}<div class="muted">建造、升级立即完成；拆除全额返还；搬迁免费。</div></div>`;
+    for (const k of M.B_ORDER) {
+      const d = BN[k];
+      if (!d.multi && M.findB(P, k)) continue;
+      const why = M.buildBlock(P, i, k), c = M.bCost(k, 1);
+      const fx = M.tileEffects(P, i, k, 1);
+      h += `<div class="up bitem"><div class="bsw" style="--bc:${d.color}">${d.name[0]}</div><div class="info"><div class="n">${d.name}${d.multi ? '<small>可以盖多座</small>' : ''}</div><div class="d">${d.desc}</div>
+        <div class="c">${costSpan2(c)} · ${k === 'gen' ? '电力 +' + M.GEN_POWER : '耗电 ' + M.bUseOf({ b: k, lv: 1 })}</div>${fxLines(fx)}</div>
+        <button class="small" data-act="bBuild" data-b="${k}" data-i="${i}" ${why ? 'disabled' : ''}>${why && why !== '资源不够' ? why : '建造'}</button></div>`;
     }
     return h;
   }
+  function bPanel(i, t) {
+    const d = BN[t.b], off = !!M.stoppedSet(P)[t.u];
+    let h = `<div class="card2"><div class="title">${d.name}${off ? ' <span class="tagN">停工</span>' : ''}<span class="lv">Lv ${t.lv} / ${M.B_MAX}</span></div><div class="muted">${d.desc}</div>`;
+    h += `<div class="kv2"><span>现在</span><span>${levelText(t.b, t.lv)}</span></div>`;
+    if (t.lv < M.B_MAX) h += `<div class="kv2"><span>下一级</span><span>${levelText(t.b, t.lv + 1)}</span></div>`;
+    h += `<div class="kv2"><span>${t.b === 'gen' ? '供电' : '耗电'}</span><span>${t.b === 'gen' ? '+' + M.GEN_POWER * t.lv : M.bUseOf(t)}</span></div>`;
+    h += traitLine(i, t.b);
+    const fx = M.tileEffects(P, i, t.b, t.lv);
+    if (fx.length) h += `<div class="kv2"><span>相邻加成</span><span>${fxLines(fx)}</span></div>`;
+    if (off) h += `<div class="alert" style="margin-top:8px">停工中：电力不够。${d.kind === 'func' ? '已有的等级照常生效，但不能升级、不能制作。' : '自身效果和给出的相邻加成都失效。'}</div>`;
+    if (t.lv < M.B_MAX) {
+      const why = M.upBlock(P, i), c = M.bCost(t.b, t.lv + 1), du = M.bUseOf({ b: t.b, lv: t.lv + 1 }) - M.bUseOf(t);
+      const sub = why && why !== '资源不够' ? `<span class="no">${why}</span>` : costSpan2(c) + (t.b === 'gen' ? ' · 电力 +' + M.GEN_POWER : ' · 耗电 +' + du);
+      h += `<button data-act="bUp" data-i="${i}" ${why ? 'disabled' : ''}>升到 Lv${t.lv + 1}<small style="display:block;font-size:13px;margin-top:2px">${sub}</small></button>`;
+    }
+    const dw = M.demolishBlock(P, i), ref = M.bSpent(t.b, t.lv);
+    h += `<div class="btnRow"><button class="alt" data-act="bMove" data-i="${i}">搬迁<small>和别的地块互换，免费</small></button>
+      <button class="alt" data-act="bDemo" data-i="${i}" ${dw ? 'disabled' : ''}>${dw || (demoArmed === i ? '再点一次：确认' : '拆除')}<small>返还 金币 ${fmt(ref.coin)}${ref.parts ? ' · 零件 ' + fmt(ref.parts) : ''}</small></button></div>`;
+    return h + '</div>';
+  }
+  function hqPanel() {
+    const B = M.baseOf(P), st = M.stoppedSet(P), bc = M.bossCount(P);
+    const gens = B.tiles.reduce((s, t) => s + (t && t.b === 'gen' ? M.GEN_POWER * t.lv : 0), 0), plant = M.liberated(P, M.PLANT_ID);
+    let h = `<div class="card2"><div class="title">指挥部<span class="lv">Lv ${B.hq} / ${M.HQ_MAX}</span></div><div class="muted">固定在中间，不能拆、不能搬。等级决定开放几块地、其它建筑最高几级、基础电力。</div>`;
+    h += `<div class="kv2"><span>开放地块</span><span>${M.openTiles(B.hq).length} / 14</span></div>`;
+    h += `<div class="kv2"><span>建筑等级上限</span><span>Lv ${M.bCap(P)}</span></div>`;
+    h += `<div class="kv2"><span>供电</span><span>指挥部 ${M.HQ_POWER0 + M.HQ_POWER * B.hq} + 发电机 ${gens}${plant ? ' + 发电厂 ' + M.PLANT_POWER : ''} = <b>${M.powerSupply(P)}</b></span></div>`;
+    h += `<div class="kv2"><span>耗电</span><span>功能建筑 2 / 级，仓库 1 / 级 = <b>${M.powerUse(P)}</b></span></div>`;
+    if (!plant) h += `<div class="kv2"><span>发电厂</span><span>收复港口的发电厂：电力 +${M.PLANT_POWER}</span></div>`;
+    if (B.hq < M.HQ_MAX) {
+      const n = B.hq + 1, c = M.HQ_COST[n], why = M.hqBlock(P);
+      h += `<div class="kv2"><span>下一级</span><span>再开 2 块地、电力 +${M.HQ_POWER}${n <= M.B_MAX ? '、建筑上限 Lv' + n : ''}</span></div>`;
+      h += `<div class="kv2"><span>条件</span><span style="color:${bc >= n - 1 ? '#9fe07a' : '#ff6a5a'}">打过 ${n - 1} 个区域 BOSS（已打 ${bc}）</span></div>`;
+      h += `<button data-act="hqUp" ${why ? 'disabled' : ''}>升到 Lv${n}<small style="display:block;font-size:13px;margin-top:2px">${why && why !== '资源不够' ? `<span class="no">${why}</span>` : costSpan2({ coin: c[0], parts: c[1] })}</small></button>`;
+    }
+    h += '</div>';
+    const cons = B.prio.map(u => B.tiles.find(t => t && t.u === u)).filter(t => t && M.bUseOf(t) > 0);
+    if (cons.length > 1) {
+      h += `<div class="card2"><div class="title">停工顺序</div><div class="muted">电力不够时从最下面开始停工（港口的发电厂失守、轮回后会掉 ${M.PLANT_POWER} 电力）。点 ↑ 往前挪。</div>`;
+      cons.forEach((t, k) => {
+        h += `<div class="prow${st[t.u] ? ' off' : ''}"><span>${k + 1}. ${BN[t.b].name} Lv${t.lv}</span><span class="muted">耗电 ${M.bUseOf(t)}${st[t.u] ? ' · <span class="no">停工</span>' : ''}</span>
+          <button class="small alt" data-act="prioUp" data-u="${t.u}" ${k ? '' : 'disabled'}>↑</button></div>`;
+      });
+      h += '</div>';
+    }
+    return h;
+  }
+  // 人员页：幸存者下个阶段才上线
+  function pagePeople() {
+    return `<div class="card2"><div class="title">人员</div><div class="muted" style="margin-top:6px">幸存者系统还在路上：以后攻城收复据点会救回幸存者，各有职业和品质。</div></div>`;
+  }
 
-  // ---------- 养成：武器库 / 机库 ----------
+  // ---------- 武器库 / 机库（基地建筑里打开） ----------
   const costSpan = (have, need, name) => `<span class="${have < need ? 'no' : ''}">${name} ${fmt(need)}</span>`;
   function weaponStats(d) {
     if (d.kind === 'flame') return `持续喷射，射程 ${d.range}`;
@@ -417,9 +604,10 @@
     return `每秒 ${(1 / d.interval).toFixed(1)} 次${d.pellets > 1 ? ' × ' + d.pellets + ' 发' : ''} · 单发 ×${d.dmg}${d.pierce ? ' · 穿透 ' + d.pierce : ''}`;
   }
   function pageArmory() {
-    let h = '<div class="muted">主武器决定射速、弹道和伤害方式。等级花金币，每级伤害 +4%；星级花零件和蓝图，每星伤害 +15%。蓝图：BOSS 掉给出战的那把，补给箱和扫荡随机给已解锁的。</div><div class="grid">';
+    const cap = M.weaponCaps(P), cw = M.curWeapon(P);
+    let h = `<h3>主武器</h3><div class="muted">主武器决定射速、弹道和伤害方式。等级花金币，每级伤害 +4%；星级花零件和蓝图，每星伤害 +15%。蓝图：BOSS 掉给出战的那把，补给箱和扫荡随机给已解锁的。现在最高 Lv${cap.lv}、${cap.star} 星。</div><div class="grid">`;
     for (const id of Object.keys(WEAPONS)) {
-      const d = WEAPONS[id], w = M.weaponState(P, id), un = M.weaponUnlocked(P, id), on = P.weapon === id || (!P.weapon && id === 'rifle');
+      const d = WEAPONS[id], w = M.weaponState(P, id), un = M.weaponUnlocked(P, id), on = cw === id;
       h += `<div class="card2" style="margin-top:8px;${on ? 'border-color:#ffd34a' : ''}"><div class="title">${d.name}${on ? ' <span class="tagE">出战中</span>' : ''}
         <span class="stars lv" style="color:#ffd34a;font-size:17px">${un ? '★'.repeat(w.star) + '<span class="off">' + '★'.repeat(M.WEAPON_STAR_MAX - w.star) + '</span>' : ''}</span></div>
         ${UI_IMG['ui_w_' + id] ? `<img class="wimg${un ? '' : ' lock'}" src="${uimg('ui_w_' + id)}" alt="">` : ''}<div class="muted">${d.desc}</div>`;
@@ -432,27 +620,28 @@
       h += `<div class="kv2"><span>等级</span><span>Lv ${w.lv} / ${M.WEAPON_LV_MAX} · 伤害 ×${M.weaponMul(P, id).toFixed(2)}</span></div>`;
       h += `<div class="kv2"><span>蓝图</span><span>${w.bp}</span></div>`;
       const lc = M.weaponLvCost(w.lv), sc = M.weaponStarCost(w.star);
-      const lvFull = w.lv >= M.WEAPON_LV_MAX, stFull = w.star >= M.WEAPON_STAR_MAX;
+      const lvFull = w.lv >= M.WEAPON_LV_MAX, stFull = w.star >= M.WEAPON_STAR_MAX, lg = M.armGate(P, id), sg = M.armGate(P, id, true);
       h += `<div class="btnRow">${on ? '' : `<button class="small" data-act="wEquip" data-id="${id}">出战</button>`}
-        <button class="small alt" data-act="wLv" data-id="${id}" ${!lvFull && P.coins >= lc.coin ? '' : 'disabled'}>${lvFull ? '等级满' : '升级<small>' + costSpan(P.coins, lc.coin, '金币') + '</small>'}</button>
-        <button class="small alt" data-act="wStar" data-id="${id}" ${!stFull && P.parts >= sc.parts && w.bp >= sc.bp ? '' : 'disabled'}>${stFull ? '星级满' : '升星<small>' + costSpan(P.parts, sc.parts, '零件') + ' · ' + costSpan(w.bp, sc.bp, '蓝图') + '</small>'}</button></div></div>`;
+        <button class="small alt" data-act="wLv" data-id="${id}" ${!lvFull && !lg && P.coins >= lc.coin ? '' : 'disabled'}>${lvFull ? '等级满' : '升级<small>' + (lg ? `<span class="no">${lg}</span>` : costSpan(P.coins, lc.coin, '金币')) + '</small>'}</button>
+        <button class="small alt" data-act="wStar" data-id="${id}" ${!stFull && !sg && P.parts >= sc.parts && w.bp >= sc.bp ? '' : 'disabled'}>${stFull ? '星级满' : '升星<small>' + (sg ? `<span class="no">${sg}</span>` : costSpan(P.parts, sc.parts, '零件') + ' · ' + costSpan(w.bp, sc.bp, '蓝图')) + '</small>'}</button></div></div>`;
     }
     return h + '</div>';
   }
   function pageHangar() {
-    let h = '<div class="muted">带 1 辆载具进战斗，冷却好了自动出击，不用操作。建造和升级花零件和金币，每级载具伤害 +8%；攻城时它带队，每级车队血量再 +2%。</div><div class="grid">';
+    const cv = M.useVehicle(P);
+    let h = `<h3>载具</h3><div class="muted">带 1 辆载具进战斗，冷却好了自动出击，不用操作。建造和升级花零件和金币，每级载具伤害 +8%；攻城时它带队，每级车队血量再 +2%。现在载具最高 Lv${M.vehLvCap(P)}。</div><div class="grid">`;
     for (const id of Object.keys(VEHICLES)) {
-      const d = VEHICLES[id], v = P.garage[id], on = P.vehicle === id;
+      const d = VEHICLES[id], v = P.garage[id], on = cv === id, gate = M.vehGate(P, id);
       h += `<div class="card2" style="margin-top:8px;${on ? 'border-color:#ffd34a' : ''}"><div class="title">${d.name}${on ? ' <span class="tagE">出战中</span>' : ''}${v ? `<span class="lv">Lv ${v.lv} / ${M.VEH_LV_MAX}</span>` : ''}</div>
         ${UI_IMG['ui_v_' + id] ? `<img class="wimg vimg${v ? '' : ' lock'}" src="${uimg('ui_v_' + id)}" alt="">` : ''}<div class="muted">${d.desc}</div><div class="kv2"><span>冷却</span><span>${d.cd} 秒</span></div>`;
       if (!v) {
         const c = M.VEH_BUILD[id];
-        h += `<div class="btnRow"><button data-act="vBuild" data-id="${id}" ${P.parts >= c.parts && P.coins >= c.coin ? '' : 'disabled'}>建造<small>${costSpan(P.parts, c.parts, '零件')} · ${costSpan(P.coins, c.coin, '金币')}</small></button></div></div>`;
+        h += `<div class="btnRow"><button data-act="vBuild" data-id="${id}" ${!gate && P.parts >= c.parts && P.coins >= c.coin ? '' : 'disabled'}>建造<small>${gate ? `<span class="no">${gate}</span>` : costSpan(P.parts, c.parts, '零件') + ' · ' + costSpan(P.coins, c.coin, '金币')}</small></button></div></div>`;
         continue;
       }
-      const c = M.vehLvCost(v.lv), full = v.lv >= M.VEH_LV_MAX;
-      h += `<div class="btnRow"><button class="small${on ? ' alt' : ''}" data-act="vEquip" data-id="${on ? '' : id}">${on ? '不带' : '出战'}</button>
-        <button class="small alt" data-act="vLv" data-id="${id}" ${!full && P.parts >= c.parts && P.coins >= c.coin ? '' : 'disabled'}>${full ? '等级满' : '升级<small>' + costSpan(P.parts, c.parts, '零件') + ' · ' + costSpan(P.coins, c.coin, '金币') + '</small>'}</button></div></div>`;
+      const c = M.vehLvCost(v.lv), full = v.lv >= M.VEH_LV_MAX, ok = M.vehAllowed(P, id);
+      h += `<div class="btnRow">${ok ? `<button class="small${on ? ' alt' : ''}" data-act="vEquip" data-id="${on ? '' : id}">${on ? '不带' : '出战'}</button>` : ''}
+        <button class="small alt" data-act="vLv" data-id="${id}" ${!full && !gate && P.parts >= c.parts && P.coins >= c.coin ? '' : 'disabled'}>${full ? '等级满' : '升级<small>' + (gate ? `<span class="no">${gate}</span>` : costSpan(P.parts, c.parts, '零件') + ' · ' + costSpan(P.coins, c.coin, '金币')) + '</small>'}</button></div></div>`;
     }
     return h + '</div>';
   }
@@ -549,24 +738,17 @@
 
   function upOk(sel, box) { AUD.play('ui_up'); AUD.vibe(8); flash(sel, box); }
 
-  // ---------- 补给：补给站 + 补给箱 ----------
-  function pageSupply() {
-    const now = Date.now();
-    let h = '<div class="cols even"><div class="colA"><h3 style="margin-top:0">补给站</h3><div class="muted">出战前在据点详情里选，最多带 2 种，开局时消耗。零件来自工厂类前哨、补给箱。</div>';
+  // ---------- 补给站（基地建筑里打开）：制作消耗品 ----------
+  function depotPanel() {
+    const n = M.supplySlots(P), disc = M.craftDisc(P);
+    let h = `<h3>制作</h3><div class="muted">出战前在据点详情里选，现在能带 ${n} 个，开局时消耗。零件来自工厂类前哨、补给箱。${disc ? `<span style="color:#9fe07a">制作花费 -${pctTxt(disc)}</span>` : ''}</div><div class="grid">`;
     for (const s of M.SUPPLIES) {
-      const can = P.parts >= s.parts && P.coins >= s.coin;
-      h += `<div class="up">${ico('ui_s_' + s.id, '', 'uico')}<div class="info"><div class="n">${s.name}<small>库存 ${P.supplies[s.id] || 0}</small></div><div class="d">${s.text}</div>
-        <div class="c"><span class="${P.parts < s.parts ? 'no' : ''}">零件 ${s.parts}</span> · <span class="${P.coins < s.coin ? 'no' : ''}">金币 ${fmt(s.coin)}</span></div></div>
+      const c = M.craftCost(P, s), gate = M.craftBlock(P, s), can = !gate && P.parts >= c.parts && P.coins >= c.coin;
+      h += `<div class="up">${ico('ui_s_' + s.id, '', 'uico' + (M.supplyOpen(P, s) ? '' : ' off'))}<div class="info"><div class="n">${s.name}<small>库存 ${P.supplies[s.id] || 0}</small></div><div class="d">${s.text}</div>
+        <div class="c">${gate ? `<span class="no">${gate}</span>` : `<span class="${P.parts < c.parts ? 'no' : ''}">零件 ${c.parts}</span> · <span class="${P.coins < c.coin ? 'no' : ''}">金币 ${fmt(c.coin)}</span>`}</div></div>
         <button class="small" data-act="craft" data-id="${s.id}" ${can ? '' : 'disabled'}>制作</button></div>`;
     }
-    const bx = P.box, free = M.boxFreeToday(P, now);
-    h += `</div><div class="colB"><h3 class="boxH">补给箱</h3>${UI_IMG.ui_box ? `<img class="boxImg" src="${uimg('ui_box')}" alt="">` : ''}<div class="muted">掉装备、芯片、零件、燃料。补给券来自每日任务、BOSS 首通、守住反扑。</div>
-      <div class="kv2"><span>补给券</span><span>${P.tickets}（开一次 ${M.BOX_COST} 张）</span></div>
-      <div class="kv2"><span>保底</span><span>再开 ${10 - bx.pity10} 次必出史诗以上，再开 ${40 - bx.pity40} 次必出传说</span></div>
-      <div class="btnRow"><button data-act="boxFree" ${free ? '' : 'disabled'}>${free ? '今日免费开 1 次' : '今日免费已用'}</button></div>
-      <div class="btnRow"><button class="alt" data-act="box" data-n="1" ${P.tickets >= M.BOX_COST ? '' : 'disabled'}>开 1 次</button>
-        <button class="alt" data-act="box" data-n="10" ${P.tickets >= M.BOX_COST * 10 ? '' : 'disabled'}>开 10 次</button></div></div></div>`;
-    return h;
+    return h + '</div>';
   }
 
   function boxLine(r) {
@@ -673,7 +855,36 @@
       if (R) openRewards('扫荡 ' + M.NODES[selNode].name, [`<span>金币</span><span>+${fmt(R.coins + R.salvaged)}</span>`, `<span>芯片</span><span>+${R.chips}</span>`]
         .concat(R.bp ? [`<span>蓝图 · ${WEAPONS[R.bp.w].name}</span><span>+${R.bp.n}</span>`] : []).concat(R.items.map(itemLine)));
     }
-    else if (act === 'growTab') { growTab = b.dataset.v; renderBase(); }
+    // ----- 基地地块 -----
+    else if (act === 'tile') {
+      const i = +b.dataset.i;
+      if (moveFrom >= 0) {
+        if (i === moveFrom) { baseSel = moveFrom; moveFrom = -1; renderBase(); return; }
+        const from = moveFrom;
+        // 手机：搬完留在地块图上看结果；电脑：右栏显示搬过去的建筑
+        if (M.moveB(P, from, i)) { moveFrom = -1; baseSel = desk ? i : -1; saveP(); renderBase(); AUD.play('ui_equip'); flash(`.tile[data-i="${i}"]`); if (M.baseOf(P).tiles[from]) flash(`.tile[data-i="${from}"]`); }
+        else AUD.play('ui_deny');
+        return;
+      }
+      baseSel = i; demoArmed = -1; toTop = true; renderBase();
+    }
+    else if (act === 'bBack') { baseSel = -1; moveFrom = -1; demoArmed = -1; toTop = true; renderBase(); }
+    else if (act === 'bBuild') {
+      const i = +b.dataset.i;
+      if (M.build(P, i, b.dataset.b)) { saveP(); baseSel = i; toTop = true; renderBase(); upOk(`.tile[data-i="${i}"]`); } else AUD.play('ui_deny');
+    }
+    else if (act === 'bUp') { const i = +b.dataset.i; if (M.bUpgrade(P, i)) { saveP(); renderBase(); upOk(`.tile[data-i="${i}"]`); flash('[data-act=bUp]', '.card2'); } else AUD.play('ui_deny'); }
+    else if (act === 'bMove') { moveFrom = +b.dataset.i; demoArmed = -1; if (!desk) baseSel = -1; toTop = true; renderBase(); }
+    else if (act === 'bMoveCancel') { baseSel = moveFrom; moveFrom = -1; renderBase(); }
+    else if (act === 'bDemo') {
+      const i = +b.dataset.i;
+      if (demoArmed !== i) { demoArmed = i; renderBase(); return; }
+      demoArmed = -1;
+      const r = M.demolish(P, i);
+      if (r) { saveP(); renderBase(); AUD.play('ui_salvage'); flash(`.tile[data-i="${i}"]`); } else AUD.play('ui_deny');
+    }
+    else if (act === 'hqUp') { if (M.hqUp(P)) { saveP(); renderBase(); upOk(`.tile[data-i="${M.HQ_TILE}"]`); flash('[data-act=hqUp]', '.card2'); } else AUD.play('ui_deny'); }
+    else if (act === 'prioUp') { if (M.prioUp(P, +b.dataset.u)) { saveP(); renderBase(); } }
     else if (act === 'taskTab') { taskTab = b.dataset.v; renderBase(); }
     else if (act === 'abyss') startAbyss();
     else if (act === 'rebirth') {
@@ -725,7 +936,7 @@
       try {
         const np = M.importText($('impTxt').value);
         if (!importArmed) { importArmed = true; b.textContent = '再点一次：覆盖当前存档'; return; }
-        P = np; saveP(); del(KEY_RUN); importArmed = false; tab = 'map'; selNode = null; regionIdx = -1; renderBase();
+        P = np; saveP(); del(KEY_RUN); importArmed = false; tab = 'map'; selNode = null; regionIdx = -1; baseSel = -1; moveFrom = -1; showBase();
       } catch (err) { $('impMsg').textContent = '导入失败：' + err.message; importArmed = false; }
     }
     else if (act === 'stress') { location.search = '?stress=1'; }
@@ -758,14 +969,15 @@
     if (fresh) M.clearCheckpoint(P, id);
     startGame(o, o.mode === 'attack' ? M.takeCheckpoint(P, id) : null);   // 检查点用一次就没了
   }
-  function startFree() { startGame({ diff: currentDiff(), waves: DATA.WAVES, terrain: 'plain', weapon: P.weapon || 'rifle', ctx: { mode: 'free', build: settings.build } }); }
+  function startFree() { startGame({ diff: currentDiff(), waves: DATA.WAVES, terrain: 'plain', weapon: M.curWeapon(P), ctx: { mode: 'free', build: settings.build } }); }
   function startAbyss() { M.abyssEnsure(P, Date.now()); startGame(Object.assign(M.abyssGame(P), { ctx: { mode: 'abyss', build: settings.build } })); }
   function startGame(o, cp) {
     del(KEY_RUN);
     const B = M.bonus(P);
-    o.ctx.supplies = M.useSupplies(P, B, [settings.sup1, settings.sup2].filter(Boolean));
+    o.ctx.supplies = M.useSupplies(P, B, [settings.sup1, settings.sup2].slice(0, M.supplySlots(P)).filter(Boolean));
     saveP();
     const base = { H: view.H, showNumbers: settings.nums, B, startSkill: settings.startSkill, vehicle: M.useVehicle(P) };
+    o.weapon = M.curWeapon(P);
     if (cp) {
       // 从检查点接着打：技能和等级是当时的，全局加成、载具按现在的
       try { enterGame(Game.fromCheckpoint(cp.snap, Object.assign(base, { ctx: o.ctx }))); return; }
@@ -959,7 +1171,7 @@
     bar.style.transition = 'none'; bar.style.width = '0';
     requestAnimationFrame(() => { bar.style.transition = 'width 1.8s linear'; bar.style.width = '100%'; });
     autoTimer = setTimeout(() => {
-      if (!cardsShown || !settings.auto || paused || !game) return;
+      if (!cardsShown || !settings.auto || paused || !game || game.state !== 'choose' || !game.cards) return;
       choose(game.autoPickIndex(game.cards, settings.build));
     }, 1850);
   }
@@ -1018,7 +1230,7 @@
         if (R.abyss.ms.length) kv.push(['里程碑', `<span style="color:#ffd34a">${R.abyss.ms.join('、')} 波：芯片 +${R.abyss.chips}、补给券 +${R.abyss.tickets}、金币 +${fmt(R.abyss.coins)}</span>`]);
       }
       if (R.bp) kv.push(['蓝图', `${WEAPONS[R.bp.w].name} +${R.bp.n}`]);
-      if (R.unlocked) kv.push(['新武器', `<span style="color:#ffd34a">${R.unlocked.split(',').map(w => WEAPONS[w].name).join('、')} 解锁！去武器库装备</span>`]);
+      if (R.unlocked) kv.push(['新武器', `<span style="color:#ffd34a">${R.unlocked.split(',').map(w => WEAPONS[w].name).join('、')} 解锁！去基地的武器库装备</span>`]);
       if (R.newEvos.length) kv.push(['图鉴', `新进化 ${R.newEvos.map(id => DATA.EVOS.find(e => e.id === id).name).join('、')}（芯片 +${10 * R.newEvos.length}）`]);
     }
     if (c && c.supplies && c.supplies.length) kv.push(['补给', c.supplies.map(id => M.SUPPLIES.find(x => x.id === id).name).join('、')]);

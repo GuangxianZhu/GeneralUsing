@@ -1,4 +1,4 @@
-# 无头浏览器测试：手机视口走一遍 基地 → 据点（攻城、检查点、收复后守城）→ 战斗 → 结算 → 养成 → 补给 → 任务 → 区域 → 武器库 / 机库 → 深渊 → 后两个区域 → 成就图鉴 → 轮回 → 存档，截图
+# 无头浏览器测试：手机视口走一遍 地图 → 据点（攻城、检查点、收复后守城）→ 战斗 → 结算 → 基地（建造、升级、电力不够、搬迁、拆除、停工、研究、城防、制作、补给箱）→ 任务 → 区域 → 武器库 / 机库 → 深渊 → 后两个区域 → 成就图鉴 → 轮回 → 存档 → 旧存档迁移（v2、v3）→ 电脑版，截图
 # 用法：python3 tools/browser_test.py [截图目录]   （需要 playwright 和 chrome）
 import sys, pathlib, http.server, threading, functools
 from playwright.sync_api import sync_playwright
@@ -23,7 +23,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     ctx = b.new_context(viewport={'width': 430, 'height': 932}, device_scale_factor=2, is_mobile=True, has_touch=True)
     pg = ctx.new_page()
-    pg.on('pageerror', lambda e: errors.append(str(e)))
+    pg.on('pageerror', lambda e: errors.append(str(e) + ' @ ' + (e.stack or '')[:600]))
     pg.on('console', lambda m: m.type == 'error' and errors.append(m.text))
     pg.goto(URL); pg.wait_for_timeout(1500)
     pg.screenshot(path=str(OUT / '00_title.png'))
@@ -88,17 +88,68 @@ with sync_playwright() as p:
     pg.tap('#tabs [data-tab=task]'); pg.wait_for_timeout(200)
     pg.screenshot(path=str(OUT / '2_task.png'))
 
-    # 养成：给资源，升级
-    pg.evaluate("Object.assign(window.__zd.P, {coins: 200000, chips: 1000, parts: 500, fuel: 200, tickets: 60})")
-    pg.tap('#tabs [data-tab=grow]'); pg.wait_for_timeout(200)
+    # 基地：给资源；没盖实验室不能研究，打过两个区域 BOSS 可以把指挥部升到 Lv3
+    BASE = "JSON.stringify((() => { const P = window.__zd.P, M = window.__zd.M, B = M.baseOf(P); return { hq: B.hq, tiles: B.tiles.map((t, i) => t ? i + ':' + t.b + t.lv : '').filter(Boolean).join(' '), pw: M.powerUse(P) + '/' + M.powerSupply(P), stop: Object.keys(M.stoppedSet(P)).length, coins: P.coins, parts: P.parts }; })())"
+    pg.evaluate("Object.assign(window.__zd.P, {coins: 400000, chips: 1000, parts: 1500, fuel: 200, tickets: 60}); Object.assign(window.__zd.P.unlockedWeapons, {shotgun: true, sniper: true})")
+    pg.tap('#tabs [data-tab=base]'); pg.wait_for_timeout(250)
+    pg.screenshot(path=str(OUT / '3_base_empty.png'))
+    print('没盖实验室能研究:', pg.evaluate("window.__zd.M.upgrade(window.__zd.P, window.__zd.M.RESEARCH[0], 'research')"))
+    def tile(i):
+        if pg.locator('[data-act=bBack]').count(): pg.tap('[data-act=bBack]'); pg.wait_for_timeout(120)
+        pg.tap(f'.tile[data-i="{i}"]'); pg.wait_for_timeout(150)
+    tile(6); pg.screenshot(path=str(OUT / '3a_build_list.png'), full_page=True)
+    pg.tap('[data-act=bBuild][data-b=lab]'); pg.wait_for_timeout(150)
     for _ in range(3): pg.tap('[data-act=up][data-id=r_dmg]'); pg.wait_for_timeout(60)
-    pg.tap('[data-act=growTab][data-v=def]'); pg.wait_for_timeout(150)
+    print('实验室 Lv1 研究:', pg.evaluate("JSON.stringify(window.__zd.P.research)"), '| 第 5 级:', pg.evaluate("(() => { const P = window.__zd.P, M = window.__zd.M; P.research.r_dmg = 4; return M.upGate(P, M.RESEARCH[0], 'research'); })()"))
+    pg.evaluate("window.__zd.P.research.r_dmg = 3")
+    tile(4); pg.tap('[data-act=bBuild][data-b=workshop]'); pg.wait_for_timeout(150)
     pg.tap('[data-act=up][data-id=d_turret]'); pg.tap('[data-act=up][data-id=d_mine]'); pg.wait_for_timeout(100)
-    pg.screenshot(path=str(OUT / '3_grow.png'))
+    tile(8); pg.tap('[data-act=bBuild][data-b=armory]'); pg.wait_for_timeout(150)
+    tile(10); pg.tap('[data-act=bBuild][data-b=hangar]'); pg.wait_for_timeout(150)
+    print('指挥部 Lv1 建满:', pg.evaluate(BASE))
+    tile(7); pg.tap('[data-act=hqUp]'); pg.wait_for_timeout(150); pg.tap('[data-act=hqUp]'); pg.wait_for_timeout(150)
+    pg.screenshot(path=str(OUT / '3b_hq.png'), full_page=True)
+    tile(6)
+    for _ in range(2): pg.tap('[data-act=bUp]'); pg.wait_for_timeout(120)
+    print('升指挥部 Lv3、实验室 Lv3:', pg.evaluate(BASE))
+    # 电力不够：12 / 12 时空地上不让盖补给站
+    tile(5)
+    print('电力不够:', pg.inner_text('[data-act=bBuild][data-b=depot]'), '| 按钮灰:', pg.is_disabled('[data-act=bBuild][data-b=depot]'))
+    pg.screenshot(path=str(OUT / '3c_no_power.png'), full_page=True)
+    tile(3); pg.tap('[data-act=bBuild][data-b=gen]'); pg.wait_for_timeout(150)
+    tile(5); pg.tap('[data-act=bBuild][data-b=depot]'); pg.wait_for_timeout(150)
+    pg.tap('[data-act=craft][data-id=medkit]'); pg.tap('[data-act=craft][data-id=terminal]'); pg.wait_for_timeout(100)
+    print('盖发电机后盖补给站、制作:', pg.evaluate(BASE), pg.evaluate("JSON.stringify(window.__zd.P.supplies)"))
+    # 搬迁：补给站 5 → 9（空地）；仓库盖在 11，再和机库（10）互换到补给站旁边，有相邻加成
+    tile(5); pg.tap('[data-act=bMove]'); pg.wait_for_timeout(150)
+    pg.screenshot(path=str(OUT / '3d_move.png'))
+    pg.tap('.tile[data-i="9"]'); pg.wait_for_timeout(150)
+    print('手机搬完回到地块图:', pg.locator('.btiles').count() == 1)
+    tile(11); pg.tap('[data-act=bBuild][data-b=store]'); pg.wait_for_timeout(150)
+    print('搬迁后:', pg.evaluate(BASE), '| 加成标记', pg.locator('.amark').count(), '| 制作折扣', pg.evaluate("window.__zd.M.craftDisc(window.__zd.P)"))
+    pg.tap('[data-act=bMove]'); pg.wait_for_timeout(120); pg.tap('.tile[data-i="10"]'); pg.wait_for_timeout(250)
+    print('互换后:', pg.evaluate(BASE), '| 加成标记', pg.locator('.amark').count(), '| 制作折扣', pg.evaluate("window.__zd.M.craftDisc(window.__zd.P)"), '| 研究金币折扣', pg.evaluate("window.__zd.M.labDisc(window.__zd.P)"))
+    pg.screenshot(path=str(OUT / '3d2_swapped.png'), full_page=True)
+    # 拆除：全额返还；拆发电机后电力不够的不让拆
+    c0 = pg.evaluate("window.__zd.P.coins")
+    tile(10); pg.tap('[data-act=bDemo]'); pg.wait_for_timeout(100); pg.tap('[data-act=bDemo]'); pg.wait_for_timeout(150)
+    print('拆仓库返还:', pg.evaluate("window.__zd.P.coins") - c0, '| 地块空了:', pg.evaluate("!window.__zd.M.baseOf(window.__zd.P).tiles[10]"))
+    tile(3); print('拆发电机:', pg.inner_text('[data-act=bDemo]').split('\n')[0], pg.is_disabled('[data-act=bDemo]'))
+    pg.tap('[data-act=bBack]'); pg.wait_for_timeout(150)
+    pg.screenshot(path=str(OUT / '3e_base.png'), full_page=True)
+    # 停工：收复港口发电厂多 8 电，用满后发电厂失守 → 排在后面的停工
+    pg.evaluate("""() => { const P = window.__zd.P, M = window.__zd.M; P.coins += 1e6; P.parts += 2000; P.nodes.p5 = { stars: 1, clears: 1 }; M.build(P, 10, 'store'); M.bUpgrade(P, 10); M.bUpgrade(P, 4); M.bUpgrade(P, 8); M.bUpgrade(P, 4); P.nodes.p5.lost = true; }""")
+    tile(7); pg.screenshot(path=str(OUT / '3f_stop_hq.png'), full_page=True)
+    pg.tap('[data-act=bBack]'); pg.wait_for_timeout(150)
+    print('发电厂失守停工:', pg.evaluate(BASE), '| 停工地块', pg.locator('.tile.off').count(), '| 提示', pg.locator('.alert').count())
+    pg.screenshot(path=str(OUT / '3g_stop.png'), full_page=True)
+    pg.evaluate("(() => { const P = window.__zd.P, M = window.__zd.M; delete P.nodes.p5; M.demolish(P, 10); const g = M.findB(P, 'gen'); M.bUpgrade(P, g.i); M.bUpgrade(P, g.i); })()")
+    print('补发电后:', pg.evaluate(BASE))
+    pg.tap('#tabs [data-tab=people]'); pg.wait_for_timeout(150)
+    pg.screenshot(path=str(OUT / '3h_people.png'))
 
-    # 补给：制作、开箱
-    pg.tap('#tabs [data-tab=supply]'); pg.wait_for_timeout(200)
-    pg.tap('[data-act=craft][data-id=medkit]'); pg.tap('[data-act=craft][data-id=ammo]'); pg.wait_for_timeout(100)
+    # 补给箱：在基地页顶部
+    pg.tap('#tabs [data-tab=base]'); pg.wait_for_timeout(200)
     pg.tap('[data-act=boxFree]'); pg.wait_for_timeout(200); pg.tap('#sheet [data-act=close]'); pg.wait_for_timeout(100)
     pg.tap('[data-act=box][data-n="10"]'); pg.wait_for_timeout(1600)
     pg.screenshot(path=str(OUT / '4_box.png'))
@@ -153,16 +204,18 @@ with sync_playwright() as p:
 
     # 武器库 / 机库
     pg.evaluate("Object.assign(window.__zd.P, {coins: 900000, parts: 5000}); window.__zd.P.arsenal.rifle = Object.assign(window.__zd.M.weaponState(window.__zd.P, 'rifle'), {bp: 12})")
-    pg.tap('#tabs [data-tab=grow]'); pg.wait_for_timeout(150)
-    pg.tap('[data-act=growTab][data-v=arm]'); pg.wait_for_timeout(150)
+    pg.tap('#tabs [data-tab=base]'); pg.wait_for_timeout(150)
+    tile(8)
     for _ in range(3): pg.tap('[data-act=wLv][data-id=rifle]'); pg.wait_for_timeout(60)
     pg.tap('[data-act=wStar][data-id=rifle]'); pg.wait_for_timeout(100)
     pg.screenshot(path=str(OUT / '10_armory.png'), full_page=True)
+    print('武器库 Lv1 上限:', pg.evaluate("JSON.stringify(window.__zd.M.weaponCaps(window.__zd.P))"), pg.evaluate("window.__zd.M.armGate(window.__zd.P, 'rifle', true)"))
     pg.tap('[data-act=wEquip][data-id=shotgun]'); pg.wait_for_timeout(100)
-    pg.tap('[data-act=growTab][data-v=veh]'); pg.wait_for_timeout(150)
+    tile(11)
     pg.tap('[data-act=vBuild][data-id=apc]'); pg.wait_for_timeout(100)
     pg.tap('[data-act=vLv][data-id=apc]'); pg.wait_for_timeout(100)
-    pg.screenshot(path=str(OUT / '11_hangar.png'))
+    pg.screenshot(path=str(OUT / '11_hangar.png'), full_page=True)
+    print('机库 Lv1 造直升机:', pg.evaluate("window.__zd.M.vehGate(window.__zd.P, 'heli')"))
     print('武器库:', pg.evaluate("JSON.stringify({w: window.__zd.P.weapon, a: window.__zd.P.arsenal, g: window.__zd.P.garage, v: window.__zd.P.vehicle})"))
 
     # 深渊：霰弹枪 + 装甲车
@@ -178,7 +231,7 @@ with sync_playwright() as p:
 
     # 化工园区：喷火器 + 坦克 + 油桶
     pg.evaluate("""() => { const P = window.__zd.P, M = window.__zd.M; P.nodes.p8 = { stars: 1, clears: 1 }; P.unlockedWeapons.flamer = true; P.unlockedWeapons.railgun = true;
-      M.setWeapon(P, 'flamer'); P.coins += 200000; P.parts += 5000; M.buildVehicle(P, 'tank'); M.buildVehicle(P, 'heli'); M.setVehicle(P, 'tank'); }""")
+      M.setWeapon(P, 'flamer'); P.coins += 200000; P.parts += 5000; M.findB(P, 'hangar').t.lv = 3; M.buildVehicle(P, 'tank'); M.buildVehicle(P, 'heli'); M.setVehicle(P, 'tank'); }""")
     pg.tap('#tabs [data-tab=gear]'); pg.tap('#tabs [data-tab=map]'); pg.wait_for_timeout(150)
     pg.evaluate("document.querySelector('[data-act=region][data-r=\"3\"]').click()"); pg.wait_for_timeout(200)
     pg.tap('[data-act=start]'); pg.wait_for_timeout(200)
@@ -237,13 +290,44 @@ with sync_playwright() as p:
     pg2.reload(); pg2.wait_for_timeout(1200)
     pg2.tap('#title'); pg2.wait_for_timeout(700)
     pg2.screenshot(path=str(OUT / '20_migrate.png'))
-    print('旧存档升级:', pg2.evaluate("(() => { const P = window.__zd.P; return JSON.stringify({ v: P.v, nodes: Object.keys(P.nodes).length, coins: P.coins, research: P.research, defense: P.defense, shotgun: !!P.unlockedWeapons.shotgun, abyss: P.abyssUnlocked, run: localStorage.getItem('zd_run_v1'), oldKept: !!localStorage.getItem('zd_profile_v2'), newSaved: !!localStorage.getItem('zd_profile_v3') }); })()"), '| 说明:', pg2.inner_text('#sheetBody').replace('\n', ' ')[:60])
+    print('v2 存档升级:', pg2.evaluate("(() => { const P = window.__zd.P; return JSON.stringify({ v: P.v, nodes: Object.keys(P.nodes).length, coins: P.coins, chips: P.chips, research: P.research, defense: P.defense, hq: P.base.hq, shotgun: !!P.unlockedWeapons.shotgun, abyss: P.abyssUnlocked, run: localStorage.getItem('zd_run_v1'), oldKept: !!localStorage.getItem('zd_profile_v2'), newSaved: !!localStorage.getItem('zd_profile_v4') }); })()"), '| 说明:', pg2.inner_text('#sheetBody').replace('\n', ' ')[:80])
     pg2.tap('#sheet [data-act=close]'); pg2.wait_for_timeout(200)
     pg2.tap('[data-act=start]'); pg2.wait_for_timeout(300)
     pg2.evaluate(FAST, 3); pg2.wait_for_timeout(1500)
     pg2.screenshot(path=str(OUT / '21_attack_turrets.png'))
     print('升级后第一局:', pg2.evaluate("(() => { const g = window.__zd.game; return [g.attack, g.B.turrets, g.B.mines, g.wallMax]; })()"))
     ctx2.close()
+
+    # 旧存档（v3）升 v4：研究、城防清零全额返还；指挥部按打过的 BOSS 数；武器、载具、据点、检查点保留；旧 key 不动；说明只弹一次
+    ctx4 = b.new_context(viewport={'width': 430, 'height': 932}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    pg4 = ctx4.new_page()
+    pg4.on('pageerror', lambda e: errors.append(str(e)))
+    pg4.on('console', lambda m: m.type == 'error' and errors.append(m.text))
+    pg4.goto(URL); pg4.wait_for_timeout(500)
+    old = pg4.evaluate("""() => { const M = window.__zd.M, P = M.newProfile(); P.v = 3; delete P.base;
+      for (const id of ['f1','f2','f3','f4','f5','f6','f7','f8','h1','h2','h3','h4','h5','h6','h7','h8','p1']) P.nodes[id] = { stars: 3, clears: 2, bestCoins: 900 };
+      P.cps = { p2: { sec: 4, snap: { x: 1 } } }; P.stats.runs = 120; P.coins = 7000; P.chips = 30; P.parts = 900;
+      P.research = { r_dmg: 8, r_luck: 3, r_crit: 4 }; P.defense = { d_wall: 9, d_turret: 2, d_mine: 1 };
+      P.arsenal = { rifle: { lv: 14, star: 2, bp: 3 }, shotgun: { lv: 6, star: 1, bp: 0 } }; P.weapon = 'shotgun'; P.garage = { apc: { lv: 7 } }; P.vehicle = 'apc';
+      P.supplies = { medkit: 3 }; P.codex.kills = { walker: 5000 };
+      let coin = 0, chip = 0;
+      for (const [defs, t] of [[M.RESEARCH, 'research'], [M.DEFENSE, 'defense']]) for (const d of defs) for (let l = 0; l < (P[t][d.id] || 0); l++) { const c = M.costOf(d, l); coin += c.coin; chip += c.chip; }
+      const rb = M.rebuildCost(P, 3);
+      localStorage.clear(); const raw = JSON.stringify(P); localStorage.setItem('zd_profile_v3', raw); localStorage.setItem('zd_run_v1', JSON.stringify({ wave: 3 }));
+      return { coin: P.coins + coin + Math.max(0, rb.coin - coin), chip: P.chips + chip, parts: P.parts + rb.parts, raw }; }""")
+    pg4.reload(); pg4.wait_for_timeout(1200)
+    pg4.tap('#title'); pg4.wait_for_timeout(700)
+    pg4.screenshot(path=str(OUT / '24_v4_notice.png'))
+    print('v3 存档升 v4:', pg4.evaluate("""(() => { const P = window.__zd.P, B = window.__zd.M.baseOf(P); return JSON.stringify({ v: P.v, hq: B.hq, tiles: B.tiles.filter(Boolean).length, coins: P.coins, chips: P.chips, research: P.research, defense: P.defense,
+      arsenal: P.arsenal.rifle.lv + '/' + P.arsenal.rifle.star + ' ' + P.arsenal.shotgun.lv, garage: P.garage.apc.lv, nodes: Object.keys(P.nodes).length, cp: !!P.cps.p2, sup: P.supplies.medkit, codex: P.codex.kills.walker,
+      run: localStorage.getItem('zd_run_v1'), weapon: window.__zd.M.curWeapon(P), veh: window.__zd.M.useVehicle(P) }); })()"""))
+    print('返还和补贴对得上:', pg4.evaluate("[window.__zd.P.coins, window.__zd.P.chips, window.__zd.P.parts]") == [old['coin'], old['chip'], old['parts']], '| 旧 key 没动:', pg4.evaluate("localStorage.getItem('zd_profile_v3')") == old['raw'], '| 说明:', pg4.inner_text('#sheetBody').replace('\n', ' ')[:90])
+    pg4.tap('#sheet [data-act=close]'); pg4.wait_for_timeout(200)
+    pg4.tap('#tabs [data-tab=base]'); pg4.wait_for_timeout(250)
+    pg4.screenshot(path=str(OUT / '25_v4_base.png'))
+    pg4.reload(); pg4.wait_for_timeout(1000)
+    print('再打开不再弹说明:', not pg4.evaluate("document.getElementById('sheet').classList.contains('show')"), '| 存档 v', pg4.evaluate("JSON.parse(localStorage.getItem('zd_profile_v4')).v"))
+    ctx4.close()
 
     # 电脑版：攻城画面
     ctx3 = b.new_context(viewport={'width': 1600, 'height': 900})
@@ -253,6 +337,20 @@ with sync_playwright() as p:
     pg3.goto(URL); pg3.wait_for_timeout(1200)
     pg3.click('#title'); pg3.wait_for_timeout(700)
     pg3.screenshot(path=str(OUT / '22_desk_map.png'))
+    # 电脑版基地：左边地块图，右边建筑面板
+    pg3.evaluate("Object.assign(window.__zd.P, {coins: 300000, parts: 2000, chips: 500})")
+    pg3.click('#tabs [data-tab=base]'); pg3.wait_for_timeout(250)
+    pg3.screenshot(path=str(OUT / '22a_desk_base.png'))
+    pg3.click('.tile[data-i="6"]'); pg3.wait_for_timeout(150); pg3.click('[data-act=bBuild][data-b=lab]'); pg3.wait_for_timeout(150)
+    pg3.click('.tile[data-i="10"]'); pg3.wait_for_timeout(150); pg3.click('[data-act=bBuild][data-b=gen]'); pg3.wait_for_timeout(150)
+    pg3.click('.tile[data-i="4"]'); pg3.wait_for_timeout(150)
+    pg3.screenshot(path=str(OUT / '22b_desk_build.png'))
+    pg3.click('[data-act=bBuild][data-b=workshop]'); pg3.wait_for_timeout(150)
+    pg3.click('.tile[data-i="6"]'); pg3.wait_for_timeout(200)
+    pg3.screenshot(path=str(OUT / '22c_desk_lab.png'))
+    pg3.click('[data-act=bMove]'); pg3.wait_for_timeout(150); pg3.click('.tile[data-i="8"]'); pg3.wait_for_timeout(150)
+    print('电脑版基地搬迁:', pg3.evaluate("window.__zd.M.baseOf(window.__zd.P).tiles.map((t, i) => t ? i + ':' + t.b : '').filter(Boolean).join(' ')"))
+    pg3.click('#tabs [data-tab=map]'); pg3.wait_for_timeout(200)
     pg3.click('[data-act=start]'); pg3.wait_for_timeout(300)
     pg3.evaluate(GOD); pg3.evaluate(FAST, 6); pg3.wait_for_timeout(2500)
     pg3.screenshot(path=str(OUT / '23_desk_attack.png'))

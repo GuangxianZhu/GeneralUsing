@@ -1,10 +1,10 @@
-// 局外：资源、实验室、城防、装备、据点地图、奖励、存档
+// 局外：资源、基地地块和建筑、实验室、城防、装备、据点地图、奖励、存档
 (function (root) {
   'use strict';
   const DATA = root.ZD_DATA || (typeof require !== 'undefined' ? require('./data.js') : null);
   const { RARITY, GOLD } = DATA;
 
-  const PROFILE_KEY = 'zd_profile_v3', OLD_KEY = 'zd_profile_v2', RUN_KEY = 'zd_run_v1';
+  const PROFILE_KEY = 'zd_profile_v4', OLD_KEYS = ['zd_profile_v3', 'zd_profile_v2'], RUN_KEY = 'zd_run_v1';
   const BAG_MAX = 80;
 
   // ---------- 实验室（芯片 + 金币） ----------
@@ -21,8 +21,8 @@
     { id: 'r_luck',  br: '战术', name: '幸运',     unit: '蓝卡以上出现概率 +10%', max: 10, chip: 22, coin: 4500, b: (B, l) => { B.luck += 0.1 * l; } },
     { id: 'r_xp',    br: '战术', name: '战场经验', unit: '经验 +5%',            max: 6,  chip: 18,  coin: 3760, b: (B, l) => { B.xp *= 1 + 0.05 * l; } },
     { id: 'r_reroll', br: '战术', name: '战术刷新', unit: '每局刷新卡牌 +1 次', max: 3,  chip: 45, coin: 9000, grow: 2, b: (B, l) => { B.rerolls += l; } },
-    { id: 'r_start', br: '战术', name: '预先部署', unit: '开局自选 1 个技能',   max: 1,  chip: 135, coin: 45000, req: { r_luck: 2 }, b: (B, l) => { if (l) B.startSkill = true; } },
-    { id: 'r_slot',  br: '战术', name: '扩展平台', unit: '第 6 个技能位',       max: 1,  chip: 270, coin: 120000, req: { r_reroll: 1, r_dmg: 5 }, b: (B, l) => { if (l) B.slots = 6; } },
+    { id: 'r_start', br: '战术', name: '预先部署', unit: '开局自选 1 个技能',   max: 1,  chip: 135, coin: 45000, req: { r_luck: 2 }, labLv: 3, b: (B, l) => { if (l) B.startSkill = true; } },
+    { id: 'r_slot',  br: '战术', name: '扩展平台', unit: '第 6 个技能位',       max: 1,  chip: 270, coin: 120000, req: { r_reroll: 1, r_dmg: 5 }, labLv: 5, b: (B, l) => { if (l) B.slots = 6; } },
   ];
 
   // ---------- 城防（金币） ----------
@@ -209,15 +209,299 @@
   });
 
   // ---------- 补给站 ----------
+  // depot：补给站要几级才能做
   const SUPPLIES = [
-    { id: 'medkit',   name: '急救包',   text: '城墙低于 40% 时回复 30%（一次）', parts: 15, coin: 800,  b: B => { B.medkit = 1; } },
-    { id: 'terminal', name: '战术终端', text: '本局多 1 次刷新卡牌',            parts: 10, coin: 600,  b: B => { B.rerolls += 1; } },
-    { id: 'airdrop',  name: '空投箱',   text: '开局送 1 次蓝卡以上的选卡',      parts: 20, coin: 1000, b: B => { B.startPicks += 1; } },
-    { id: 'lucky',    name: '幸运硬币', text: '本局幸运 +50%',                  parts: 12, coin: 700,  b: B => { B.luck += 0.5; } },
-    { id: 'ammo',     name: '弹药箱',   text: '本局全部伤害 +15%',              parts: 25, coin: 1200, b: B => { B.dmg *= 1.15; } },
+    { id: 'medkit',   name: '急救包',   text: '城墙低于 40% 时回复 30%（一次）', parts: 15, coin: 800,  depot: 1, b: B => { B.medkit = 1; } },
+    { id: 'terminal', name: '战术终端', text: '本局多 1 次刷新卡牌',            parts: 10, coin: 600,  depot: 1, b: B => { B.rerolls += 1; } },
+    { id: 'airdrop',  name: '空投箱',   text: '开局送 1 次蓝卡以上的选卡',      parts: 20, coin: 1000, depot: 2, b: B => { B.startPicks += 1; } },
+    { id: 'lucky',    name: '幸运硬币', text: '本局幸运 +50%',                  parts: 12, coin: 700,  depot: 2, b: B => { B.luck += 0.5; } },
+    { id: 'ammo',     name: '弹药箱',   text: '本局全部伤害 +15%',              parts: 25, coin: 1200, depot: 4, b: B => { B.dmg *= 1.15; } },
   ];
   const SWEEP_COST = { normal: 15, boss: 40 };
   const BOX_COST = 5;
+
+  // ---------- 基地（地块布局） ----------
+  // 3 列 × 5 行，地块下标 = 行 × 3 + 列；第 3 行中间（7）是指挥部，不能拆、不能搬
+  const BASE_COLS = 3, BASE_ROWS = 5, HQ_TILE = 7, HQ_MAX = 6, B_MAX = 5;
+  // 解锁顺序：指挥部 Lv1 开上下左右 4 块，之后每级 +2，从里往外
+  const TILE_ORDER = [4, 6, 8, 10, 3, 5, 9, 11, 1, 13, 0, 2, 12, 14];
+  const TILE_TRAIT = { 0: 'wall', 1: 'wall', 2: 'wall', 5: 'high', 9: 'water', 13: 'cellar' };
+  // fx：对哪种建筑有效（后续版本的建筑这里先不列）
+  const TRAITS = {
+    wall:   { name: '靠墙',   fx: { workshop: '城防里城墙加固、装甲板、自动修复的效果 +10%' } },
+    high:   { name: '高地',   fx: {} },
+    water:  { name: '水源',   fx: {} },
+    cellar: { name: '地下室', fx: { lab: '研究金币花费 -5%', store: '这座仓库上限再 +2 小时' } },
+  };
+  const WALL_DEF = 0.1, CELLAR_LAB = 0.05, CELLAR_STORE = 2;
+  // kind：func 功能建筑（每种 1 座，耗电 2 / 级）、aux 辅助建筑（耗电 1 / 级，发电机不耗电）
+  // cost[lv - 1] = 升到 lv 的花费 [金币, 零件]
+  const BUILDINGS = {
+    lab:      { name: '实验室',   kind: 'func', color: '#3f6f8c', desc: '研究火力和战术。每项研究上限 = 满级 × 等级 / 5；预先部署要 Lv3，扩展平台要 Lv5',
+      cost: [[2500, 0], [8000, 20], [25000, 60], [280000, 500], [1300000, 1800]] },
+    workshop: { name: '城防工坊', kind: 'func', color: '#80703c', desc: '升级城防。每项城防上限 = 满级 × 等级 / 5',
+      cost: [[1500, 0], [4000, 10], [12000, 30], [125000, 250], [600000, 900]] },
+    armory:   { name: '武器库',   kind: 'func', color: '#8c4c34', desc: '换主武器、升级升星。主武器等级上限 = 6 × 等级，星级上限 = 等级；没盖只能用突击步枪',
+      cost: [[2500, 0], [5000, 15], [15000, 40], [180000, 400], [900000, 1400]] },
+    hangar:   { name: '机库',     kind: 'func', color: '#4e6070', desc: '造载具、升级。Lv1 装甲车、Lv2 直升机、Lv3 坦克；载具等级上限 = 4 × 等级；没盖不能带载具',
+      cost: [[3000, 20], [4000, 30], [10000, 80], [100000, 500], [450000, 1600]] },
+    depot:    { name: '补给站',   kind: 'func', color: '#5c7c3c', desc: '制作消耗品。Lv1 出战带 1 个、Lv3 带 2 个；Lv2、Lv4 各解锁一批配方',
+      cost: [[1500, 0], [3000, 10], [5000, 20], [35000, 100], [140000, 400]] },
+    gen:      { name: '发电机',   kind: 'aux', multi: true, color: '#a68a24', desc: '电力 +4 / 级，自己不耗电。挨着实验室：研究金币花费 -2% / 级',
+      cost: [[2000, 0], [3000, 10], [8000, 30], [85000, 250], [400000, 900]] },
+    store:    { name: '仓库',     kind: 'aux', multi: true, color: '#6c5c48', desc: '前哨离线产出上限 +2 小时 / 级。挨着补给站：制作花费 -4% / 级',
+      cost: [[1500, 0], [3000, 10], [5000, 20], [35000, 100], [140000, 400]] },
+  };
+  const B_ORDER = ['lab', 'workshop', 'armory', 'hangar', 'depot', 'gen', 'store'];
+  // 指挥部：HQ_COST[lv] = 升到 lv 的花费；Lv N 要打过 N - 1 个区域 BOSS
+  const HQ_COST = { 2: [6000, 20], 3: [20000, 60], 4: [280000, 600], 5: [1400000, 2000], 6: [5000000, 6000] };
+  const GEN_POWER = 4, HQ_POWER0 = 6, HQ_POWER = 2, PLANT_POWER = 8, PLANT_ID = 'p5';
+  // 相邻加成：from 给挨着的 to；v = 每级多少
+  const ADJ = [
+    { from: 'gen', to: 'lab', v: 0.02, text: (v) => `研究金币 -${Math.round(v * 100)}%` },
+    { from: 'store', to: 'depot', v: 0.04, text: (v) => `制作花费 -${Math.round(v * 100)}%` },
+  ];
+  const DISC_MAX = 0.6;   // 同一种折扣叠加的上限
+  const VEH_HANGAR = { apc: 1, heli: 2, tank: 3 };
+
+  function newBase() { return { hq: 1, tiles: Array(BASE_COLS * BASE_ROWS).fill(null), prio: [], nextU: 1 }; }
+  function baseOf(P) {
+    const b = P.base || (P.base = newBase());
+    if (!Array.isArray(b.tiles) || b.tiles.length !== BASE_COLS * BASE_ROWS) b.tiles = Array(BASE_COLS * BASE_ROWS).fill(null);
+    if (!Array.isArray(b.prio)) b.prio = [];
+    if (!b.nextU) b.nextU = 1;
+    if (!b.hq) b.hq = 1;
+    return b;
+  }
+  const rowOf = i => Math.floor(i / BASE_COLS), colOf = i => i % BASE_COLS;
+  function neighbors(i) {
+    const r = rowOf(i), c = colOf(i), out = [];
+    if (r > 0) out.push(i - BASE_COLS);
+    if (r < BASE_ROWS - 1) out.push(i + BASE_COLS);
+    if (c > 0) out.push(i - 1);
+    if (c < BASE_COLS - 1) out.push(i + 1);
+    return out;
+  }
+  function openTiles(hq) { return TILE_ORDER.slice(0, 4 + 2 * (hq - 1)); }
+  function tileOpen(P, i) { return i !== HQ_TILE && openTiles(baseOf(P).hq).indexOf(i) >= 0; }
+  function tileUnlockLv(i) { const k = TILE_ORDER.indexOf(i); return k < 4 ? 1 : 1 + Math.ceil((k - 3) / 2); }
+  function bCap(P) { return Math.min(B_MAX, baseOf(P).hq); }
+  // 打过几个区域的 BOSS（轮回后也算：武器解锁记着）
+  function bossCount(P) {
+    let n = 0;
+    for (const r of REGIONS) {
+      const w = Object.keys(WEAPON_UNLOCK).find(k => WEAPON_UNLOCK[k] === r.id);
+      if ((P.nodes[r.bossId] && P.nodes[r.bossId].clears > 0) || (w && P.unlockedWeapons[w])) n++;
+    }
+    return n;
+  }
+  function bCost(type, lv) { const c = BUILDINGS[type].cost[lv - 1]; return { coin: c[0], parts: c[1] }; }
+  function bSpent(type, lv) { let coin = 0, parts = 0; for (let l = 1; l <= lv; l++) { const c = bCost(type, l); coin += c.coin; parts += c.parts; } return { coin, parts }; }
+  function bUseOf(t) { if (!t) return 0; const d = BUILDINGS[t.b]; return t.b === 'gen' ? 0 : (d.kind === 'func' ? 2 : 1) * t.lv; }
+  function powerSupply(P) {
+    const B = baseOf(P);
+    let s = HQ_POWER0 + HQ_POWER * B.hq;
+    for (const t of B.tiles) if (t && t.b === 'gen') s += GEN_POWER * t.lv;
+    if (liberated(P, PLANT_ID)) s += PLANT_POWER;
+    return s;
+  }
+  function powerUse(P) { let u = 0; for (const t of baseOf(P).tiles) u += bUseOf(t); return u; }
+  // 停工：耗电超过供电时，按优先级从后往前停，直到够用
+  function stoppedSet(P) {
+    const B = baseOf(P), out = {};
+    let over = powerUse(P) - powerSupply(P);
+    if (over <= 0) return out;
+    const live = B.tiles.filter(t => t && bUseOf(t) > 0);
+    const order = live.slice().sort((a, b) => {
+      const ia = B.prio.indexOf(a.u), ib = B.prio.indexOf(b.u);
+      return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib);
+    });
+    for (let k = order.length - 1; k >= 0 && over > 0; k--) { out[order[k].u] = true; over -= bUseOf(order[k]); }
+    return out;
+  }
+  function isOn(P, t, st) { return !!t && !(st || stoppedSet(P))[t.u]; }
+  function findB(P, type) { const B = baseOf(P); const i = B.tiles.findIndex(t => t && t.b === type); return i < 0 ? null : { i, t: B.tiles[i] }; }
+  // 单座建筑的等级（没盖 = 0）
+  function bLv(P, type) { const f = findB(P, type); return f ? f.t.lv : 0; }
+  function bOn(P, type) { const f = findB(P, type); return !!f && isOn(P, f.t); }
+  function bCount(P, type) { return baseOf(P).tiles.filter(t => t && t.b === type).length; }
+  // 给 type 的相邻加成合计（给出加成的建筑停工就不算）
+  function adjBonus(P, type, i, st) {
+    const B = baseOf(P);
+    st = st || stoppedSet(P);
+    let v = 0;
+    for (const a of ADJ) {
+      if (a.to !== type) continue;
+      for (const n of neighbors(i)) { const t = B.tiles[n]; if (t && t.b === a.from && !st[t.u]) v += a.v * t.lv; }
+    }
+    return v;
+  }
+  function traitOf(i) { return TILE_TRAIT[i] || ''; }
+  // 研究金币折扣：发电机相邻 + 地下室
+  function labDisc(P) {
+    const f = findB(P, 'lab');
+    if (!f) return 0;
+    const st = stoppedSet(P);
+    if (st[f.t.u]) return 0;
+    return Math.min(DISC_MAX, adjBonus(P, 'lab', f.i, st) + (traitOf(f.i) === 'cellar' ? CELLAR_LAB : 0));
+  }
+  function craftDisc(P) {
+    const f = findB(P, 'depot');
+    if (!f) return 0;
+    const st = stoppedSet(P);
+    return st[f.t.u] ? 0 : Math.min(DISC_MAX, adjBonus(P, 'depot', f.i, st));
+  }
+  function defMul(P) { const f = findB(P, 'workshop'); return f && traitOf(f.i) === 'wall' && isOn(P, f.t) ? 1 + WALL_DEF : 1; }
+  function collectCap(P) {
+    const B = baseOf(P), st = stoppedSet(P);
+    let h = COLLECT_CAP_H;
+    B.tiles.forEach((t, i) => { if (t && t.b === 'store' && !st[t.u]) h += 2 * t.lv + (traitOf(i) === 'cellar' ? CELLAR_STORE : 0); });
+    return h;
+  }
+  // 放在 i 这块地（等级 lv）会得到 / 失去的加成：[{ good, text }]
+  function tileEffects(P, i, type, lv, ignore) {
+    const B = baseOf(P), out = [], tr = traitOf(i);
+    lv = lv || 1;
+    if (tr && TRAITS[tr].fx[type]) out.push({ good: true, text: TRAITS[tr].name + '：' + TRAITS[tr].fx[type] });
+    for (const a of ADJ) {
+      for (const n of neighbors(i)) {
+        if (n === ignore) continue;
+        const t = B.tiles[n];
+        if (!t) continue;
+        if (a.from === type && t.b === a.to) out.push({ good: true, text: `挨着${BUILDINGS[a.to].name}：它的${a.text(a.v * lv)}` });
+        if (a.to === type && t.b === a.from) out.push({ good: true, text: `挨着${BUILDINGS[a.from].name} Lv${t.lv}：${a.text(a.v * t.lv)}` });
+      }
+    }
+    return out;
+  }
+  // 两块相邻地块之间的加成标记：[{ a, b, good, on }]
+  function adjMarks(P) {
+    const B = baseOf(P), st = stoppedSet(P), out = [];
+    for (let i = 0; i < B.tiles.length; i++) {
+      for (const n of neighbors(i)) {
+        if (n < i) continue;
+        const x = B.tiles[i], y = B.tiles[n];
+        if (!x || !y) continue;
+        for (const a of ADJ) {
+          const g = (x.b === a.from && y.b === a.to) ? x : (y.b === a.from && x.b === a.to) ? y : null;
+          if (g) out.push({ a: i, b: n, good: true, on: !st[g.u] && !st[(g === x ? y : x).u] });
+        }
+      }
+    }
+    return out;
+  }
+  // 能不能在空地 i 盖 type：返回 '' 或原因
+  function buildBlock(P, i, type) {
+    const B = baseOf(P), d = BUILDINGS[type];
+    if (!d) return '没有这种建筑';
+    if (!tileOpen(P, i)) return '地块没开放';
+    if (B.tiles[i]) return '这块地已经有建筑';
+    if (!d.multi && findB(P, type)) return '已经有一座了';
+    // 发电机自己不耗电：电力不够时也能盖
+    if (type !== 'gen' && powerUse(P) + bUseOf({ b: type, lv: 1 }) > powerSupply(P)) return '电力不够';
+    const c = bCost(type, 1);
+    if (P.coins < c.coin || P.parts < c.parts) return '资源不够';
+    return '';
+  }
+  function build(P, i, type) {
+    if (buildBlock(P, i, type)) return false;
+    const B = baseOf(P), c = bCost(type, 1);
+    P.coins -= c.coin; P.parts -= c.parts;
+    const u = B.nextU++;
+    B.tiles[i] = { b: type, lv: 1, u };
+    B.prio.push(u);
+    return true;
+  }
+  function upBlock(P, i) {
+    const B = baseOf(P), t = B.tiles[i];
+    if (!t) return '没有建筑';
+    if (t.lv >= B_MAX) return '已满级';
+    if (t.lv >= bCap(P)) return `指挥部 Lv${B.hq} 时最高 Lv${bCap(P)}`;
+    if (!isOn(P, t)) return '停工中';
+    if (t.b !== 'gen' && powerUse(P) - bUseOf(t) + bUseOf({ b: t.b, lv: t.lv + 1 }) > powerSupply(P)) return '电力不够';
+    const c = bCost(t.b, t.lv + 1);
+    if (P.coins < c.coin || P.parts < c.parts) return '资源不够';
+    return '';
+  }
+  function bUpgrade(P, i) {
+    if (upBlock(P, i)) return false;
+    const t = baseOf(P).tiles[i], c = bCost(t.b, t.lv + 1);
+    P.coins -= c.coin; P.parts -= c.parts; t.lv++;
+    return true;
+  }
+  // 拆除：全额返还；拆发电机后电力不够的不让拆
+  function demolishBlock(P, i) {
+    const B = baseOf(P), t = B.tiles[i];
+    if (!t) return '没有建筑';
+    if (t.b === 'gen' && powerUse(P) > powerSupply(P) - GEN_POWER * t.lv) return '拆了电力不够';
+    return '';
+  }
+  function demolish(P, i) {
+    if (demolishBlock(P, i)) return null;
+    const B = baseOf(P), t = B.tiles[i], r = bSpent(t.b, t.lv);
+    P.coins += r.coin; P.parts += r.parts;
+    B.tiles[i] = null;
+    B.prio = B.prio.filter(u => u !== t.u);
+    return r;
+  }
+  // 搬迁 = 和另一块开放的地交换（空地也行），免费
+  function moveB(P, i, j) {
+    const B = baseOf(P);
+    if (i === j || !B.tiles[i] || !tileOpen(P, j)) return false;
+    const t = B.tiles[i]; B.tiles[i] = B.tiles[j]; B.tiles[j] = t;
+    return true;
+  }
+  // 停工顺序往前挪一位
+  function prioUp(P, u) {
+    const B = baseOf(P), k = B.prio.indexOf(u);
+    if (k <= 0) return false;
+    B.prio[k] = B.prio[k - 1]; B.prio[k - 1] = u;
+    return true;
+  }
+  function hqBlock(P) {
+    const B = baseOf(P), next = B.hq + 1;
+    if (B.hq >= HQ_MAX) return '已满级';
+    if (bossCount(P) < next - 1) return `要打过 ${next - 1} 个区域 BOSS`;
+    const c = HQ_COST[next];
+    if (P.coins < c[0] || P.parts < c[1]) return '资源不够';
+    return '';
+  }
+  function hqUp(P) {
+    if (hqBlock(P)) return false;
+    const B = baseOf(P), c = HQ_COST[B.hq + 1];
+    P.coins -= c[0]; P.parts -= c[1]; B.hq++;
+    return true;
+  }
+  // ----- 功能建筑卡住的上限 -----
+  function capOf(max, lv) { return Math.min(max, Math.ceil(max * lv / B_MAX)); }
+  // 研究 / 城防：返回这一项现在能升到几级
+  function upCap(P, def, table) {
+    const l = bLv(P, table === 'research' ? 'lab' : 'workshop');
+    if (!l || (def.labLv && l < def.labLv)) return 0;
+    return capOf(def.max, l);
+  }
+  // 升级卡在哪：'' = 能升（不看钱）
+  function upGate(P, def, table) {
+    const lv = P[table][def.id] || 0, bt = table === 'research' ? 'lab' : 'workshop', name = BUILDINGS[bt].name, l = bLv(P, bt);
+    if (lv >= def.max) return '';
+    if (!l) return `先盖${name}`;
+    if (def.labLv && l < def.labLv) return `${name}要 Lv${def.labLv}`;
+    if (lv >= capOf(def.max, l)) return `${name} Lv${l} 最高 ${capOf(def.max, l)} 级`;
+    if (!bOn(P, bt)) return `${name}停工中`;
+    return '';
+  }
+  function upCost(P, def, table, lv) {
+    const c = costOf(def, lv);
+    if (table === 'research') { const d = labDisc(P); if (d) c.coin = Math.ceil(c.coin * (1 - d) / 10) * 10; }
+    return c;
+  }
+  function weaponCaps(P) { const l = bLv(P, 'armory'); return { lv: capOf(WEAPON_LV_MAX, l), star: capOf(WEAPON_STAR_MAX, l) }; }
+  function curWeapon(P) { const w = P.weapon || 'rifle'; return bLv(P, 'armory') && weaponUnlocked(P, w) ? w : 'rifle'; }
+  function vehAllowed(P, id) { return bLv(P, 'hangar') >= (VEH_HANGAR[id] || 9); }
+  function vehLvCap(P) { return capOf(VEH_LV_MAX, bLv(P, 'hangar')); }
+  function supplySlots(P) { const l = bLv(P, 'depot'); return l >= 3 ? 2 : l >= 1 ? 1 : 0; }
+  function supplyOpen(P, d) { return bLv(P, 'depot') >= (d.depot || 1); }
+  function craftCost(P, d) { const k = 1 - craftDisc(P); return { parts: Math.ceil(d.parts * k), coin: Math.ceil(d.coin * k / 10) * 10 }; }
 
   // ---------- 每日任务 ----------
   const TASKS = [
@@ -239,7 +523,8 @@
   // ---------- 存档 ----------
   function newProfile() {
     return {
-      v: 3, coins: 0, chips: 0, parts: 0, fuel: 0, tickets: 0,
+      v: 4, coins: 0, chips: 0, parts: 0, fuel: 0, tickets: 0,
+      base: newBase(),      // 基地：指挥部等级、地块 → { b 建筑, lv 等级, u 编号 }、停工优先级（编号，靠前的先供电）
       research: {}, defense: {}, bag: [], equip: {}, nodes: {}, stats: { runs: 0, wins: 0, kills: 0 }, nextId: 1,
       supplies: {}, box: { opened: 0, pity10: 0, pity40: 0, freeDate: '' },
       daily: { date: '', tasks: [], bonus: false, streak: 0, lastFull: '' },
@@ -256,7 +541,46 @@
     const d = newProfile();
     for (const k in d) if (P[k] === undefined) P[k] = k === 'v' ? 2 : d[k];
     if (P.v < 3) toV3(P);
+    if (P.v < 4) toV4(P);
+    baseOf(P);
     return P;
+  }
+  // 按旧存档的等级算：要把实验室、城防工坊、武器库、机库盖回对应档位（不超过指挥部上限），再加够用的发电机，一共花多少
+  function rebuildCost(P, hq) {
+    const cap = Math.min(B_MAX, hq), tier = (lv, max) => Math.ceil(B_MAX * lv / max);
+    const need = {
+      lab: Math.max(0, ...RESEARCH.map(d => Math.max(tier(P.research[d.id] || 0, d.max), (P.research[d.id] && d.labLv) || 0))),
+      workshop: Math.max(0, ...DEFENSE.map(d => tier(P.defense[d.id] || 0, d.max))),
+    };
+    const w = P.weapon && P.arsenal[P.weapon];
+    need.armory = w ? Math.max(P.weapon !== 'rifle' ? 1 : 0, tier(w.lv, WEAPON_LV_MAX), w.star) : 0;
+    const v = P.vehicle && P.garage[P.vehicle];
+    need.hangar = v ? Math.max(VEH_HANGAR[P.vehicle] || 1, tier(v.lv, VEH_LV_MAX)) : 0;
+    let coin = 0, parts = 0, use = 0;
+    for (const b in need) {
+      const lv = Math.min(cap, need[b]);
+      if (!lv) continue;
+      const c = bSpent(b, lv); coin += c.coin; parts += c.parts; use += 2 * lv;
+    }
+    for (let sup = HQ_POWER0 + HQ_POWER * hq; sup < use; sup += GEN_POWER * cap) { const c = bSpent('gen', cap); coin += c.coin; parts += c.parts; }
+    return { coin, parts };
+  }
+  // v3 → v4（基地地块上线）：研究、城防清零，花掉的芯片和金币全额返还；指挥部等级 = 1 + 打过的区域 BOSS 数，地块空着
+  // 返还的金币不够把建筑盖回原来等级对应的档位：差多少补多少；建筑要的零件全补
+  // 主武器、载具、装备、图鉴、消耗品、任务、据点、检查点、深渊记录都留着
+  function toV4(P) {
+    const ref = { coin: 0, chip: 0 };
+    for (const [defs, table] of [[RESEARCH, 'research'], [DEFENSE, 'defense']]) {
+      for (const d of defs) for (let l = 0; l < (P[table][d.id] || 0); l++) { const c = costOf(d, l); ref.coin += c.coin; ref.chip += c.chip; }
+    }
+    const hq = Math.min(HQ_MAX, 1 + bossCount(P)), rb = rebuildCost(P, hq);
+    ref.addCoin = Math.max(0, rb.coin - ref.coin); ref.addParts = rb.parts;
+    P.coins += ref.coin + ref.addCoin; P.chips += ref.chip; P.parts += ref.addParts;
+    P.research = {}; P.defense = {};
+    P.base = newBase();
+    P.base.hq = hq;
+    if ((P.stats && P.stats.runs > 0) || ref.coin || ref.chip) { P.notice = (P.notice ? P.notice + ',' : '') + 'v4'; P.refund = ref; }
+    P.v = 4;
   }
   // v2 → v3（攻城模式上线）：地图重置，据点要用攻城重新收复；基地全部保留
   // 重置前把前哨攒的产出收掉；解锁过的武器、深渊不收回
@@ -271,9 +595,10 @@
   function load(storage) {
     let P = null;
     try { P = JSON.parse(storage.getItem(PROFILE_KEY)); } catch (e) { P = null; }
-    if (!P) {
-      // 旧版存档：迁移后存到新 key，旧 key 留着不动；没打完的那一局作废
-      try { P = JSON.parse(storage.getItem(OLD_KEY)); } catch (e) { P = null; }
+    // 旧版存档：迁移后存到新 key，旧 key 留着不动；没打完的那一局作废
+    for (const k of OLD_KEYS) {
+      if (P) break;
+      try { P = JSON.parse(storage.getItem(k)); } catch (e) { P = null; }
       if (P) { try { storage.removeItem(RUN_KEY); } catch (e) { /* ignore */ } }
     }
     if (!P) {
@@ -281,7 +606,7 @@
       // 阶段 1~2 攒下的金币带过来
       try { const old = JSON.parse(storage.getItem('zd_meta_v1')); if (old && old.coins) P.coins = Math.floor(old.coins); } catch (e) { /* 没有旧存档 */ }
     }
-    const old = P.v < 3;
+    const old = !(P.v >= 4);
     migrate(P);
     if (old) save(storage, P);   // 迁移完马上存到新 key，下次不再迁
     return P;
@@ -292,7 +617,7 @@
     txt = (txt || '').trim();
     if (txt.indexOf('ZD2:') !== 0) throw new Error('不是尸潮防线的存档');
     const P = JSON.parse(decodeURIComponent(escape(atob(txt.slice(4)))));
-    if (!P || (P.v !== 2 && P.v !== 3)) throw new Error('存档版本不对');
+    if (!P || [2, 3, 4].indexOf(P.v) < 0) throw new Error('存档版本不对');
     return migrate(P);
   }
 
@@ -314,14 +639,17 @@
       else if (f.k.indexOf('el_') === 0) { mulEl(B, f.k.slice(3), f.v); if (f.k === 'el_fire') mulEl(B, 'burn', f.v); }
     }
     // 主武器等级星级、载具等级、图鉴
-    B.gunMul *= weaponMul(P, P.weapon || 'rifle');
-    if (P.vehicle && P.garage[P.vehicle]) { B.vehOn = true; B.vehMul *= 1 + 0.08 * P.garage[P.vehicle].lv; }
+    B.gunMul *= weaponMul(P, curWeapon(P));
+    const veh = useVehicle(P);
+    if (veh) { B.vehOn = true; B.vehMul *= 1 + 0.08 * P.garage[veh].lv; }
     for (const t in P.codex.kills) { const v = codexVs(P.codex.kills[t]); if (v) B.vs[t] = (B.vs[t] || 1) * (1 + v); }
     if (P.cycle > 1) { B.dmg *= 1 + CYCLE_DMG * (P.cycle - 1); B.wall *= 1 + CYCLE_WALL * (P.cycle - 1); }
     for (const r of RESEARCH) { const l = P.research[r.id] || 0; if (l) r.b(B, l); }
     // 攻城：出战的载具带队，每级车队血量 +2%
-    B.convoy = P.vehicle && P.garage[P.vehicle] ? 1 + VEH_CONVOY * P.garage[P.vehicle].lv : 1;
-    for (const d of DEFENSE) { const l = P.defense[d.id] || 0; if (l) d.b(B, l); }
+    B.convoy = veh ? 1 + VEH_CONVOY * P.garage[veh].lv : 1;
+    // 城防工坊靠墙：城墙加固、装甲板、自动修复效果 +10%
+    const dm = defMul(P);
+    for (const d of DEFENSE) { const l = P.defense[d.id] || 0; if (l) d.b(B, d.id === 'd_turret' || d.id === 'd_mine' ? l : l * dm); }
     // 装备：同类词条先相加再生效
     const sum = {};
     const add = (k, v) => { sum[k] = (sum[k] || 0) + v; };
@@ -415,7 +743,7 @@
   function pending(P, now) {
     const out = { coin: 0, parts: 0, fuel: 0, chips: 0, hours: 0 };
     if (!P.lastCollect) return out;
-    const h = Math.min(COLLECT_CAP_H, Math.max(0, (now - P.lastCollect) / 3600000));
+    const h = Math.min(collectCap(P), Math.max(0, (now - P.lastCollect) / 3600000));
     out.hours = h;
     for (const id in NODES) out[NODES[id].prod] += nodeRate(P, id, now) * h;
     for (const k of ['coin', 'parts', 'fuel', 'chips']) out[k] = Math.floor(out[k]);
@@ -476,18 +804,28 @@
   }
 
   // ---------- 补给站 ----------
+  // 补给站没盖、停工或配方没解锁：不能做
+  function craftBlock(P, d) {
+    if (!bLv(P, 'depot')) return '先盖补给站';
+    if (!supplyOpen(P, d)) return `补给站要 Lv${d.depot}`;
+    if (!bOn(P, 'depot')) return '补给站停工中';
+    return '';
+  }
   function craft(P, id) {
     const d = SUPPLIES.find(x => x.id === id);
-    if (!d || P.parts < d.parts || P.coins < d.coin || (P.supplies[id] || 0) >= 99) return false;
-    P.parts -= d.parts; P.coins -= d.coin;
+    if (!d || craftBlock(P, d)) return false;
+    const c = craftCost(P, d);
+    if (P.parts < c.parts || P.coins < c.coin || (P.supplies[id] || 0) >= 99) return false;
+    P.parts -= c.parts; P.coins -= c.coin;
     P.supplies[id] = (P.supplies[id] || 0) + 1;
     return true;
   }
-  // 出战时消耗选中的补给，把效果加进 B
+  // 出战时消耗选中的补给，把效果加进 B；能带几个看补给站等级
   function useSupplies(P, B, ids) {
-    const used = [];
+    const used = [], n = supplySlots(P);
     for (const id of ids) {
       const d = SUPPLIES.find(x => x.id === id);
+      if (used.length >= n) break;
       if (!d || used.indexOf(id) >= 0 || !(P.supplies[id] > 0)) continue;
       P.supplies[id]--; d.b(B); used.push(id);
     }
@@ -679,9 +1017,18 @@
   function weaponLvCost(lv) { return { coin: Math.ceil(3000 * Math.pow(1.32, lv) / 10) * 10 }; }
   function weaponStarCost(star) { return { parts: 80 * (star + 1) * (star + 1), bp: 5 * (star + 1) }; }
   function weaponMul(P, id) { const w = weaponState(P, id); return (1 + 0.04 * w.lv) * (1 + 0.15 * w.star); }
+  // 武器库卡住的地方：'' = 能升（不看钱）
+  function armGate(P, id, star) {
+    const l = bLv(P, 'armory'), w = weaponState(P, id), cap = weaponCaps(P);
+    if (star ? w.star >= WEAPON_STAR_MAX : w.lv >= WEAPON_LV_MAX) return '';
+    if (!l) return '先盖武器库';
+    if (star ? w.star >= cap.star : w.lv >= cap.lv) return `武器库 Lv${l} 最高${star ? ' ' + cap.star + ' 星' : ' Lv' + cap.lv}`;
+    if (!bOn(P, 'armory')) return '武器库停工中';
+    return '';
+  }
   function weaponLvUp(P, id) {
     const w = weaponState(P, id);
-    if (!weaponUnlocked(P, id) || w.lv >= WEAPON_LV_MAX) return false;
+    if (!weaponUnlocked(P, id) || w.lv >= WEAPON_LV_MAX || armGate(P, id)) return false;
     const c = weaponLvCost(w.lv);
     if (P.coins < c.coin) return false;
     P.coins -= c.coin; w.lv++;
@@ -689,13 +1036,14 @@
   }
   function weaponStarUp(P, id) {
     const w = weaponState(P, id);
-    if (!weaponUnlocked(P, id) || w.star >= WEAPON_STAR_MAX) return false;
+    if (!weaponUnlocked(P, id) || w.star >= WEAPON_STAR_MAX || armGate(P, id, true)) return false;
     const c = weaponStarCost(w.star);
     if (P.parts < c.parts || w.bp < c.bp) return false;
     P.parts -= c.parts; w.bp -= c.bp; w.star++;
     return true;
   }
-  function setWeapon(P, id) { if (weaponUnlocked(P, id)) P.weapon = id; }
+  // 没盖武器库只能用突击步枪
+  function setWeapon(P, id) { if (weaponUnlocked(P, id) && (id === 'rifle' || bLv(P, 'armory'))) P.weapon = id; }
   // 随机给一把已解锁武器加蓝图
   function giveBlueprints(P, n, rand, id) {
     const ids = Object.keys(DATA.WEAPONS).filter(w => weaponUnlocked(P, w));
@@ -708,9 +1056,19 @@
   const VEH_BUILD = { apc: { parts: 300, coin: 8000 }, heli: { parts: 900, coin: 25000 }, tank: { parts: 2000, coin: 70000 } };
   const VEH_LV_MAX = 20, VEH_CONVOY = 0.02;
   function vehLvCost(lv) { return { parts: Math.ceil(50 * Math.pow(1.32, lv)), coin: Math.ceil(3000 * Math.pow(1.32, lv) / 10) * 10 }; }
+  // 机库卡住的地方：'' = 能造 / 能升（不看钱）
+  function vehGate(P, id) {
+    const l = bLv(P, 'hangar'), v = P.garage[id];
+    if (!l) return '先盖机库';
+    if (!vehAllowed(P, id)) return `机库要 Lv${VEH_HANGAR[id]}`;
+    if (v && v.lv >= VEH_LV_MAX) return '';
+    if (v && v.lv >= vehLvCap(P)) return `机库 Lv${l} 最高 Lv${vehLvCap(P)}`;
+    if (!bOn(P, 'hangar')) return '机库停工中';
+    return '';
+  }
   function buildVehicle(P, id) {
     const c = VEH_BUILD[id];
-    if (!c || P.garage[id] || P.parts < c.parts || P.coins < c.coin) return false;
+    if (!c || P.garage[id] || vehGate(P, id) || P.parts < c.parts || P.coins < c.coin) return false;
     P.parts -= c.parts; P.coins -= c.coin;
     P.garage[id] = { lv: 0 };
     if (!P.vehicle) P.vehicle = id;
@@ -718,14 +1076,15 @@
   }
   function vehLvUp(P, id) {
     const v = P.garage[id];
-    if (!v || v.lv >= VEH_LV_MAX) return false;
+    if (!v || v.lv >= VEH_LV_MAX || vehGate(P, id)) return false;
     const c = vehLvCost(v.lv);
     if (P.parts < c.parts || P.coins < c.coin) return false;
     P.parts -= c.parts; P.coins -= c.coin; v.lv++;
     return true;
   }
-  function setVehicle(P, id) { if (!id || P.garage[id]) P.vehicle = id || ''; }
-  function useVehicle(P) { return P.vehicle && P.garage[P.vehicle] ? P.vehicle : ''; }
+  function setVehicle(P, id) { if (!id || (P.garage[id] && vehAllowed(P, id))) P.vehicle = id || ''; }
+  // 出战的载具：机库等级够才带得上
+  function useVehicle(P) { return P.vehicle && P.garage[P.vehicle] && vehAllowed(P, P.vehicle) ? P.vehicle : ''; }
 
   // ---------- 无尽深渊 ----------
   function weekKey(now) {
@@ -811,7 +1170,7 @@
   function nodeGame(P, id) {
     const n = NODES[id], region = REGIONS.find(r => r.id === n.region), md = nodeMod(P, id), mode = nodeMode(P, id);
     return { diff: { level: 0, hp: (mode === 'attack' ? n.hpA : n.hp) * (siegeOf(P, id) ? 1.15 : 1) * cycleHp(P), count: 1, wall: 1, reward: n.reward },
-      waves: n.waves, terrain: n.terrain, special: region.special, mods: md ? md.mods : null, weapon: P.weapon || 'rifle', mode };
+      waves: n.waves, terrain: n.terrain, special: region.special, mods: md ? md.mods : null, weapon: curWeapon(P), mode };
   }
   // ---------- 攻城检查点 ----------
   function checkpointOf(P, id) { const c = P.cps[id]; return c && c.snap && nodeMode(P, id) === 'attack' ? c : null; }
@@ -820,7 +1179,7 @@
   // 检查点只能用一次：取出来就从存档里删掉
   function takeCheckpoint(P, id) { const c = checkpointOf(P, id); delete P.cps[id]; return c; }
   function abyssGame(P) {
-    return { diff: abyssDiff(P), endless: true, specials: abyssSpecials(P), terrain: 'ruins', weapon: P.weapon || 'rifle' };
+    return { diff: abyssDiff(P), endless: true, specials: abyssSpecials(P), terrain: 'ruins', weapon: curWeapon(P) };
   }
 
   // ---------- 养成操作 ----------
@@ -831,8 +1190,8 @@
   }
   function upgrade(P, def, table) {
     const lv = P[table][def.id] || 0;
-    if (lv >= def.max || !reqMet(P, def)) return false;
-    const c = costOf(def, lv);
+    if (lv >= def.max || !reqMet(P, def) || upGate(P, def, table)) return false;
+    const c = upCost(P, def, table, lv);
     if (P.coins < c.coin || P.chips < c.chip) return false;
     P.coins -= c.coin; P.chips -= c.chip;
     P[table][def.id] = lv + 1;
@@ -897,6 +1256,13 @@
     costOf, reqMet, makeItem, rollRarity, affText, mainText, mainValue, enhCost, salvageValue, itemScore,
     newProfile, load, save, exportText, importText, bonus, power, nodeOpen, finishRun,
     upgrade, equip, unequip, isEquipped, enhance, salvage, autoEquip, mergeOnce, itemById,
+    // 基地
+    BASE_COLS, BASE_ROWS, HQ_TILE, HQ_MAX, B_MAX, TILE_ORDER, TILE_TRAIT, TRAITS, BUILDINGS, B_ORDER, HQ_COST, ADJ, VEH_HANGAR,
+    GEN_POWER, HQ_POWER0, HQ_POWER, PLANT_POWER, PLANT_ID, WALL_DEF, CELLAR_LAB, CELLAR_STORE,
+    newBase, baseOf, neighbors, openTiles, tileOpen, tileUnlockLv, bCap, bossCount, bCost, bSpent, bUseOf, powerSupply, powerUse, stoppedSet, isOn,
+    findB, bLv, bOn, bCount, adjBonus, traitOf, labDisc, craftDisc, defMul, collectCap, tileEffects, adjMarks,
+    buildBlock, build, upBlock, bUpgrade, demolishBlock, demolish, moveB, prioUp, hqBlock, hqUp,
+    upCap, upGate, upCost, weaponCaps, curWeapon, armGate, vehAllowed, vehLvCap, vehGate, supplySlots, supplyOpen, craftCost, craftBlock, toV4, rebuildCost,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = META;
   root.ZD_META = META;

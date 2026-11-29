@@ -112,6 +112,41 @@
   .btnRow button { flex: 1; margin: 0; font-size: 14px; padding: 10px 6px; }
   details { margin-top: 14px; background: #1e2125; border: 1px solid #30353b; border-radius: 12px; padding: 10px 14px; }
   summary { font-weight: 700; font-size: 16px; }
+  /* 基地页：电力条、3 × 5 地块、相邻加成标记、建筑面板 */
+  .boxCard { display: flex; align-items: center; gap: 10px; margin-top: 0; }
+  .boxCard .boxMini { width: 64px; height: 64px; object-fit: contain; flex: none; }
+  .boxCard .bci { flex: 1; min-width: 0; }
+  .boxCard .title { font-size: 19px; }
+  .boxCard .btnRow { margin: 8px 0 0; }
+  .boxCard .btnRow button { padding: 7px 4px; }
+  .pwr { display: flex; align-items: center; gap: 8px; margin: 12px 0 6px; font-size: 14px; font-weight: 700; }
+  .pwr .pbar { flex: 1; height: 12px; border-radius: 3px; overflow: hidden; background: #15171a; }
+  .pwr .pbar div { height: 100%; background: #ffd34a; }
+  .pwr .hqx { margin-left: 6px; }
+  .note { display: flex; align-items: center; gap: 8px; background: #2a2d22; border-radius: 6px; padding: 8px 10px; margin: 6px 0; font-size: 14px; }
+  .note button { flex: none; }
+  .bmap { --th: 72px; --tg: 8px; margin: 6px 0; }
+  .bwall { height: 24px; display: flex; align-items: center; justify-content: center; margin-bottom: var(--tg); font-size: 13px; border-radius: 3px; }
+  .btiles { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: var(--th); gap: var(--tg); }
+  .tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 5px; text-align: center; overflow: hidden; background: #1e2125; }
+  .tile .tn { font-size: 18px; font-weight: 900; line-height: 1.15; }
+  .tile .tl { font-size: 12px; line-height: 1.3; }
+  .tile .ttr { position: absolute; left: 3px; top: 3px; font-size: 11px; line-height: 1.4; padding: 0 4px; border-radius: 2px; }
+  .tile .tstop { position: absolute; right: 3px; top: 3px; font-size: 11px; line-height: 1.4; padding: 0 4px; border-radius: 2px; background: #d8362a; color: #fff; }
+  .amark { position: absolute; z-index: 2; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-style: normal; font-weight: 900; font-size: 16px; line-height: 1; pointer-events: none; }
+  .btip { margin: 8px 0 4px; }
+  button.back { margin: 0 0 4px; padding: 9px; font-size: 16px; }
+  .bitem .bsw { width: 46px; height: 46px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 900; border-radius: 6px; background: var(--bc); }
+  .fx { font-size: 12px; margin-top: 2px; text-align: left; } .fx.g { color: #9fe07a; } .fx.r { color: #ff7a6a; }
+  .kv2 .fx { text-align: right; }
+  .prow { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 15px; }
+  .prow > span:first-child { flex: 1; }
+  .prow.off > span:first-child { opacity: 0.55; }
+  body.desk .bmap { --th: 84px; --tg: 10px; max-width: 520px; margin-left: auto; margin-right: auto; }
+  body.desk .boxCard { max-width: 520px; margin-left: auto; margin-right: auto; }
+  body.desk .pwr { max-width: 520px; margin-left: auto; margin-right: auto; }
+  body.desk .colA > .note, body.desk .colA > .alert, body.desk .btip { max-width: 520px; margin-left: auto; margin-right: auto; }
 
   /* 局内按钮 */
   #hudBtns { position: fixed; top: 8px; right: 8px; display: none; gap: 6px; z-index: 5; }
@@ -258,9 +293,9 @@
   <div id="page"></div>
   <div id="tabs">
     <div data-tab="map" class="on">地图</div>
-    <div data-tab="grow">养成</div>
+    <div data-tab="base">基地</div>
+    <div data-tab="people">人员</div>
     <div data-tab="gear">装备</div>
-    <div data-tab="supply">补给</div>
     <div data-tab="task">任务</div>
   </div>
 </div>
