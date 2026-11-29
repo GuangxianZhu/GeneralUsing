@@ -173,9 +173,9 @@
       ] },
     { id: 'chem', pre: 'k', name: '化工园区', special: 'toxic', specialName: '毒尸', specialDesc: '死在城墙附近会放毒雾腐蚀城墙，要在远处杀；怕火',
       hp70: { 10: 2.05, 20: 2.16 }, prodMul: 4.5, mirror: true, nodes: [
-        ['化工厂大门', 'chemical', 30000, 'coin'], ['储罐区', 'chemical', 35000, 'fuel'], ['污水处理站', 'fog', 40000, 'parts'],
-        ['管廊桥', 'bridge', 46000, 'coin'], ['实验楼', 'night', 53000, 'chips', { k: 'el_fire', v: 0.1, text: '火焰、燃烧伤害 +10%' }],
-        ['仓储中心', 'rain', 61000, 'parts'], ['控制室', 'chemical', 70000, 'coin', { k: 'vehicle', v: 0.2, text: '载具伤害 +20%' }], ['反应塔', 'chemical', 82000, 'coin'],
+        ['化工厂大门', 'chemical', 28000, 'coin'], ['储罐区', 'chemical', 32000, 'fuel'], ['污水处理站', 'fog', 37000, 'parts'],
+        ['管廊桥', 'bridge', 42000, 'coin'], ['实验楼', 'night', 48000, 'chips', { k: 'el_fire', v: 0.1, text: '火焰、燃烧伤害 +10%' }],
+        ['仓储中心', 'rain', 55000, 'parts'], ['控制室', 'chemical', 63000, 'coin', { k: 'vehicle', v: 0.2, text: '载具伤害 +20%' }], ['反应塔', 'chemical', 72000, 'coin'],
       ] },
     { id: 'city', pre: 'm', name: '市中心', special: 'spitter', specialName: '狙击尸 + 飞行尸群', specialDesc: '狙击尸停在射程边缘远程打城墙，还带着成群的飞行尸',
       hp70: { 10: 1.5, 20: 1.94 }, prodMul: 7, mirror: false, nodes: [
