@@ -165,9 +165,9 @@
         polyline(o.pts); ctx.stroke();
       }
       // 激光
-      ctx.strokeStyle = '#c8ff7a'; ctx.lineWidth = 3;
+      ctx.lineWidth = 3;
       for (const o of F.lasers) {
-        ctx.globalAlpha = 1 - o.t / o.T;
+        ctx.globalAlpha = 1 - o.t / o.T; ctx.strokeStyle = o.c || '#c8ff7a';
         ctx.beginPath(); ctx.moveTo(o.x1, o.y1); ctx.lineTo(o.x2, o.y2); ctx.stroke();
       }
       ctx.globalAlpha = 1;
@@ -209,6 +209,10 @@
         if (!arr) { arr = [col, e.type]; groups.set(key, arr); }
         arr.push(e);
       }
+      // 飞行尸的地面影子
+      ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath();
+      for (const e of g.enemies) if (e.alive && e.fly) { ctx.moveTo(e.x + 14 + e.r, e.y + 34); ctx.ellipse(e.x + 14, e.y + 34, e.r, e.r * 0.45, 0, 0, TAU); }
+      ctx.fill();
       for (const arr of groups.values()) {
         const col = arr[0], type = arr[1];
         ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 3;
@@ -217,11 +221,22 @@
           const e = arr[i];
           if (type === 'runner') {
             ctx.moveTo(e.x, e.y + e.r); ctx.lineTo(e.x - e.r, e.y - e.r * 0.8); ctx.lineTo(e.x + e.r, e.y - e.r * 0.8); ctx.closePath();
+          } else if (type === 'flyer') {
+            // 菱形身体 + 两侧翅膀
+            const r = e.r, f = Math.sin(e.y * 0.08) * 0.5;
+            ctx.moveTo(e.x, e.y - r); ctx.lineTo(e.x + r * 0.6, e.y); ctx.lineTo(e.x, e.y + r); ctx.lineTo(e.x - r * 0.6, e.y); ctx.closePath();
+            ctx.moveTo(e.x + r * 0.5, e.y); ctx.lineTo(e.x + r * 2, e.y - r * (0.6 + f)); ctx.lineTo(e.x + r * 1.6, e.y + r * 0.3); ctx.closePath();
+            ctx.moveTo(e.x - r * 0.5, e.y); ctx.lineTo(e.x - r * 2, e.y - r * (0.6 + f)); ctx.lineTo(e.x - r * 1.6, e.y + r * 0.3); ctx.closePath();
           } else {
             ctx.moveTo(e.x + e.r, e.y); ctx.arc(e.x, e.y, e.r, 0, TAU);
           }
         }
         ctx.fill(); ctx.stroke();
+        if (type === 'bloater') {
+          ctx.fillStyle = 'rgba(60,70,20,0.55)'; ctx.beginPath();
+          for (let i = 2; i < arr.length; i++) { const e = arr[i]; ctx.moveTo(e.x + e.r * 0.45, e.y + e.r * 0.15); ctx.arc(e.x, e.y + e.r * 0.15, e.r * 0.45, 0, TAU); }
+          ctx.fill();
+        }
         if (type === 'shield') {
           ctx.fillStyle = '#4b535e'; ctx.beginPath();
           for (let i = 2; i < arr.length; i++) { const e = arr[i]; ctx.rect(e.x - e.r * 1.1, e.y + e.r * 0.45, e.r * 2.2, e.r * 0.55); }
@@ -259,6 +274,10 @@
         const x = 120 + PAD_ORDER[idx] * 120, sk = SKILLS[k];
         let ready = 1;
         if (g.cd[k] !== undefined) ready = 1 - Math.max(0, Math.min(1, g.cd[k] / g.S[k].cd));
+        if (g.evolved(k)) {
+          ctx.strokeStyle = '#ffc23a'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(x, g.padY, 33, 0, TAU); ctx.stroke();
+        }
         ctx.fillStyle = sk.color; ctx.globalAlpha = 0.35 + 0.65 * ready;
         ctx.beginPath(); ctx.arc(x, g.padY, 25, 0, TAU); ctx.fill();
         ctx.globalAlpha = 1;

@@ -1,4 +1,4 @@
-// 数据表：技能、卡牌、怪物、难度。改平衡只改这里。
+// 数据表：技能、卡牌、品质、进化、怪物、难度、流派。改平衡只改这里。
 (function (root) {
   'use strict';
 
@@ -13,71 +13,113 @@
 
   function baseStats() {
     return {
-      gun:    { dmg: 30, interval: 0.34, burst: 1, spread: 1, pierce: 0, crit: 0.08, critMul: 2.2, split: 0, splitDmg: 0.5, speed: 1500 },
-      lance:  { dmg: 110, cd: 3.2, count: 1, stun: 0.6, width: 24 },
-      air:    { dmg: 70, cd: 6.5, bombs: 6, radius: 80, planes: 1 },
-      thermo: { dmg: 140, cd: 2.8, radius: 95, fireDps: 45, fireTime: 3, shells: 1 },
-      ice:    { dmg: 70, cd: 4.2, radius: 115, freeze: 1.2, count: 1 },
-      drone:  { dmg: 24, interval: 0.32, count: 1 },
+      gun:    { dmg: 30, interval: 0.34, burst: 1, spread: 1, pierce: 0, crit: 0.08, critMul: 2.2, split: 0, splitDmg: 0.5, speed: 1500, boom: false, elec: false },
+      lance:  { dmg: 110, cd: 3.2, count: 1, stun: 0.6, width: 24, evo: false },
+      air:    { dmg: 70, cd: 6.5, bombs: 6, radius: 80, planes: 1, evo: false },
+      thermo: { dmg: 140, cd: 2.8, radius: 95, fireDps: 45, fireTime: 3, shells: 1, evo: false },
+      ice:    { dmg: 70, cd: 4.2, radius: 115, freeze: 1.2, count: 1, evo: false },
+      drone:  { dmg: 24, interval: 0.32, count: 1, evo: false },
     };
   }
 
-  // rare = 紫卡（机制类，权重低）
+  // 品质：w = 出现权重，m = 数值倍率
+  const RARITY = [
+    { key: 'white',  name: '普通', color: '#d9d9d9', dark: '#6b6b6b', m: 1,   w: 55 },
+    { key: 'green',  name: '优秀', color: '#5cc75c', dark: '#2f7a2f', m: 1.3, w: 25 },
+    { key: 'blue',   name: '稀有', color: '#4a90ff', dark: '#2456a8', m: 1.6, w: 13 },
+    { key: 'purple', name: '史诗', color: '#a46cff', dark: '#5b2fa8', m: 2,   w: 4 },
+    { key: 'gold',   name: '传说', color: '#ffc23a', dark: '#a06a00', m: 3,   w: 1 },
+  ];
+  const GOLD = 4;
+
+  // 卡牌效果 eff：
+  //   mul  数值 ×(1 + v·m)          显示 +X%
+  //   div  数值 ÷(1 + v·m)          显示 -X%（间隔、冷却）
+  //   add  数值 + v（int: 金卡翻倍；否则 v·m）
+  //   flag 打开开关（进化）
+  //   fixed: true 不受品质倍率影响
+  // text 里 {0} {1} 依次替换成各条效果的显示值
+  // minR = 最低品质（机制卡至少蓝色）；mech = 机制卡（出现权重低）
+  const E = (path, op, v, extra) => Object.assign({ path, op, v }, extra);
   const CARDS = [
-    { id: 'gun_dmg',       skill: 'gun', name: '子弹伤害', desc: '枪械伤害 +35%',              max: 6, apply: s => { s.gun.dmg *= 1.35; } },
-    { id: 'gun_rate',      skill: 'gun', name: '射速提升', desc: '射击间隔 -18%',              max: 4, apply: s => { s.gun.interval *= 0.82; } },
-    { id: 'gun_burst',     skill: 'gun', name: '连发',     desc: '每轮多打 1 发',              max: 3, rare: true, apply: s => { s.gun.burst += 1; } },
-    { id: 'gun_spread',    skill: 'gun', name: '齐射',     desc: '每发并排多 2 颗子弹',        max: 2, rare: true, apply: s => { s.gun.spread += 2; } },
-    { id: 'gun_pierce',    skill: 'gun', name: '穿透',     desc: '子弹穿透 +1',                max: 3, apply: s => { s.gun.pierce += 1; } },
-    { id: 'gun_crit',      skill: 'gun', name: '暴击',     desc: '暴击率 +12%',                max: 3, apply: s => { s.gun.crit += 0.12; } },
-    { id: 'gun_split',     skill: 'gun', name: '分裂子弹', desc: '子弹命中怪物后释放 2 个次级子弹', max: 1, rare: true, apply: s => { s.gun.split = 2; } },
-    { id: 'gun_split_n',   skill: 'gun', name: '分裂四射', desc: '次级子弹 +2',                max: 1, rare: true, req: 'gun_split', apply: s => { s.gun.split += 2; } },
-    { id: 'gun_split_dmg', skill: 'gun', name: '分裂增伤', desc: '次级子弹伤害 +60%',          max: 2, req: 'gun_split', apply: s => { s.gun.splitDmg *= 1.6; } },
+    { id: 'gun_dmg',       skill: 'gun', name: '子弹伤害', text: '枪械伤害 {0}',      max: 6, eff: [E('gun.dmg', 'mul', 0.35)] },
+    { id: 'gun_rate',      skill: 'gun', name: '射速提升', text: '射击间隔 {0}',      max: 4, eff: [E('gun.interval', 'div', 0.22)] },
+    { id: 'gun_burst',     skill: 'gun', name: '连发',     text: '每轮多打 {0} 发',   max: 3, mech: true, minR: 2, eff: [E('gun.burst', 'add', 1, { int: true })] },
+    { id: 'gun_spread',    skill: 'gun', name: '齐射',     text: '每发并排多 {0} 颗', max: 2, mech: true, minR: 2, eff: [E('gun.spread', 'add', 2, { int: true })] },
+    { id: 'gun_pierce',    skill: 'gun', name: '穿透',     text: '子弹穿透 {0}',      max: 3, eff: [E('gun.pierce', 'add', 1, { int: true })] },
+    { id: 'gun_crit',      skill: 'gun', name: '暴击',     text: '暴击率 {0}',        max: 3, eff: [E('gun.crit', 'add', 0.12, { pct: true })] },
+    { id: 'gun_split',     skill: 'gun', name: '分裂子弹', text: '子弹命中后释放 {0} 个次级子弹', max: 1, mech: true, minR: 2, eff: [E('gun.split', 'add', 2, { int: true })] },
+    { id: 'gun_split_n',   skill: 'gun', name: '分裂四射', text: '次级子弹 {0}',      max: 1, mech: true, minR: 2, req: 'gun_split', eff: [E('gun.split', 'add', 2, { int: true })] },
+    { id: 'gun_split_dmg', skill: 'gun', name: '分裂增伤', text: '次级子弹伤害 {0}',  max: 2, req: 'gun_split', eff: [E('gun.splitDmg', 'mul', 0.6)] },
 
-    { id: 'lance_dmg',  skill: 'lance', name: '电磁增伤', desc: '电磁穿刺伤害 +45%', max: 5, apply: s => { s.lance.dmg *= 1.45; } },
-    { id: 'lance_n',    skill: 'lance', name: '电磁分流', desc: '电矛数量 +1',       max: 3, rare: true, apply: s => { s.lance.count += 1; } },
-    { id: 'lance_cd',   skill: 'lance', name: '电磁充能', desc: '冷却 -15%',         max: 3, apply: s => { s.lance.cd *= 0.85; } },
-    { id: 'lance_stun', skill: 'lance', name: '麻痹延长', desc: '麻痹时间 +0.4 秒',  max: 2, apply: s => { s.lance.stun += 0.4; } },
+    { id: 'lance_dmg',  skill: 'lance', name: '电磁增伤', text: '电磁穿刺伤害 {0}', max: 5, eff: [E('lance.dmg', 'mul', 0.45)] },
+    { id: 'lance_n',    skill: 'lance', name: '电磁分流', text: '电矛数量 {0}',     max: 3, mech: true, minR: 2, eff: [E('lance.count', 'add', 1, { int: true })] },
+    { id: 'lance_cd',   skill: 'lance', name: '电磁充能', text: '冷却 {0}',         max: 3, eff: [E('lance.cd', 'div', 0.18)] },
+    { id: 'lance_stun', skill: 'lance', name: '麻痹延长', text: '麻痹时间 {0}',     max: 2, eff: [E('lance.stun', 'add', 0.4, { unit: ' 秒' })] },
 
-    { id: 'air_dmg',   skill: 'air', name: '重磅炸弹', desc: '轰炸伤害 +45%', max: 5, apply: s => { s.air.dmg *= 1.45; } },
-    { id: 'air_bombs', skill: 'air', name: '密集投弹', desc: '炸弹数 +3',     max: 3, apply: s => { s.air.bombs += 3; } },
-    { id: 'air_cd',    skill: 'air', name: '快速出动', desc: '冷却 -15%',     max: 3, apply: s => { s.air.cd *= 0.85; } },
-    { id: 'air_plane', skill: 'air', name: '双机编队', desc: '每次出动 2 架', max: 1, rare: true, apply: s => { s.air.planes += 1; } },
+    { id: 'air_dmg',   skill: 'air', name: '重磅炸弹', text: '轰炸伤害 {0}',      max: 5, eff: [E('air.dmg', 'mul', 0.45)] },
+    { id: 'air_bombs', skill: 'air', name: '密集投弹', text: '炸弹数 {0}',        max: 3, eff: [E('air.bombs', 'add', 3, { int: true })] },
+    { id: 'air_cd',    skill: 'air', name: '快速出动', text: '冷却 {0}',          max: 3, eff: [E('air.cd', 'div', 0.18)] },
+    { id: 'air_plane', skill: 'air', name: '双机编队', text: '每次多出动 {0} 架', max: 1, mech: true, minR: 2, eff: [E('air.planes', 'add', 1, { int: true })] },
 
-    { id: 'th_dmg',  skill: 'thermo', name: '温压增伤', desc: '爆炸伤害 +45%',     max: 5, apply: s => { s.thermo.dmg *= 1.45; } },
-    { id: 'th_r',    skill: 'thermo', name: '爆炸扩散', desc: '爆炸范围 +20%',     max: 3, apply: s => { s.thermo.radius *= 1.2; } },
-    { id: 'th_fire', skill: 'thermo', name: '燃油强化', desc: '燃烧区伤害 +60%',   max: 3, apply: s => { s.thermo.fireDps *= 1.6; } },
-    { id: 'th_cd',   skill: 'thermo', name: '快速装填', desc: '冷却 -15%',         max: 3, apply: s => { s.thermo.cd *= 0.85; } },
-    { id: 'th_n',    skill: 'thermo', name: '温压连射', desc: '每次多发射 1 枚',   max: 2, rare: true, apply: s => { s.thermo.shells += 1; } },
+    { id: 'th_dmg',  skill: 'thermo', name: '温压增伤', text: '爆炸伤害 {0}',      max: 5, eff: [E('thermo.dmg', 'mul', 0.45)] },
+    { id: 'th_r',    skill: 'thermo', name: '爆炸扩散', text: '爆炸范围 {0}',      max: 3, eff: [E('thermo.radius', 'mul', 0.2)] },
+    { id: 'th_fire', skill: 'thermo', name: '燃油强化', text: '燃烧区伤害 {0}',    max: 3, eff: [E('thermo.fireDps', 'mul', 0.6)] },
+    { id: 'th_cd',   skill: 'thermo', name: '快速装填', text: '冷却 {0}',          max: 3, eff: [E('thermo.cd', 'div', 0.18)] },
+    { id: 'th_n',    skill: 'thermo', name: '温压连射', text: '每次多发射 {0} 枚', max: 2, mech: true, minR: 2, eff: [E('thermo.shells', 'add', 1, { int: true })] },
 
-    { id: 'ice_dmg',    skill: 'ice', name: '冰爆增伤', desc: '冰爆伤害 +45%',    max: 5, apply: s => { s.ice.dmg *= 1.45; } },
-    { id: 'ice_r',      skill: 'ice', name: '寒潮扩散', desc: '冰爆范围 +20%',    max: 3, apply: s => { s.ice.radius *= 1.2; } },
-    { id: 'ice_freeze', skill: 'ice', name: '深度冻结', desc: '冻结时间 +0.5 秒', max: 2, apply: s => { s.ice.freeze += 0.5; } },
-    { id: 'ice_cd',     skill: 'ice', name: '急速制冷', desc: '冷却 -15%',        max: 3, apply: s => { s.ice.cd *= 0.85; } },
-    { id: 'ice_n',      skill: 'ice', name: '多点冰爆', desc: '冰爆数量 +1',      max: 2, rare: true, apply: s => { s.ice.count += 1; } },
+    { id: 'ice_dmg',    skill: 'ice', name: '冰爆增伤', text: '冰爆伤害 {0}', max: 5, eff: [E('ice.dmg', 'mul', 0.45)] },
+    { id: 'ice_r',      skill: 'ice', name: '寒潮扩散', text: '冰爆范围 {0}', max: 3, eff: [E('ice.radius', 'mul', 0.2)] },
+    { id: 'ice_freeze', skill: 'ice', name: '深度冻结', text: '冻结时间 {0}', max: 2, eff: [E('ice.freeze', 'add', 0.5, { unit: ' 秒' })] },
+    { id: 'ice_cd',     skill: 'ice', name: '急速制冷', text: '冷却 {0}',     max: 3, eff: [E('ice.cd', 'div', 0.18)] },
+    { id: 'ice_n',      skill: 'ice', name: '多点冰爆', text: '冰爆数量 {0}', max: 2, mech: true, minR: 2, eff: [E('ice.count', 'add', 1, { int: true })] },
 
-    { id: 'drone_n',    skill: 'drone', name: '无人机群', desc: '无人机 +1',     max: 3, rare: true, apply: s => { s.drone.count += 1; } },
-    { id: 'drone_dmg',  skill: 'drone', name: '激光增幅', desc: '激光伤害 +45%', max: 5, apply: s => { s.drone.dmg *= 1.45; } },
-    { id: 'drone_rate', skill: 'drone', name: '高频激光', desc: '射击间隔 -18%', max: 3, apply: s => { s.drone.interval *= 0.82; } },
+    { id: 'drone_n',    skill: 'drone', name: '无人机群', text: '无人机 {0}',   max: 3, mech: true, minR: 2, eff: [E('drone.count', 'add', 1, { int: true })] },
+    { id: 'drone_dmg',  skill: 'drone', name: '激光增幅', text: '激光伤害 {0}', max: 5, eff: [E('drone.dmg', 'mul', 0.45)] },
+    { id: 'drone_rate', skill: 'drone', name: '高频激光', text: '射击间隔 {0}', max: 3, eff: [E('drone.interval', 'div', 0.22)] },
   ];
 
-  // 学习新技能的卡（枪开局就有）
+  // 进化卡：只出金色。need(g) = 出现条件；excl = 互斥的进化
+  const lv = (g, id) => g.cardLv[id] || 0;
+  const EVOS = [
+    { id: 'evo_boom',   skill: 'gun',    name: '爆炸子弹', text: '子弹命中后爆炸，范围伤害 50%（持盾僵尸不减伤）', excl: 'evo_elec',
+      need: g => lv(g, 'gun_dmg') >= 2 && lv(g, 'gun_rate') >= 1, eff: [E('gun.boom', 'flag')] },
+    { id: 'evo_elec',   skill: 'gun',    name: '电磁子弹', text: '子弹命中后电弧跳向 2 个敌人，60% 电伤并麻痹', excl: 'evo_boom',
+      need: g => g.has('lance') && lv(g, 'lance_dmg') >= 1 && lv(g, 'gun_dmg') >= 1, eff: [E('gun.elec', 'flag')] },
+    { id: 'evo_lance',  skill: 'lance',  name: '电磁风暴', text: '电矛 0.3 秒后再放一次，麻痹时间翻倍',
+      need: g => lv(g, 'lance_n') >= 1 && lv(g, 'lance_dmg') >= 2, eff: [E('lance.evo', 'flag')] },
+    { id: 'evo_air',    skill: 'air',    name: '地毯轰炸', text: '每架飞机投三排炸弹',
+      need: g => lv(g, 'air_bombs') >= 1 && lv(g, 'air_dmg') >= 1, eff: [E('air.evo', 'flag')] },
+    { id: 'evo_thermo', skill: 'thermo', name: '超爆弹',   text: '爆炸后再炸一次（范围 ×1.3），燃烧区伤害 +50%',
+      need: g => lv(g, 'th_dmg') >= 2 && lv(g, 'th_r') >= 1, eff: [E('thermo.evo', 'flag'), E('thermo.fireDps', 'mul', 0.5, { fixed: true })] },
+    { id: 'evo_ice',    skill: 'ice',    name: '碎冰',     text: '冻结中的僵尸受到所有伤害 +60%',
+      need: g => lv(g, 'ice_freeze') >= 1 && lv(g, 'ice_dmg') >= 1, eff: [E('ice.evo', 'flag')] },
+    { id: 'evo_drone',  skill: 'drone',  name: '激光弹射', text: '激光再弹射 2 个目标，每次 80% 伤害',
+      need: g => lv(g, 'drone_n') >= 1 && lv(g, 'drone_dmg') >= 1, eff: [E('drone.evo', 'flag')] },
+  ];
+  for (const e of EVOS) { e.evo = true; e.max = 1; e.minR = GOLD; }
+
+  // 学习新技能（枪开局就有）：品质越高，初始伤害越高
+  const LEARN = [];
   for (const k of Object.keys(SKILLS)) {
     if (k === 'gun') continue;
-    CARDS.push({ id: 'learn_' + k, skill: k, learn: true, name: SKILLS[k].name, desc: '学习' + SKILLS[k].name + '：' + SKILLS[k].desc, max: 1 });
+    LEARN.push({ id: 'learn_' + k, skill: k, learn: true, name: SKILLS[k].name, text: SKILLS[k].desc, max: 1 });
   }
 
   // 卡池抽空时的保底卡
   const FALLBACK = [
-    { id: 'repair', skill: null, name: '城墙修复', desc: '城墙回复 20% 血量', max: 999 },
-    { id: 'gold',   skill: null, name: '战地补给', desc: '金币 +40（受奖励倍率加成）', max: 999 },
+    { id: 'repair', skill: null, name: '城墙修复', text: '城墙回复 {0} 血量', max: 999, base: 0.2 },
+    { id: 'gold',   skill: null, name: '战地补给', text: '金币 +{0}',         max: 999, base: 40 },
   ];
 
-  // res: 受到该类型伤害的倍率。0 = 免疫
+  // 怪物。res: 受到该类型伤害的倍率，0 = 免疫。fly = 飞行（地面范围技能打不到）
+  // 伤害类型：ballistic 子弹 / electric 电 / explosive 爆炸 / fire 火焰爆炸 / burn 燃烧 / ice 冰 / energy 激光
   const ENEMIES = {
-    walker: { name: '行尸',     hp: 60,  speed: 52,  r: 18, xp: 1, coin: 1, atk: 18, atkCd: 1.0, color: '#6f8f55', res: {} },
-    runner: { name: '疾跑者',   hp: 34,  speed: 105, r: 13, xp: 1, coin: 1, atk: 10, atkCd: 0.7, color: '#c9a83a', res: { ice: 1.5 } },
-    shield: { name: '持盾僵尸', hp: 150, speed: 38,  r: 21, xp: 2, coin: 2, atk: 30, atkCd: 1.2, color: '#7d8794', res: { ballistic: 0.3, burn: 0, fire: 0.6, electric: 1.5 } },
+    walker:  { name: '行尸',     hp: 60,  speed: 52,  r: 18, xp: 1, coin: 1, atk: 18, atkCd: 1.0, color: '#6f8f55', res: {} },
+    runner:  { name: '疾跑者',   hp: 34,  speed: 105, r: 13, xp: 1, coin: 1, atk: 10, atkCd: 0.7, color: '#c9a83a', res: { ice: 1.5 } },
+    shield:  { name: '持盾僵尸', hp: 150, speed: 38,  r: 21, xp: 2, coin: 2, atk: 30, atkCd: 1.2, color: '#7d8794', res: { ballistic: 0.3, burn: 0, fire: 0.6, electric: 1.5 } },
+    flyer:   { name: '飞行尸',   hp: 40,  speed: 78,  r: 15, xp: 1, coin: 1, atk: 14, atkCd: 0.9, color: '#9b7ad1', fly: true, res: { explosive: 0, fire: 0, burn: 0, ballistic: 1.3 } },
+    bloater: { name: '肥尸',     hp: 280, speed: 30,  r: 27, xp: 3, coin: 3, atk: 40, atkCd: 1.4, color: '#8d9440', res: { fire: 1.6, burn: 1.6, ice: 0.5, ballistic: 0.8 } },
   };
 
   // 难度：1~10 档，或自定义倍率。奖励倍率由三项倍率算出来
@@ -85,7 +127,7 @@
     return Math.max(0.2, Math.pow(hp, 0.55) * Math.pow(count, 0.6) / Math.pow(wall, 0.4));
   }
   function presetDiff(level) {
-    const hp = 0.85 * Math.pow(1.2, level - 1);
+    const hp = 0.85 * Math.pow(1.24, level - 1);
     const count = 1 + 0.05 * (level - 1);
     const wall = 1;
     return { level, hp, count, wall, reward: rewardOf(hp, count, wall) };
@@ -94,7 +136,15 @@
     return { level: 0, hp, count, wall, reward: rewardOf(hp, count, wall) };
   }
 
-  const DATA = { SKILLS, CARDS, FALLBACK, ENEMIES, baseStats, presetDiff, customDiff, WAVES: 20 };
+  // 自动选卡的流派：偏好的技能
+  const BUILDS = {
+    balanced: { name: '均衡',   skills: [] },
+    gun:      { name: '枪械流', skills: ['gun', 'drone', 'lance'] },
+    boom:     { name: '爆炸流', skills: ['thermo', 'air', 'gun'] },
+    elem:     { name: '电冰流', skills: ['lance', 'ice', 'drone'] },
+  };
+
+  const DATA = { SKILLS, CARDS, EVOS, LEARN, FALLBACK, RARITY, GOLD, ENEMIES, BUILDS, baseStats, presetDiff, customDiff, WAVES: 20 };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   root.ZD_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

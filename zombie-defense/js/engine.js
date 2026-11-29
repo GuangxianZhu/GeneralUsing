@@ -2,7 +2,8 @@
 (function (root) {
   'use strict';
   const DATA = root.ZD_DATA || (typeof require !== 'undefined' ? require('./data.js') : null);
-  const { SKILLS, CARDS, FALLBACK, ENEMIES } = DATA;
+  const { CARDS, EVOS, LEARN, FALLBACK, RARITY, GOLD, ENEMIES, BUILDS } = DATA;
+  const ALL_CARDS = CARDS.concat(LEARN, EVOS);
 
   const W = 720;
   const CELL = 80;
@@ -37,6 +38,7 @@
       this.rand = mulberry32(opt.seed || ((Math.random() * 1e9) | 0));
       this.showNumbers = opt.showNumbers !== false;
       this.stress = !!opt.stress;
+      this.luck = opt.luck || 0;     // 幸运：提高蓝卡以上的出现概率（养成用）
       this.xpMult = 1 / this.diff.count;
       this.setHeight(opt.H || 1280);
 
@@ -49,11 +51,11 @@
       this.nums = new Array(MAX_NUMS);
       for (let i = 0; i < MAX_NUMS; i++) this.nums[i] = { t: 0, x: 0, y: 0, s: '', style: 0 };
       this.numIdx = 0;
-      this.fx = { lances: [], booms: [], fires: [], planes: [], lasers: [], shells: [], bombs: [], ices: [] };
+      this.fx = { lances: [], booms: [], fires: [], planes: [], lasers: [], shells: [], bombs: [], ices: [], echoes: [] };
       this.cd = { lance: 1, air: 2, thermo: 1, ice: 1.5 };
       this.gunT = 0; this.burstLeft = 0; this.burstT = 0;
       this.droneT = [0, 0, 0, 0]; this.droneA = 0;
-      this.level = 1; this.xp = 0; this.pendingPicks = 0; this.cards = null;
+      this.level = 1; this.xp = 0; this.pickQueue = []; this.cards = null;  // pickQueue: 每次待选卡的最低品质
       this.wallMax = Math.round(4300 * this.diff.wall); this.wallHp = this.wallMax;
       this.kills = 0; this.coins = 0; this.time = 0;
       this.state = 'run';   // run | choose | win | lose
@@ -84,6 +86,7 @@
     }
 
     need() { return 4 + 3 * this.level; }
+    get pendingPicks() { return this.pickQueue.length; }
 
     // ---------- 波次 ----------
     waveHp(w) { return 1 + 0.15 * (w - 1) + 0.008 * (w - 1) * (w - 1); }
@@ -92,18 +95,20 @@
       this.wave = w; this.waveT = 0;
       const n = Math.round((6 + 2.6 * w + 0.09 * w * w) * this.diff.count * CROWD);
       const list = [];
-      const shieldP = w >= 5 ? (w >= 8 ? 0.25 : 0.15) : 0;
-      const runP = w >= 3 ? 0.25 : 0;
+      const mix = [
+        ['shield', w >= 5 ? (w >= 8 ? 0.22 : 0.15) : 0],
+        ['runner', w >= 3 ? 0.22 : 0],
+        ['flyer', w >= 6 ? 0.12 : 0],
+        ['bloater', w >= 9 ? 0.1 : 0],
+      ];
       for (let i = 0; i < n; i++) {
-        const r = this.rand();
-        let type = 'walker';
-        if (r < shieldP) type = 'shield';
-        else if (r < shieldP + runP) type = 'runner';
+        let r = this.rand(), type = 'walker';
+        for (const [t, p] of mix) { if (r < p) { type = t; break; } r -= p; }
         list.push({ t: (i / n) * SPAWN_SPAN + this.rand() * 0.8, type, elite: false, boss: false });
       }
-      const types = ['walker', 'runner', 'shield'];
+      const types = w >= 10 ? ['walker', 'runner', 'shield', 'bloater'] : ['walker', 'runner', 'shield'];
       if (w % 5 === 0 && w < DATA.WAVES) {
-        for (let k = 0; k < w / 5; k++) list.push({ t: 4 + k * 1.5, type: types[(this.rand() * 3) | 0], elite: true, boss: false });
+        for (let k = 0; k < w / 5; k++) list.push({ t: 4 + k * 1.5, type: types[(this.rand() * types.length) | 0], elite: true, boss: false });
       }
       if (w === DATA.WAVES) {
         list.push({ t: 3, type: 'shield', elite: true, boss: true });
@@ -131,7 +136,7 @@
         coin: d.coin * (boss ? 60 : elite ? 15 : 1) / cd,
         atk: d.atk * (boss ? 8 : elite ? 3 : 1) / cd,
         atkCd: d.atkCd, atkT: 0.3,
-        stunT: 0, frozenT: 0, slowT: 0, alive: true,
+        stunT: 0, frozenT: 0, slowT: 0, alive: true, fly: !!d.fly,
       };
       return e;
     }
@@ -146,7 +151,8 @@
       this.wave = 12;
       this.owned = ['gun', 'lance', 'thermo', 'ice', 'drone'];
       const lv = ['gun_dmg', 'gun_rate', 'gun_burst', 'gun_split', 'gun_split_n', 'gun_spread', 'lance_n', 'lance_n', 'th_n', 'drone_n', 'drone_n', 'ice_n'];
-      for (const id of lv) { const c = CARDS.find(c => c.id === id); c.apply(this.S); this.cardLv[id] = (this.cardLv[id] || 0) + 1; }
+      for (const id of lv) { const c = CARDS.find(c => c.id === id); this.applyDef(c, 1); this.cardLv[id] = (this.cardLv[id] || 0) + 1; }
+      this.S.gun.boom = true; this.S.thermo.evo = true;
       this.spawnList = []; this.spawnIdx = 0;
     }
 
@@ -182,7 +188,7 @@
       this.updateNums(dt);
 
       // 升级
-      while (this.xp >= this.need()) { this.xp -= this.need(); this.level++; this.pendingPicks++; }
+      while (this.xp >= this.need()) { this.xp -= this.need(); this.level++; this.pickQueue.push(0); }
 
       // 胜负与波次
       if (this.wallHp <= 0) { this.wallHp = 0; this.state = 'lose'; return; }
@@ -197,8 +203,8 @@
         }
       }
 
-      if (this.pendingPicks > 0) {
-        this.cards = this.rollCards();
+      if (this.pickQueue.length) {
+        this.cards = this.rollCards(this.pickQueue[0]);
         this.state = 'choose';
       }
     }
@@ -278,14 +284,14 @@
     }
 
     // 随机挑一个偏前排的目标（三选一取最靠前）
-    pickTarget() {
+    pickTarget(ground) {
       const E = this.enemies;
       if (!E.length) return null;
       let best = null;
       for (let k = 0; k < 3; k++) {
         for (let tries = 0; tries < 4; tries++) {
           const e = E[(this.rand() * E.length) | 0];
-          if (e.alive && e.y > this.targetY) { if (!best || e.y > best.y) best = e; break; }
+          if (e.alive && e.y > this.targetY && !(ground && e.fly)) { if (!best || e.y > best.y) best = e; break; }
         }
       }
       return best || (this.front && this.front.alive ? this.front : null);
@@ -297,6 +303,7 @@
       const res = e.def.res[type];
       if (res !== undefined) d *= res;
       if (d <= 0) return;
+      if (e.frozenT > 0 && this.S.ice.evo) d *= 1.6;
       e.hp -= d;
       this.dmgBySkill[src] = (this.dmgBySkill[src] || 0) + d;
       if (this.showNumbers) this.addNum(e.x + (this.rand() - 0.5) * e.r, e.y - e.r * 0.5, d, crit ? 1 : (type === 'burn' ? 2 : 0));
@@ -308,7 +315,7 @@
       this.kills++;
       if (!this.stress) this.xp += e.xp * this.xpMult;
       this.coins += e.coin * this.diff.reward;
-      if (e.elite) this.pendingPicks += e.boss ? 2 : 1;
+      if (e.boss) this.pickQueue.push(3, 3); else if (e.elite) this.pickQueue.push(2);
       if (e.elite) this.fx.booms.push({ x: e.x, y: e.y, r: e.r * 2.2, t: 0, T: 0.5, c: '#ffd27a' });
     }
 
@@ -388,7 +395,26 @@
           this.bullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg: b.dmg * g.splitDmg, pierce: 0, primary: false, split: true, hits: [e.uid], dead: false });
         }
       }
+      if (b.primary && g.boom) {
+        this.query(e.x, e.y, 55, o => this.damage(o, b.dmg * 0.5, 'explosive', false, 'boombullet'));
+        if (this.fx.booms.length < 60) this.fx.booms.push({ x: e.x, y: e.y, r: 55, t: 0, T: 0.22, c: '#ffb15a' });
+      }
+      if (b.primary && g.elec) this.chain(e, 2, 170, b.dmg * 0.6, 'electric', 'elecbullet', '#8cc8ff', 0.25);
       if (b.pierce > 0) b.pierce--; else b.dead = true;
+    }
+
+    // 从 e 跳向最近的 n 个其它敌人
+    chain(e, n, range, dmg, type, src, color, stun) {
+      const near = [];
+      this.query(e.x, e.y, range, o => { if (o !== e) near.push(o); });
+      if (!near.length) return;
+      near.sort((a, b) => ((a.x - e.x) ** 2 + (a.y - e.y) ** 2) - ((b.x - e.x) ** 2 + (b.y - e.y) ** 2));
+      for (let i = 0; i < Math.min(n, near.length); i++) {
+        const o = near[i];
+        this.damage(o, dmg, type, false, src);
+        if (stun) o.stunT = Math.max(o.stunT, stun);
+        if (this.fx.lasers.length < 120) this.fx.lasers.push({ x1: e.x, y1: e.y, x2: o.x, y2: o.y, t: 0, T: 0.15, c: color });
+      }
     }
 
     // ---------- 其它技能 ----------
@@ -404,21 +430,27 @@
         const ox = this.padX('lance'), oy = this.padY - 20;
         for (let i = 0; i < S.lance.count; i++) {
           const t = i === 0 ? this.front : this.pickTarget();
-          if (t) this.fireLance(ox, oy, t);
+          if (t) {
+            this.fireLance(ox, oy, t.x, t.y);
+            if (S.lance.evo) this.fx.echoes.push({ ox, oy, tx: t.x, ty: t.y, delay: 0.3 });
+          }
         }
       }
 
       if (this.has('air') && this.cd.air <= 0 && anyone) {
         this.cd.air = S.air.cd;
+        const rows = S.air.evo ? [-95, 0, 95] : [0];
         for (let p = 0; p < S.air.planes; p++) {
-          const t = this.pickTarget();
+          const t = this.pickTarget(true);
           if (!t) break;
           const y = Math.min(t.y, this.wallY - 40), dir = p % 2 === 0 ? 1 : -1;
           this.fx.planes.push({ y, dir, t: 0, T: 1.1 });
-          for (let i = 0; i < S.air.bombs; i++) {
-            const x = 40 + (i + 0.5) * ((W - 80) / S.air.bombs);
-            const delay = 0.15 + (dir > 0 ? x : W - x) / W * 0.8;
-            this.fx.bombs.push({ x, y: y + (this.rand() - 0.5) * 40, delay, dmg: S.air.dmg, r: S.air.radius });
+          for (const dy of rows) {
+            for (let i = 0; i < S.air.bombs; i++) {
+              const x = 40 + (i + 0.5) * ((W - 80) / S.air.bombs);
+              const delay = 0.15 + (dir > 0 ? x : W - x) / W * 0.8;
+              this.fx.bombs.push({ x, y: Math.min(this.wallY - 20, y + dy + (this.rand() - 0.5) * 40), delay, dmg: S.air.dmg, r: S.air.radius, type: 'explosive', src: 'air', c: '#ffb15a' });
+            }
           }
         }
       }
@@ -427,7 +459,7 @@
         this.cd.thermo = S.thermo.cd;
         const ox = this.padX('thermo'), oy = this.padY - 20;
         for (let i = 0; i < S.thermo.shells; i++) {
-          const t = this.pickTarget();
+          const t = this.pickTarget(true);
           if (t) this.fx.shells.push({ sx: ox, sy: oy, tx: t.x, ty: t.y, t: -i * 0.12, T: 0.45 });
         }
       }
@@ -435,7 +467,7 @@
       if (this.has('ice') && this.cd.ice <= 0 && anyone) {
         this.cd.ice = S.ice.cd;
         for (let i = 0; i < S.ice.count; i++) {
-          const t = this.pickTarget();
+          const t = this.pickTarget(true);
           if (!t) break;
           const x = t.x, y = t.y, r = S.ice.radius;
           this.query(x, y, r, e => {
@@ -458,7 +490,8 @@
           const t = this.pickTarget();
           if (!t) continue;
           this.damage(t, S.drone.dmg, 'energy', false, 'drone');
-          this.fx.lasers.push({ x1: p.x, y1: p.y, x2: t.x, y2: t.y, t: 0, T: 0.12 });
+          this.fx.lasers.push({ x1: p.x, y1: p.y, x2: t.x, y2: t.y, t: 0, T: 0.12, c: '#c8ff7a' });
+          if (S.drone.evo) this.chain(t, 2, 220, S.drone.dmg * 0.8, 'energy', 'drone', '#c8ff7a', 0);
         }
       }
     }
@@ -468,9 +501,10 @@
       return { x: this.heroX + Math.cos(a) * 90, y: this.heroY - 50 + Math.sin(a) * 28 };
     }
 
-    fireLance(ox, oy, t) {
+    fireLance(ox, oy, tx, ty) {
       const S = this.S.lance;
-      let dx = t.x - ox, dy = t.y - oy;
+      const stun = S.stun * (S.evo ? 2 : 1);
+      let dx = tx - ox, dy = ty - oy;
       const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
       for (const e of this.enemies) {
         if (!e.alive) continue;
@@ -478,7 +512,7 @@
         if (vx * dx + vy * dy < 0) continue;
         if (Math.abs(vx * dy - vy * dx) < S.width + e.r) {
           this.damage(e, S.dmg, 'electric', false, 'lance');
-          e.stunT = Math.max(e.stunT, S.stun);
+          e.stunT = Math.max(e.stunT, stun);
         }
       }
       // 预先算好闪电折线
@@ -499,14 +533,15 @@
           this.query(s.tx, s.ty, S.thermo.radius, e => this.damage(e, S.thermo.dmg, 'fire', false, 'thermo'));
           F.booms.push({ x: s.tx, y: s.ty, r: S.thermo.radius, t: 0, T: 0.4, c: '#ff8a3a' });
           F.fires.push({ x: s.tx, y: s.ty, r: S.thermo.radius * 0.85, t: S.thermo.fireTime, T: S.thermo.fireTime, tick: 0, dps: S.thermo.fireDps });
+          if (S.thermo.evo) F.bombs.push({ x: s.tx, y: s.ty, delay: 0.35, dmg: S.thermo.dmg, r: S.thermo.radius * 1.3, type: 'fire', src: 'thermo', c: '#ff5a2a' });
         }
       }
       for (const b of F.bombs) {
         b.delay -= dt;
         if (b.delay <= 0 && !b.done) {
           b.done = true;
-          this.query(b.x, b.y, b.r, e => this.damage(e, b.dmg, 'explosive', false, 'air'));
-          F.booms.push({ x: b.x, y: b.y, r: b.r, t: 0, T: 0.35, c: '#ffb15a' });
+          this.query(b.x, b.y, b.r, e => this.damage(e, b.dmg, b.type, false, b.src));
+          F.booms.push({ x: b.x, y: b.y, r: b.r, t: 0, T: 0.35, c: b.c });
         }
       }
       for (const f of F.fires) {
@@ -516,6 +551,11 @@
           this.query(f.x, f.y, f.r, e => this.damage(e, f.dps * 0.25, 'burn', false, 'thermo'));
         }
       }
+      for (const l of F.echoes) {
+        l.delay -= dt;
+        if (l.delay <= 0 && !l.done) { l.done = true; this.fireLance(l.ox, l.oy, l.tx, l.ty); }
+      }
+      F.echoes = F.echoes.filter(l => !l.done);
       for (const p of F.planes) p.t += dt;
       for (const a of [F.lances, F.booms, F.lasers, F.ices]) for (const o of a) o.t += dt;
 
@@ -536,49 +576,103 @@
       if (c.learn) return !this.has(c.skill) && this.owned.length < 5;
       if (!this.has(c.skill)) return false;
       if (c.req && !this.cardLv[c.req]) return false;
+      if (c.evo) return !(c.excl && this.cardLv[c.excl]) && c.need(this);
       return true;
     }
 
-    rollCards() {
-      const pool = CARDS.filter(c => this.cardAvailable(c));
+    rollRarity(min) {
+      let total = 0;
+      const w = RARITY.map((r, i) => { const v = i < min ? 0 : r.w * (i >= 2 ? 1 + this.luck : 1); total += v; return v; });
+      let r = this.rand() * total, i = 0;
+      while (i < w.length - 1 && r >= w[i]) { r -= w[i]; i++; }
+      return i;
+    }
+
+    fmtEff(e, m) {
+      const mm = e.fixed ? 1 : m;
+      if (e.op === 'mul') return '+' + Math.round(e.v * mm * 100) + '%';
+      if (e.op === 'div') return '-' + Math.round((1 - 1 / (1 + e.v * mm)) * 100) + '%';
+      if (e.op === 'add') {
+        const a = e.int ? e.v * (mm >= 3 ? 2 : 1) : e.v * mm;
+        if (e.pct) return '+' + Math.round(a * 100) + '%';
+        return '+' + (e.int ? a : String(+a.toFixed(1))) + (e.unit || '');
+      }
+      return '';
+    }
+
+    applyEff(e, m) {
+      const [k, f] = e.path.split('.'), o = this.S[k], mm = e.fixed ? 1 : m;
+      if (e.op === 'mul') o[f] *= 1 + e.v * mm;
+      else if (e.op === 'div') o[f] /= 1 + e.v * mm;
+      else if (e.op === 'add') o[f] += e.int ? e.v * (mm >= 3 ? 2 : 1) : e.v * mm;
+      else if (e.op === 'flag') o[f] = true;
+    }
+    applyDef(def, m) { for (const e of def.eff) this.applyEff(e, m); }
+
+    makeCard(def, rar) {
+      const m = RARITY[rar].m;
+      let text = def.text;
+      if (def.learn) { if (rar > 0) text += `（初始伤害 ×${m}）`; }
+      else if (def.eff) text = text.replace(/\{(\d)\}/g, (_, i) => this.fmtEff(def.eff[+i], m)).replace(/(多|释放) \+/g, '$1 ');
+      else if (def.id === 'repair') text = text.replace('{0}', Math.round(def.base * m * 100) + '%');
+      else if (def.id === 'gold') text = text.replace('{0}', Math.round(def.base * m * this.diff.reward));
+      return { def, id: def.id, name: def.name, skill: def.skill, learn: !!def.learn, evo: !!def.evo, mech: !!def.mech, rar, m, text };
+    }
+
+    rollCards(minR) {
+      minR = minR || 0;
+      const pool = ALL_CARDS.filter(c => this.cardAvailable(c));
       const out = [];
       while (out.length < 3 && pool.length) {
         let total = 0;
-        const w = pool.map(c => { const v = c.learn ? 1.4 : c.rare ? 0.55 : 1; total += v; return v; });
+        const w = pool.map(c => { const v = c.learn ? 1.4 : c.evo ? 0.9 : c.mech ? 0.55 : 1; total += v; return v; });
         let r = this.rand() * total, i = 0;
         while (i < pool.length - 1 && r > w[i]) { r -= w[i]; i++; }
-        out.push(pool[i]); pool.splice(i, 1);
+        const def = pool[i]; pool.splice(i, 1);
+        out.push(this.makeCard(def, def.evo ? GOLD : this.rollRarity(Math.max(def.minR || 0, minR))));
       }
-      for (const f of FALLBACK) if (out.length < 3) out.push(f);
+      for (const f of FALLBACK) if (out.length < 3) out.push(this.makeCard(f, this.rollRarity(minR)));
       return out;
     }
 
     pick(card) {
       if (this.state !== 'choose') return;
-      if (card.learn) {
-        this.owned.push(card.skill);
-        if (this.cd[card.skill] !== undefined) this.cd[card.skill] = 0.3;
-      } else if (card.id === 'repair') {
-        this.wallHp = Math.min(this.wallMax, this.wallHp + this.wallMax * 0.2);
-      } else if (card.id === 'gold') {
-        this.coins += 40 * this.diff.reward;
+      const d = card.def;
+      if (d.learn) {
+        this.owned.push(d.skill);
+        this.S[d.skill].dmg *= card.m;
+        if (this.cd[d.skill] !== undefined) this.cd[d.skill] = 0.3;
+      } else if (d.id === 'repair') {
+        this.wallHp = Math.min(this.wallMax, this.wallHp + this.wallMax * d.base * card.m);
+      } else if (d.id === 'gold') {
+        this.coins += d.base * card.m * this.diff.reward;
       } else {
-        card.apply(this.S);
+        this.applyDef(d, card.m);
       }
-      this.cardLv[card.id] = (this.cardLv[card.id] || 0) + 1;
-      this.pendingPicks--;
-      if (this.pendingPicks > 0) this.cards = this.rollCards();
+      this.cardLv[d.id] = (this.cardLv[d.id] || 0) + 1;
+      this.pickQueue.shift();
+      if (this.pickQueue.length) this.cards = this.rollCards(this.pickQueue[0]);
       else { this.cards = null; this.state = 'run'; }
     }
 
-    // 自动选卡：先补满技能位，再拿紫卡，城墙危险时修墙
-    autoPickIndex(cards) {
+    evolved(k) {
+      const S = this.S[k];
+      return k === 'gun' ? (S.boom || S.elec) : !!S.evo;
+    }
+
+    // 自动选卡：进化卡最优先；按流派补技能位、加强流派技能；品质越高越想要；城墙危险时修墙
+    autoPickIndex(cards, build) {
+      const set = (BUILDS[build] || BUILDS.balanced).skills;
+      const missing = set.filter(k => !this.has(k)).length;  // 流派技能还没学齐时，不学别的
       let best = 0, bs = -1e9;
       cards.forEach((c, i) => {
-        let s = this.rand() * 1.2;
-        if (c.learn) s += this.owned.length < 5 ? 3 : 0;
-        if (c.rare) s += 2;
-        if (/dmg/.test(c.id)) s += 1.2;
+        let s = this.rand() + c.rar * 1.3;
+        const inBuild = set.length > 0 && set.indexOf(c.skill) >= 0;
+        if (c.evo) s += 8 + (inBuild ? 2 : 0);
+        if (c.learn) s += this.owned.length < 5 ? (inBuild ? 4 : (missing > 0 ? 0.3 : 2.5)) : 0;
+        else if (inBuild) s += 1.5;
+        if (c.mech) s += 1;
+        if (/dmg/.test(c.id)) s += 0.8;
         if (c.id === 'repair') s += this.wallHp < this.wallMax * 0.45 ? 6 : -1;
         if (c.id === 'gold') s -= 1;
         if (s > bs) { bs = s; best = i; }
@@ -591,7 +685,7 @@
       return {
         v: 1, diff: this.diff, S: this.S, cardLv: this.cardLv, owned: this.owned,
         wave: this.wave, waveT: this.waveT, spawnList: this.spawnList.slice(this.spawnIdx),
-        level: this.level, xp: this.xp, pendingPicks: this.pendingPicks + (this.state === 'choose' ? 0 : 0),
+        level: this.level, xp: this.xp, pickQueue: this.pickQueue,
         wallHp: this.wallHp, wallMax: this.wallMax, kills: this.kills, coins: this.coins, time: this.time,
         cd: this.cd, dmgBySkill: this.dmgBySkill,
         enemies: this.enemies.filter(e => e.alive).map(e => [e.type, e.elite ? 1 : 0, e.boss ? 1 : 0, Math.round(e.x), Math.round(e.y), e.hp, e.maxHp]),
@@ -602,17 +696,21 @@
       const g = new Game(Object.assign({}, opt, { diff: data.diff }));
       Object.assign(g, {
         S: data.S, cardLv: data.cardLv, owned: data.owned, wave: data.wave, waveT: data.waveT,
-        spawnList: data.spawnList, spawnIdx: 0, level: data.level, xp: data.xp, pendingPicks: data.pendingPicks,
+        spawnList: data.spawnList, spawnIdx: 0, level: data.level, xp: data.xp,
+        pickQueue: data.pickQueue || new Array(data.pendingPicks || 0).fill(0),
         wallHp: data.wallHp, wallMax: data.wallMax, kills: data.kills, coins: data.coins, time: data.time,
         cd: data.cd, dmgBySkill: data.dmgBySkill || {},
       });
+      // 旧存档缺的新字段用默认值补上
+      const base = DATA.baseStats();
+      for (const k in base) g.S[k] = Object.assign(base[k], g.S[k]);
       g.enemies = data.enemies.map(a => {
         const e = g.makeEnemy(a[0], !!a[1], !!a[2]);
         e.x = a[3]; e.y = Math.min(a[4], g.wallY - e.r * 0.6); e.hp = a[5]; e.maxHp = a[6];
         return e;
       });
       g.state = 'run';
-      if (g.pendingPicks > 0) { g.cards = g.rollCards(); g.state = 'choose'; }
+      if (g.pickQueue.length) { g.cards = g.rollCards(g.pickQueue[0]); g.state = 'choose'; }
       return g;
     }
   }

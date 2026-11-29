@@ -50,6 +50,16 @@ with sync_playwright() as p:
     print('saved wave', saved, 'resumed wave', resumed)
     assert saved == resumed
 
+    # 实时跑 2 秒看后期画面（飞行尸、肥尸）
+    pg.wait_for_timeout(2500)
+    pg.screenshot(path=str(OUT / '2b_resumed.png'))
+
+    # 金卡选卡界面
+    pg.evaluate("window.__zd.settings.auto = false; window.__zd.game.pickQueue.push(4)")
+    pg.wait_for_selector('#cards.show', timeout=10000); pg.wait_for_timeout(300)
+    pg.screenshot(path=str(OUT / '2c_gold.png'))
+    pg.evaluate("window.__zd.settings.auto = true")
+
     # 跑完整局
     pg.evaluate("""() => { const g = window.__zd.game;
         let n = 0; while (g.state!=='win' && g.state!=='lose' && n < 30*900) { if (g.state==='choose') g.pick(g.cards[g.autoPickIndex(g.cards)]); else g.update(1/30); n++; } }""")

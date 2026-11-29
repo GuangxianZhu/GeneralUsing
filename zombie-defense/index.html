@@ -57,8 +57,16 @@
   .card .desc { font-size: 14px; font-weight: 700; text-align: center; padding: 0 8px; line-height: 1.45; }
   .card .lv { margin-top: auto; padding: 8px; font-size: 12px; color: #6b5333; }
   .card .tag { position: absolute; top: -12px; left: -8px; background: #57b33e; color: #fff; font-size: 13px; font-weight: 900; padding: 2px 8px; border-radius: 6px; transform: rotate(-10deg); }
-  .card.rare { border-color: #7a4bc4; } .card.rare .name { background: #7a4bc4; }
-  .card.chosen { transform: scale(1.06); box-shadow: 0 0 0 4px #ffd34a; }
+  .card .rar { font-weight: 900; }
+  .card.gold { animation: goldGlow 1.2s ease-in-out infinite alternate; }
+  @keyframes goldGlow { from { box-shadow: 0 0 6px 1px rgba(255,194,58,0.5); } to { box-shadow: 0 0 22px 6px rgba(255,194,58,0.95); } }
+  .card .tag.evo { background: #e0a100; }
+  .card.chosen { transform: scale(1.06); outline: 4px solid #fff; }
+  select { font: inherit; font-size: 16px; background: #15171a; color: #eee; border: 1px solid #3a3f46; border-radius: 8px; padding: 8px 10px; }
+  #devPanel { position: fixed; left: 6px; top: 70px; z-index: 6; display: none; flex-direction: column; gap: 4px; background: rgba(0,0,0,0.7); border-radius: 8px; padding: 6px; font-size: 12px; max-width: 46vw; }
+  #devPanel.show { display: flex; }
+  #devPanel button { margin: 0; padding: 6px; font-size: 12px; }
+  #devDps { white-space: pre; font-family: monospace; color: #9f9; }
   #autoBar { height: 4px; background: #333; margin-top: 10px; border-radius: 2px; overflow: hidden; }
   #autoBar div { height: 100%; width: 0; background: #ffd34a; }
   /* 结算 */
@@ -78,6 +86,14 @@
   <div id="btnPause">暂停</div>
 </div>
 
+<div id="devPanel">
+  <div id="devDps"></div>
+  <button id="devWave">跳到下一波</button>
+  <button id="devPick">+1 次选卡</button>
+  <button id="devGold">+1 次金卡选卡</button>
+  <button id="devGod">城墙无敌：关</button>
+</div>
+
 <!-- 主菜单 -->
 <div id="menu" class="overlay show">
   <div class="panel">
@@ -93,6 +109,7 @@
     </div>
     <div class="mult" id="multInfo"></div>
 
+    <div class="row"><span>自动选卡流派</span><select id="optBuild"></select></div>
     <div class="sw">
       <label><input type="checkbox" id="optAuto">自动选卡</label>
       <label><input type="checkbox" id="optSpeed">2 倍速</label>

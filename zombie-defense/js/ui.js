@@ -1,7 +1,7 @@
 // 菜单、选卡、暂停、存档、主循环
 (function () {
   'use strict';
-  const DATA = window.ZD_DATA, { Game } = window.ZD_ENGINE, { SKILLS } = DATA;
+  const DATA = window.ZD_DATA, { Game } = window.ZD_ENGINE, { SKILLS, RARITY, BUILDS } = DATA;
   const $ = id => document.getElementById(id);
 
   const KEY_SET = 'zd_settings_v1', KEY_META = 'zd_meta_v1', KEY_RUN = 'zd_run_v1';
@@ -9,9 +9,11 @@
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 存储满或被禁用 */ } };
   const del = k => { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } };
 
-  const settings = Object.assign({ diff: 3, custom: false, cHp: 100, cCount: 100, cWall: 100, auto: true, speed2: false, nums: true, fps: false }, load(KEY_SET, {}));
+  const settings = Object.assign({ diff: 3, custom: false, cHp: 100, cCount: 100, cWall: 100, auto: true, speed2: false, nums: true, fps: false, build: 'balanced' }, load(KEY_SET, {}));
   const meta = Object.assign({ coins: 0, best: 0, runs: 0, wins: 0 }, load(KEY_META, {}));
   const stressMode = /[?&]stress=1/.test(location.search);
+  const devMode = /[?&]dev=1/.test(location.search);
+  $('optBuild').innerHTML = Object.entries(BUILDS).map(([k, b]) => `<option value="${k}">${b.name}${b.skills.length ? '（' + b.skills.map(s => SKILLS[s].short).join('') + '）' : ''}</option>`).join('');
 
   const canvas = $('cv');
   const renderer = window.ZD_RENDER.createRenderer(canvas);
@@ -38,6 +40,7 @@
     $('multInfo').innerHTML = `怪物血量 <b>×${d.hp.toFixed(2)}</b> · 数量 <b>×${d.count.toFixed(2)}</b> · 城墙 <b>×${d.wall.toFixed(2)}</b><br>金币奖励 <b>×${d.reward.toFixed(2)}</b>`;
     $('optAuto').checked = settings.auto; $('optSpeed').checked = settings.speed2;
     $('optNums').checked = settings.nums; $('optFps').checked = settings.fps;
+    $('optBuild').value = BUILDS[settings.build] ? settings.build : 'balanced';
     const run = load(KEY_RUN, null);
     $('btnResume').style.display = run ? 'block' : 'none';
     if (run) $('btnResume').textContent = `继续上局（第 ${run.wave} 波 · ${run.diff.level ? '难度 ' + run.diff.level : '自定义'}）`;
@@ -54,6 +57,7 @@
   $('optSpeed').onchange = e => { settings.speed2 = e.target.checked; refreshMenu(); };
   $('optNums').onchange = e => { settings.nums = e.target.checked; refreshMenu(); };
   $('optFps').onchange = e => { settings.fps = e.target.checked; refreshMenu(); };
+  $('optBuild').onchange = e => { settings.build = e.target.value; refreshMenu(); };
 
   function show(id, on) { $(id).classList.toggle('show', on); }
 
@@ -63,6 +67,27 @@
     game.setHeight(view.H);
     show('menu', false); show('end', false); show('pause', false); show('cards', false);
     show('hudBtns', true); refreshHudBtns();
+    show('devPanel', devMode);
+  }
+
+  // ---------- 开发面板（网址加 ?dev=1） ----------
+  let devGod = false, devLast = {}, devT = 0;
+  $('devWave').onclick = () => { if (game && game.wave < DATA.WAVES) { game.enemies.forEach(e => { e.alive = false; }); game.startWave(game.wave + 1); } };
+  $('devPick').onclick = () => { if (game) game.pickQueue.push(0); };
+  $('devGold').onclick = () => { if (game) game.pickQueue.push(DATA.GOLD); };
+  $('devGod').onclick = () => { devGod = !devGod; $('devGod').textContent = '城墙无敌：' + (devGod ? '开' : '关'); };
+  function devTick(dt) {
+    if (!devMode || !game) return;
+    if (devGod) game.wallHp = game.wallMax;
+    devT += dt;
+    if (devT < 1) return;
+    const lines = [];
+    for (const k in game.dmgBySkill) {
+      const d = (game.dmgBySkill[k] - (devLast[k] || 0)) / devT;
+      lines.push(k.padEnd(10) + ' ' + Math.round(d));
+    }
+    devLast = Object.assign({}, game.dmgBySkill); devT = 0;
+    $('devDps').textContent = 'DPS\n' + lines.join('\n') + '\n怪 ' + game.enemies.length;
   }
 
   $('btnStart').onclick = () => { del(KEY_RUN); enterGame(new Game({ diff: currentDiff(), H: view.H, showNumbers: settings.nums })); };
@@ -97,10 +122,13 @@
 
   // ---------- 选卡 ----------
   function cardLevelText(c) {
-    if (c.learn) return '新技能';
-    if (!c.skill) return '';
+    const R = RARITY[c.rar];
+    const rar = `<span class="rar" style="color:${R.dark}">${R.name}</span>`;
+    if (c.evo) return rar + ' · 进化';
+    if (c.learn) return rar + ' · 新技能';
+    if (!c.skill) return rar;
     const lv = game.cardLv[c.id] || 0;
-    return `${lv} / ${c.max}`;
+    return `${rar} · ${lv} / ${c.def.max}`;
   }
 
   function showCards() {
@@ -109,11 +137,13 @@
     game.cards.forEach((c, i) => {
       const sk = c.skill ? SKILLS[c.skill] : null;
       const d = document.createElement('div');
-      d.className = 'card' + (c.rare ? ' rare' : '');
-      d.innerHTML = `${c.learn ? '<div class="tag">新</div>' : ''}
-        <div class="name">${c.name}</div>
-        <div class="icon" style="background:${sk ? sk.color : (c.id === 'repair' ? '#7fd17f' : '#ffd34a')}">${sk ? sk.short : (c.id === 'repair' ? '修' : '金')}</div>
-        <div class="desc">${c.desc}</div>
+      const R = RARITY[c.rar];
+      d.className = 'card' + (c.rar === DATA.GOLD ? ' gold' : '');
+      d.style.borderColor = R.color;
+      d.innerHTML = `${c.learn ? '<div class="tag">新</div>' : c.evo ? '<div class="tag evo">进化</div>' : ''}
+        <div class="name" style="background:${R.dark}">${c.name}</div>
+        <div class="icon" style="background:${sk ? sk.color : (c.id === 'repair' ? '#7fd17f' : '#ffd34a')};${c.evo ? 'border-color:#ffc23a;border-width:5px' : ''}">${sk ? sk.short : (c.id === 'repair' ? '修' : '金')}</div>
+        <div class="desc">${c.text}</div>
         <div class="lv">${cardLevelText(c)}</div>`;
       d.onclick = () => choose(i);
       row.appendChild(d);
@@ -130,7 +160,7 @@
     requestAnimationFrame(() => { bar.style.transition = 'width 1.8s linear'; bar.style.width = '100%'; });
     autoTimer = setTimeout(() => {
       if (!cardsShown || !settings.auto || paused) return;
-      choose(game.autoPickIndex(game.cards));
+      choose(game.autoPickIndex(game.cards, settings.build));
     }, 1850);
   }
 
@@ -153,7 +183,7 @@
   // ---------- 结算 ----------
   function endRun() {
     ended = true; clearTimeout(autoTimer);
-    show('cards', false); show('hudBtns', false);
+    show('cards', false); show('hudBtns', false); show('devPanel', false);
     const win = game.state === 'win';
     if (!game.stress) {
       del(KEY_RUN);
@@ -171,8 +201,8 @@
       ['金币', '+' + Math.floor(game.coins)],
     ];
     $('endKv').innerHTML = kv.map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('');
-    const names = { gun: '枪械', split: '分裂子弹', lance: '电磁穿刺', air: '空投轰炸', thermo: '温压弹', ice: '冰爆', drone: '无人机' };
-    const cols = { gun: SKILLS.gun.color, split: '#ff9d3c', lance: SKILLS.lance.color, air: SKILLS.air.color, thermo: SKILLS.thermo.color, ice: SKILLS.ice.color, drone: SKILLS.drone.color };
+    const names = { gun: '枪械', split: '分裂子弹', boombullet: '爆炸子弹', elecbullet: '电磁子弹', lance: '电磁穿刺', air: '空投轰炸', thermo: '温压弹', ice: '冰爆', drone: '无人机' };
+    const cols = { gun: SKILLS.gun.color, split: '#ff9d3c', boombullet: '#ffb15a', elecbullet: '#8cc8ff', lance: SKILLS.lance.color, air: SKILLS.air.color, thermo: SKILLS.thermo.color, ice: SKILLS.ice.color, drone: SKILLS.drone.color };
     const tot = Object.values(game.dmgBySkill).reduce((a, b) => a + b, 0) || 1;
     $('endBars').innerHTML = Object.entries(game.dmgBySkill).sort((a, b) => b[1] - a[1]).map(([k, v]) => {
       const p = v / tot * 100;
@@ -207,11 +237,12 @@
       }
       if (game.state === 'choose' && !cardsShown && !paused) showCards();
       if ((game.state === 'win' || game.state === 'lose') && !ended) endRun();
+      devTick(raw);
       renderer.draw(game, { fps: (settings.fps || game.stress) ? fps : 0 });
       saveT += raw;
       if (saveT > 3) { saveT = 0; if (!paused) saveRun(); }
     } else {
-      if (idleGame.state === 'choose') idleGame.pick(idleGame.cards[idleGame.autoPickIndex(idleGame.cards)]);
+      if (idleGame.state === 'choose') idleGame.pick(idleGame.cards[idleGame.autoPickIndex(idleGame.cards, 'balanced')]);
       idleGame.update(dt);
       renderer.draw(idleGame, null);
     }
