@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const { SKILLS } = root.ZD_DATA;
-  const { PAD_ORDER, W } = root.ZD_ENGINE;
+  const { W } = root.ZD_ENGINE;
   const TAU = Math.PI * 2;
 
   // 数字图集：把 0-9 . K M 预先画好，伤害数字用 drawImage 拼，比 fillText 快很多
@@ -40,7 +40,7 @@
       buildAtlas(20, '#ffb066', '#2a1405'),   // 燃烧
     ];
     let view = { H: 1280, scale: 1, ox: 0, oy: 0, dpr: 1 };
-    let bg = null;
+    let bg = null, bgKey = '';
 
     function resize() {
       const cw = window.innerWidth, ch = window.innerHeight;
@@ -50,18 +50,27 @@
       canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
       canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
       view = { H, scale, ox: (cw - W * scale) / 2, oy: (ch - H * scale) / 2, dpr };
-      bg = buildBackground(H);
+      bgKey = '';
       return view;
     }
 
-    function buildBackground(H) {
+    function buildBackground(H, terrain, road) {
       const c = document.createElement('canvas');
       c.width = W; c.height = H;
       const x = c.getContext('2d');
-      x.fillStyle = '#3a3d37'; x.fillRect(0, 0, W, H);
-      // 路面：中间沥青，两侧草地
-      x.fillStyle = '#2f3530'; x.fillRect(0, 0, 90, H); x.fillRect(W - 90, 0, 90, H);
-      x.fillStyle = '#44473f'; x.fillRect(90, 0, W - 180, H);
+      const snow = terrain === 'snow', bridge = terrain === 'bridge';
+      x.fillStyle = snow ? '#c9cfd3' : '#3a3d37'; x.fillRect(0, 0, W, H);
+      // 路面：中间沥青，两侧草地 / 雪地 / 河水
+      if (bridge) {
+        x.fillStyle = '#26404c'; x.fillRect(0, 0, W, H);
+        x.fillStyle = '#4b4e48'; x.fillRect(road[0] - 20, 0, road[1] - road[0] + 40, H);
+        x.fillStyle = '#7b7f78';
+        x.fillRect(road[0] - 26, 0, 8, H); x.fillRect(road[1] + 18, 0, 8, H);
+        for (let y = 0; y < H; y += 60) { x.fillRect(road[0] - 30, y, 16, 10); x.fillRect(road[1] + 14, y, 16, 10); }
+      } else {
+        x.fillStyle = snow ? '#e4e8ea' : '#2f3530'; x.fillRect(0, 0, 90, H); x.fillRect(W - 90, 0, 90, H);
+        x.fillStyle = snow ? '#9da3a6' : '#44473f'; x.fillRect(90, 0, W - 180, H);
+      }
       // 随机斑块，固定种子
       let s = 7;
       const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -70,7 +79,7 @@
         x.beginPath(); x.arc(rnd() * W, rnd() * H, 4 + rnd() * 22, 0, TAU); x.fill();
       }
       for (let i = 0; i < 40; i++) {
-        x.fillStyle = 'rgba(40,70,40,0.5)';
+        x.fillStyle = bridge ? 'rgba(120,170,190,0.18)' : snow ? 'rgba(255,255,255,0.6)' : 'rgba(40,70,40,0.5)';
         x.beginPath(); x.arc(rnd() < 0.5 ? rnd() * 80 : W - rnd() * 80, rnd() * H, 10 + rnd() * 26, 0, TAU); x.fill();
       }
       x.strokeStyle = 'rgba(220,210,170,0.18)'; x.lineWidth = 6; x.setLineDash([40, 50]);
@@ -103,8 +112,15 @@
       ctx.setTransform(v.scale * v.dpr, 0, 0, v.scale * v.dpr, (v.ox + sx) * v.dpr, (v.oy + sy) * v.dpr);
       ctx.save();
       ctx.beginPath(); ctx.rect(0, 0, W, v.H); ctx.clip();
+      const key = v.H + g.terrain;
+      if (key !== bgKey) { bg = buildBackground(v.H, g.terrain, g.T.road); bgKey = key; }
       ctx.drawImage(bg, 0, 0);
       const F = g.fx;
+      // 地雷
+      for (const m of g.mines) {
+        ctx.fillStyle = '#3a3a3a'; ctx.beginPath(); ctx.arc(m.x, m.y, 12, 0, TAU); ctx.fill();
+        ctx.fillStyle = (g.time * 3 | 0) % 2 ? '#ff3b2f' : '#7a1d18'; ctx.beginPath(); ctx.arc(m.x, m.y, 5, 0, TAU); ctx.fill();
+      }
 
       // 燃烧区
       for (const f of F.fires) {
@@ -181,6 +197,7 @@
         ctx.restore();
       }
 
+      drawWeather(g);
       drawWall(g);
 
       // 伤害数字
@@ -189,6 +206,33 @@
 
       ctx.restore();
       if (info !== null) drawHud(g, info);
+    }
+
+    function drawWeather(g) {
+      const t = g.terrain;
+      if (t === 'fog') {
+        const gr = ctx.createLinearGradient(0, 0, 0, g.targetY + 80);
+        gr.addColorStop(0, 'rgba(200,205,210,0.85)'); gr.addColorStop(1, 'rgba(200,205,210,0)');
+        ctx.fillStyle = gr; ctx.fillRect(0, 0, W, g.targetY + 80);
+      } else if (t === 'night') {
+        const gr = ctx.createLinearGradient(0, 0, 0, g.wallY);
+        gr.addColorStop(0, 'rgba(4,8,24,0.78)'); gr.addColorStop(Math.max(0, Math.min(1, g.targetY / g.wallY)), 'rgba(4,8,24,0.55)'); gr.addColorStop(1, 'rgba(4,8,24,0.15)');
+        ctx.fillStyle = gr; ctx.fillRect(0, 0, W, g.wallY);
+      } else if (t === 'rain') {
+        ctx.fillStyle = 'rgba(20,30,45,0.25)'; ctx.fillRect(0, 0, W, g.wallY);
+        ctx.strokeStyle = 'rgba(170,190,220,0.45)'; ctx.lineWidth = 2; ctx.beginPath();
+        for (let i = 0; i < 70; i++) {
+          const x = (i * 97 + g.time * 120) % W, y = (i * 173 + g.time * 900) % g.wallY;
+          ctx.moveTo(x, y); ctx.lineTo(x - 6, y + 26);
+        }
+        ctx.stroke();
+      } else if (t === 'snow') {
+        ctx.fillStyle = 'rgba(255,255,255,0.8)';
+        for (let i = 0; i < 60; i++) {
+          const x = (i * 131 + Math.sin(g.time + i) * 20) % W, y = (i * 211 + g.time * 60) % g.wallY;
+          ctx.fillRect(x, y, 4, 4);
+        }
+      }
     }
 
     function polyline(p) {
@@ -265,13 +309,21 @@
       // 墙后
       ctx.fillStyle = '#2b2f33'; ctx.fillRect(0, y + 84, W, H - y - 84);
       // 技能位
-      for (let i = 0; i < 5; i++) {
-        const x = 120 + i * 120;
+      for (let i = 0; i < g.maxSlots; i++) {
+        const x = g.slotX(i);
         ctx.fillStyle = '#2d3238'; ctx.beginPath(); ctx.arc(x, g.padY, 30, 0, TAU); ctx.fill();
         ctx.strokeStyle = '#8b939b'; ctx.lineWidth = 3; ctx.stroke();
       }
-      g.owned.forEach((k, idx) => {
-        const x = 120 + PAD_ORDER[idx] * 120, sk = SKILLS[k];
+      // 墙上炮塔
+      for (let i = 0; i < g.B.turrets; i++) {
+        const x = g.turretX(i), y = g.wallY + 8;
+        ctx.fillStyle = '#3b4148'; ctx.fillRect(x - 14, y - 12, 28, 24);
+        ctx.strokeStyle = '#c9cdd2'; ctx.lineWidth = 6;
+        const a = g.front ? Math.atan2(g.front.y - y, g.front.x - x) : -Math.PI / 2;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * 26, y + Math.sin(a) * 26); ctx.stroke();
+      }
+      g.owned.forEach((k) => {
+        const x = g.padX(k), sk = SKILLS[k];
         let ready = 1;
         if (g.cd[k] !== undefined) ready = 1 - Math.max(0, Math.min(1, g.cd[k] / g.S[k].cd));
         if (g.evolved(k)) {
@@ -315,7 +367,7 @@
       ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 0, W, 92);
       ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
       ctx.fillStyle = '#fff'; ctx.font = '700 30px sans-serif';
-      ctx.fillText(g.stress ? '压测模式' : `第 ${g.wave} / ${root.ZD_DATA.WAVES} 波`, 250, 30);
+      ctx.fillText(g.stress ? '压测模式' : `第 ${g.wave} / ${g.waves} 波`, 250, 30);
       const m = Math.floor(g.time / 60), s = Math.floor(g.time % 60);
       ctx.font = '500 20px sans-serif'; ctx.fillStyle = '#ccc'; ctx.textAlign = 'left';
       ctx.fillText(`${m}:${String(s).padStart(2, '0')}`, 20, 30);

@@ -2,14 +2,14 @@
 (function (root) {
   'use strict';
   const DATA = root.ZD_DATA || (typeof require !== 'undefined' ? require('./data.js') : null);
-  const { CARDS, EVOS, LEARN, FALLBACK, RARITY, GOLD, ENEMIES, BUILDS } = DATA;
+  const { CARDS, EVOS, LEARN, FALLBACK, RARITY, GOLD, ENEMIES, BUILDS, TERRAIN } = DATA;
   const ALL_CARDS = CARDS.concat(LEARN, EVOS);
 
   const W = 720;
   const CELL = 80;
   const TOP_PAD = 240;          // 网格向上多留的空间（僵尸从屏幕外刷出来）
   const MAX_NUMS = 180;         // 同时显示的伤害数字上限
-  const PAD_ORDER = [2, 1, 3, 0, 4]; // 技能位顺序：枪在正中
+  const PAD_ORDER = { 5: [2, 1, 3, 0, 4], 6: [2, 3, 1, 4, 0, 5] }; // 技能位顺序：枪在中间
   const WAVE_LEN = 14;          // 每波最长秒数
   const SPAWN_SPAN = 10;        // 每波在多少秒内刷完
   const CROWD = 2.5;            // 小怪数量倍数（血量、经验、金币、攻击同比例除掉，总量不变，画面更多怪）
@@ -38,11 +38,26 @@
       this.rand = mulberry32(opt.seed || ((Math.random() * 1e9) | 0));
       this.showNumbers = opt.showNumbers !== false;
       this.stress = !!opt.stress;
-      this.luck = opt.luck || 0;     // 幸运：提高蓝卡以上的出现概率（养成用）
-      this.xpMult = 1 / this.diff.count;
+      this.opt = { diff: this.diff, B: opt.B, waves: opt.waves, terrain: opt.terrain, special: opt.special, startSkill: opt.startSkill, ctx: opt.ctx };
+      this.ctx = opt.ctx || null;    // 界面用：这局是哪个据点
+      this.B = Object.assign(DATA.defaultBonus(), opt.B || {});
+      this.waves = opt.waves || DATA.WAVES;
+      this.terrain = TERRAIN[opt.terrain] ? opt.terrain : 'plain';
+      const T = TERRAIN[this.terrain];
+      this.T = { range: T.range || 1, speed: T.speed || 1, el: T.el || {}, road: T.road || [40, W - 40], freeze: T.freeze || 0 };
+      this.special = opt.special || null;
+      this.luck = (opt.luck || 0) + this.B.luck;   // 幸运：提高蓝卡以上的出现概率
+      this.maxSlots = this.B.slots;
+      this.rerolls = this.B.rerolls;
+      this.xpMult = this.B.xp / this.diff.count * (this.waves < DATA.WAVES ? 1.5 : 1);
       this.setHeight(opt.H || 1280);
 
       this.S = DATA.baseStats();
+      for (const e of this.B.skillEff) this.applyEff(e, 1);
+      this.S.gun.crit += this.B.crit;
+      this.S.ice.freeze += this.T.freeze;
+      this.mines = []; this.turretT = 0;
+      this.elitesKilled = 0; this.bossKilled = 0;
       this.cardLv = {};
       this.owned = ['gun'];
       this.uid = 1;
@@ -56,13 +71,17 @@
       this.gunT = 0; this.burstLeft = 0; this.burstT = 0;
       this.droneT = [0, 0, 0, 0]; this.droneA = 0;
       this.level = 1; this.xp = 0; this.pickQueue = []; this.cards = null;  // pickQueue: 每次待选卡的最低品质
-      this.wallMax = Math.round(4300 * this.diff.wall); this.wallHp = this.wallMax;
+      this.wallMax = Math.round(4300 * this.diff.wall * this.B.wall); this.wallHp = this.wallMax;
       this.kills = 0; this.coins = 0; this.time = 0;
       this.state = 'run';   // run | choose | win | lose
       this.shake = 0;
       this.dmgBySkill = {};
       this.front = null;
 
+      if (opt.startSkill && this.B.startSkill && DATA.SKILLS[opt.startSkill] && opt.startSkill !== 'gun') {
+        this.owned.push(opt.startSkill);
+        this.cardLv['learn_' + opt.startSkill] = 1;
+      }
       if (this.stress) this.setupStress();
       else this.startWave(1);
     }
@@ -73,17 +92,21 @@
       this.heroX = W / 2;
       this.heroY = H - 140;
       this.padY = this.wallY + 42;
-      this.targetY = Math.max(90, this.wallY - RANGE);
+      this.targetY = Math.max(90, this.wallY - RANGE * (this.T ? this.T.range : 1));
       this.cols = Math.ceil(W / CELL);
       this.rows = Math.ceil((H + TOP_PAD) / CELL);
       this.grid = [];
       for (let i = 0; i < this.cols * this.rows; i++) this.grid.push([]);
     }
 
+    // 第 i 个技能位（按格子从左到右）的 x
+    slotX(i) { return (W / this.maxSlots) * (i + 0.5); }
     padX(skill) {
       const i = this.owned.indexOf(skill);
-      return 120 + PAD_ORDER[i] * 120;
+      return this.slotX(PAD_ORDER[this.maxSlots][i]);
     }
+    // 炮塔放在技能位之间的空隙里
+    turretX(i) { const n = this.maxSlots, k = [1, n - 1, 2, n - 2][i]; return (W / n) * k; }
 
     need() { return 4 + 3 * this.level; }
     get pendingPicks() { return this.pickQueue.length; }
@@ -91,47 +114,70 @@
     // ---------- 波次 ----------
     waveHp(w) { return 1 + 0.15 * (w - 1) + 0.008 * (w - 1) * (w - 1); }
 
+    // 10 波的据点按 20 波的节奏压缩：第 w 波相当于第 ew 波
+    ew(w) { return w * DATA.WAVES / this.waves; }
+
     startWave(w) {
       this.wave = w; this.waveT = 0;
-      const n = Math.round((6 + 2.6 * w + 0.09 * w * w) * this.diff.count * CROWD);
+      const ew = this.ew(w);
+      const n = Math.round((6 + 2.6 * ew + 0.09 * ew * ew) * this.diff.count * CROWD);
       const list = [];
       const mix = [
-        ['shield', w >= 5 ? (w >= 8 ? 0.22 : 0.15) : 0],
-        ['runner', w >= 3 ? 0.22 : 0],
-        ['flyer', w >= 6 ? 0.12 : 0],
-        ['bloater', w >= 9 ? 0.1 : 0],
+        ['shield', ew >= 5 ? (ew >= 8 ? 0.22 : 0.15) : 0],
+        ['runner', ew >= 3 ? 0.22 : 0],
+        ['flyer', ew >= 6 ? 0.12 : 0],
+        ['bloater', ew >= 9 ? 0.1 : 0],
       ];
       for (let i = 0; i < n; i++) {
         let r = this.rand(), type = 'walker';
         for (const [t, p] of mix) { if (r < p) { type = t; break; } r -= p; }
         list.push({ t: (i / n) * SPAWN_SPAN + this.rand() * 0.8, type, elite: false, boss: false });
       }
-      const types = w >= 10 ? ['walker', 'runner', 'shield', 'bloater'] : ['walker', 'runner', 'shield'];
-      if (w % 5 === 0 && w < DATA.WAVES) {
-        for (let k = 0; k < w / 5; k++) list.push({ t: 4 + k * 1.5, type: types[(this.rand() * types.length) | 0], elite: true, boss: false });
+      const types = ew >= 10 ? ['walker', 'runner', 'shield', 'bloater'] : ['walker', 'runner', 'shield'];
+      const eliteAt = this.waves / 4;   // 20 波：5/10/15 波；10 波：5 波和最后一波
+      const last = w === this.waves;
+      if ((this.waves >= 20 && w % 5 === 0 && !last) || (this.waves < 20 && (w === Math.round(this.waves / 2) || last))) {
+        const k = this.waves >= 20 ? w / eliteAt : (last ? 2 : 1);
+        for (let i = 0; i < k; i++) list.push({ t: 4 + i * 1.5, type: types[(this.rand() * types.length) | 0], elite: true, boss: false });
       }
-      if (w === DATA.WAVES) {
+      // 区域特色怪：疯狗成群
+      if (this.special === 'dog' && w >= 2) {
+        const packs = 1 + Math.floor(ew / 6);
+        for (let p = 0; p < packs; p++) {
+          const t = 1 + this.rand() * (SPAWN_SPAN - 1), x = this.T.road[0] + 30 + this.rand() * (this.T.road[1] - this.T.road[0] - 60);
+          const size = 4 + ((this.rand() * 3) | 0);
+          for (let i = 0; i < size; i++) list.push({ t: t + i * 0.08, type: 'dog', elite: false, boss: false, x: x + (this.rand() - 0.5) * 60 });
+        }
+      }
+      if (last && this.waves >= 20) {
         list.push({ t: 3, type: 'shield', elite: true, boss: true });
         list.push({ t: 6, type: 'walker', elite: true, boss: false });
         list.push({ t: 7, type: 'runner', elite: true, boss: false });
       }
       list.sort((a, b) => a.t - b.t);
       this.spawnList = list; this.spawnIdx = 0;
+      // 地雷：每波开局在墙前铺一排
+      this.mines = [];
+      for (let i = 0; i < this.B.mines; i++) {
+        const [L, R] = this.T.road;
+        this.mines.push({ x: L + (i + 0.5) * (R - L) / this.B.mines, y: this.wallY - 120 - this.rand() * 60 });
+      }
     }
 
-    makeEnemy(type, elite, boss) {
+    makeEnemy(type, elite, boss, x) {
       const d = ENEMIES[type];
-      const w = this.wave || 1;
+      const w = this.ew(this.wave || 1);
       // 难度血量倍率在前 8 波逐步生效，前期先让你升起级来
       const dHp = 1 + (this.diff.hp - 1) * Math.min(1, w / 8);
       const hpMul = this.waveHp(w) * dHp * (boss ? 70 : elite ? 14 : 1);
       const cd = boss || elite ? 1 : CROWD;
       const e = {
         uid: this.uid++, type, def: d, elite, boss,
-        x: 40 + this.rand() * (W - 80), y: -30 - this.rand() * 50,
+        x: x !== undefined ? Math.max(this.T.road[0], Math.min(this.T.road[1], x)) : this.T.road[0] + this.rand() * (this.T.road[1] - this.T.road[0]),
+        y: -30 - this.rand() * 50,
         hp: d.hp * hpMul / cd, maxHp: d.hp * hpMul / cd,
         r: d.r * (boss ? 2.6 : elite ? 1.7 : 1),
-        speed: d.speed * (boss ? 0.5 : elite ? 0.75 : 1) * (0.9 + this.rand() * 0.2),
+        speed: d.speed * (boss ? 0.5 : elite ? 0.75 : 1) * (0.9 + this.rand() * 0.2) * this.T.speed,
         xp: d.xp * (boss ? 40 : elite ? 12 : 1) / cd,
         coin: d.coin * (boss ? 60 : elite ? 15 : 1) / cd,
         atk: d.atk * (boss ? 8 : elite ? 3 : 1) / cd,
@@ -141,8 +187,8 @@
       return e;
     }
 
-    spawn(type, elite, boss) {
-      const e = this.makeEnemy(type, elite, boss);
+    spawn(type, elite, boss, x) {
+      const e = this.makeEnemy(type, elite, boss, x);
       this.enemies.push(e);
       return e;
     }
@@ -167,21 +213,24 @@
         let alive = 0;
         for (const e of this.enemies) if (e.alive) alive++;
         for (let i = alive; i < 300; i++) {
-          const e = this.spawn(['walker', 'runner', 'shield'][(this.rand() * 3) | 0], false, false);
+          const e = this.spawn(['walker', 'runner', 'shield', 'flyer', 'bloater'][(this.rand() * 5) | 0], false, false);
           e.y = -100 + this.rand() * this.wallY * 0.75;
         }
       } else {
         const L = this.spawnList;
         while (this.spawnIdx < L.length && L[this.spawnIdx].t <= this.waveT) {
           const s = L[this.spawnIdx++];
-          this.spawn(s.type, s.elite, s.boss);
+          this.spawn(s.type, s.elite, s.boss, s.x);
         }
       }
 
       this.updateEnemies(dt);
+      if (this.B.regen > 0) this.wallHp = Math.min(this.wallMax, this.wallHp + this.wallMax * this.B.regen * dt);
       this.buildGrid();
       this.findFront();
+      this.updateMines();
       this.updateGun(dt);
+      this.updateTurrets(dt);
       this.updateSkills(dt);
       this.updateBullets(dt);
       this.updateFx(dt);
@@ -196,7 +245,7 @@
         let alive = 0;
         for (const e of this.enemies) if (e.alive) alive++;
         const spawnDone = this.spawnIdx >= this.spawnList.length;
-        if (this.wave >= DATA.WAVES) {
+        if (this.wave >= this.waves) {
           if (spawnDone && alive === 0) { this.state = 'win'; return; }
         } else if (this.waveT >= WAVE_LEN || (spawnDone && alive === 0 && this.waveT > 2)) {
           this.startWave(this.wave + 1);
@@ -230,7 +279,7 @@
           e.atkT -= dt;
           if (e.atkT <= 0) {
             e.atkT = e.atkCd;
-            if (!this.stress) { this.wallHp -= e.atk; this.shake = Math.min(8, this.shake + (e.boss ? 8 : 2)); }
+            if (!this.stress) { this.wallHp -= e.atk * this.B.armor; this.shake = Math.min(8, this.shake + (e.boss ? 8 : 2)); }
           }
         }
       }
@@ -302,6 +351,7 @@
       if (!e.alive) return;
       const res = e.def.res[type];
       if (res !== undefined) d *= res;
+      d *= this.B.dmg * (this.B.el[type] || 1) * (this.T.el[type] || 1) * (this.B.vs[e.type] || 1);
       if (d <= 0) return;
       if (e.frozenT > 0 && this.S.ice.evo) d *= 1.6;
       e.hp -= d;
@@ -314,8 +364,8 @@
       e.alive = false;
       this.kills++;
       if (!this.stress) this.xp += e.xp * this.xpMult;
-      this.coins += e.coin * this.diff.reward;
-      if (e.boss) this.pickQueue.push(3, 3); else if (e.elite) this.pickQueue.push(2);
+      this.coins += e.coin * this.diff.reward * this.B.coin;
+      if (e.boss) { this.pickQueue.push(3, 3); this.bossKilled++; } else if (e.elite) { this.pickQueue.push(2); this.elitesKilled++; }
       if (e.elite) this.fx.booms.push({ x: e.x, y: e.y, r: e.r * 2.2, t: 0, T: 0.5, c: '#ffd27a' });
     }
 
@@ -385,7 +435,7 @@
 
     bulletHit(b, e, g) {
       const crit = this.rand() < g.crit;
-      this.damage(e, b.dmg * (crit ? g.critMul : 1), 'ballistic', crit, b.primary ? 'gun' : 'split');
+      this.damage(e, b.dmg * (crit ? g.critMul : 1), 'ballistic', crit, b.src || (b.primary ? 'gun' : 'split'));
       b.hits.push(e.uid);
       if (b.primary && g.split > 0 && !b.split) {
         b.split = true;
@@ -414,6 +464,36 @@
         this.damage(o, dmg, type, false, src);
         if (stun) o.stunT = Math.max(o.stunT, stun);
         if (this.fx.lasers.length < 120) this.fx.lasers.push({ x1: e.x, y1: e.y, x2: o.x, y2: o.y, t: 0, T: 0.15, c: color });
+      }
+    }
+
+    // ---------- 地雷、炮塔 ----------
+    updateMines() {
+      if (!this.mines.length) return;
+      for (const m of this.mines) {
+        if (m.done) continue;
+        let hit = false;
+        this.query(m.x, m.y, 18, e => { if (!e.fly) hit = true; });
+        if (!hit) continue;
+        m.done = true;
+        const dmg = 150 * this.waveHp(this.ew(this.wave)) * this.diff.hp;
+        this.query(m.x, m.y, 95, e => this.damage(e, dmg, 'explosive', false, 'mine'));
+        this.fx.booms.push({ x: m.x, y: m.y, r: 95, t: 0, T: 0.4, c: '#ff9a3a' });
+      }
+      this.mines = this.mines.filter(m => !m.done);
+    }
+
+    updateTurrets(dt) {
+      if (!this.B.turrets || !this.front) return;
+      this.turretT -= dt;
+      if (this.turretT > 0) return;
+      this.turretT = 0.45;
+      const g = this.S.gun;
+      for (let i = 0; i < this.B.turrets; i++) {
+        const t = this.pickTarget();
+        if (!t) break;
+        const ox = this.turretX(i), oy = this.wallY + 8, a = Math.atan2(t.y - oy, t.x - ox);
+        this.bullets.push({ x: ox, y: oy, vx: Math.cos(a) * g.speed, vy: Math.sin(a) * g.speed, dmg: g.dmg * 0.6, pierce: 0, primary: false, split: true, hits: [], dead: false, src: 'turret' });
       }
     }
 
@@ -573,7 +653,7 @@
     cardAvailable(c) {
       const lv = this.cardLv[c.id] || 0;
       if (lv >= c.max) return false;
-      if (c.learn) return !this.has(c.skill) && this.owned.length < 5;
+      if (c.learn) return !this.has(c.skill) && this.owned.length < this.maxSlots;
       if (!this.has(c.skill)) return false;
       if (c.req && !this.cardLv[c.req]) return false;
       if (c.evo) return !(c.excl && this.cardLv[c.excl]) && c.need(this);
@@ -613,7 +693,7 @@
       const m = RARITY[rar].m;
       let text = def.text;
       if (def.learn) { if (rar > 0) text += `（初始伤害 ×${m}）`; }
-      else if (def.eff) text = text.replace(/\{(\d)\}/g, (_, i) => this.fmtEff(def.eff[+i], m)).replace(/(多|释放) \+/g, '$1 ');
+      else if (def.eff) text = text.replace(/\{(\d)\}/g, (_, i) => this.fmtEff(def.eff[+i], m)).replace(/(多\S* |释放 )\+/g, '$1');
       else if (def.id === 'repair') text = text.replace('{0}', Math.round(def.base * m * 100) + '%');
       else if (def.id === 'gold') text = text.replace('{0}', Math.round(def.base * m * this.diff.reward));
       return { def, id: def.id, name: def.name, skill: def.skill, learn: !!def.learn, evo: !!def.evo, mech: !!def.mech, rar, m, text };
@@ -655,6 +735,13 @@
       else { this.cards = null; this.state = 'run'; }
     }
 
+    reroll() {
+      if (this.state !== 'choose' || this.rerolls <= 0) return false;
+      this.rerolls--;
+      this.cards = this.rollCards(this.pickQueue[0]);
+      return true;
+    }
+
     evolved(k) {
       const S = this.S[k];
       return k === 'gun' ? (S.boom || S.elec) : !!S.evo;
@@ -669,7 +756,7 @@
         let s = this.rand() + c.rar * 1.3;
         const inBuild = set.length > 0 && set.indexOf(c.skill) >= 0;
         if (c.evo) s += 8 + (inBuild ? 2 : 0);
-        if (c.learn) s += this.owned.length < 5 ? (inBuild ? 4 : (missing > 0 ? 0.3 : 2.5)) : 0;
+        if (c.learn) s += this.owned.length < this.maxSlots ? (inBuild ? 4 : (missing > 0 ? 0.3 : 2.5)) : 0;
         else if (inBuild) s += 1.5;
         if (c.mech) s += 1;
         if (/dmg/.test(c.id)) s += 0.8;
@@ -683,7 +770,8 @@
     // ---------- 存档 ----------
     serialize() {
       return {
-        v: 1, diff: this.diff, S: this.S, cardLv: this.cardLv, owned: this.owned,
+        v: 2, opt: this.opt, rerolls: this.rerolls, elitesKilled: this.elitesKilled, bossKilled: this.bossKilled,
+        diff: this.diff, S: this.S, cardLv: this.cardLv, owned: this.owned,
         wave: this.wave, waveT: this.waveT, spawnList: this.spawnList.slice(this.spawnIdx),
         level: this.level, xp: this.xp, pickQueue: this.pickQueue,
         wallHp: this.wallHp, wallMax: this.wallMax, kills: this.kills, coins: this.coins, time: this.time,
@@ -693,13 +781,15 @@
     }
 
     static restore(data, opt) {
-      const g = new Game(Object.assign({}, opt, { diff: data.diff }));
+      const g = new Game(Object.assign({}, data.opt || {}, opt, { diff: data.diff }));
       Object.assign(g, {
         S: data.S, cardLv: data.cardLv, owned: data.owned, wave: data.wave, waveT: data.waveT,
         spawnList: data.spawnList, spawnIdx: 0, level: data.level, xp: data.xp,
         pickQueue: data.pickQueue || new Array(data.pendingPicks || 0).fill(0),
         wallHp: data.wallHp, wallMax: data.wallMax, kills: data.kills, coins: data.coins, time: data.time,
         cd: data.cd, dmgBySkill: data.dmgBySkill || {},
+        rerolls: data.rerolls !== undefined ? data.rerolls : g.rerolls,
+        elitesKilled: data.elitesKilled || 0, bossKilled: data.bossKilled || 0,
       });
       // 旧存档缺的新字段用默认值补上
       const base = DATA.baseStats();
