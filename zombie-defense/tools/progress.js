@@ -52,6 +52,15 @@ function gearUp() {
   for (let r = 0; r < 3; r++) while (M.mergeOnce(P, r, rand)) { /* 合到不能合 */ }
   M.autoEquip(P);
   if (P.bag.length > 40) M.salvage(P, P.bag.filter(it => !M.isEquipped(P, it) && it.rar < 2).map(it => it.id));
+  // 强化穿着的装备：每次最多花手上金币的 30%，先强化最便宜的
+  let budget = P.coins * 0.3;
+  for (;;) {
+    const eq = M.SLOTS.map(s => M.itemById(P, P.equip[s.k])).filter(it => it && it.enh < M.ENH_MAX);
+    if (!eq.length) break;
+    const it = eq.sort((a, b) => M.enhCost(a) - M.enhCost(b))[0], c = M.enhCost(it);
+    if (c > budget || !M.enhance(P, it.id)) break;
+    budget -= c;
+  }
 }
 
 function runGame(o, ctx) {
@@ -111,6 +120,7 @@ while (runs < maxRuns) {
     }
     gearUp(); spend();
   }
+  if (process.env.SNAP && runs % 100 === 0) require('fs').writeFileSync(`${process.env.SNAP}/p${runs}.json`, JSON.stringify(P));   // 调试：存档快照
   if (runs % 50 === 0) console.log(`  …第 ${runs} 局，第 ${((now - T0) / 864e5).toFixed(1)} 天，战力 ${M.power(M.bonus(P))}`);
   // 两次通勤：早 7:30 / 晚 18:30
   const next = new Date(now); next.setMinutes(30); next.setSeconds(0);

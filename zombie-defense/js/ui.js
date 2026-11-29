@@ -114,7 +114,7 @@
         <div class="muted">每小时：${['coin', 'parts', 'fuel', 'chips'].filter(k => rate[k] > 0).map(k => PRODN[k] + ' ' + (rate[k] >= 10 ? fmt(rate[k]) : rate[k].toFixed(1))).join('　')}。最多攒 ${M.COLLECT_CAP_H} 小时。</div>
         <button data-act="collect" ${pd.coin + pd.parts + pd.fuel + pd.chips > 0 ? '' : 'disabled'} style="margin-top:8px">收取</button></div>`;
     }
-    if (P.cycle > 1) h += `<div class="muted" style="color:#ffb35a;margin-bottom:6px">第 ${P.cycle} 轮回：怪物血量 ×${fmt(M.cycleHp(P) * 100) / 100}，每个据点带一个词条；前哨产出和据点金币 ×${M.cycleGain(P).toFixed(1)}</div>`;
+    if (P.cycle > 1) h += `<div class="muted" style="color:#ffb35a;margin-bottom:6px">第 ${P.cycle} 轮回：怪物血量 ×${M.cycleHp(P).toFixed(2)}，每个据点带一个词条；伤害 +${20 * (P.cycle - 1)}%、城墙 +${10 * (P.cycle - 1)}%；前哨产出和据点金币 ×${M.cycleGain(P).toFixed(1)}</div>`;
     h += '<div class="seg">' + M.REGIONS.map(r => {
       const open = M.regionOpen(P, r);
       return `<button class="${r.idx === regionIdx ? '' : 'alt'}" data-act="region" data-r="${r.idx}" ${open ? '' : 'disabled'}>${r.name}${open ? '' : '🔒'}</button>`;
@@ -147,7 +147,7 @@
   function rebirthCard() {
     const c = P.cycle;
     return `<div class="card2" style="border-color:#ffb35a"><div class="title">轮回（第 ${c} → ${c + 1} 轮）</div>
-      <div class="muted">地图重置，40 个据点重新解放。怪物血量再 ×2.5，每个据点多一个随机词条。实验室、城防、装备、武器、载具、图鉴全部保留；解锁过的武器不收回。前哨产出和据点金币变成 ×${(1 + 0.6 * c).toFixed(1)}。</div>
+      <div class="muted">地图重置，40 个据点重新解放。怪物血量再 ×1.6，每个据点多一个随机词条。实验室、城防、装备、武器、载具、图鉴全部保留；解锁过的武器不收回。永久伤害 +20%、城墙 +10%（每轮叠加），前哨产出和据点金币变成 ×${(1 + 0.6 * c).toFixed(1)}。</div>
       <button class="alt" data-act="rebirth" style="border-color:#ffb35a;color:#ffb35a">${rebirthArmed ? '再点一次：确认轮回' : '开始轮回'}</button></div>`;
   }
 
@@ -527,7 +527,7 @@
     else if (act === 'rebirth') {
       if (!rebirthArmed) { rebirthArmed = true; renderBase(); return; }
       rebirthArmed = false;
-      if (M.rebirth(P)) { saveP(); del(KEY_RUN); selNode = null; regionIdx = 0; renderBase(); openRewards(`第 ${P.cycle} 轮回`, ['<span>地图</span><span>已重置，从城郊农场重新开始</span>', `<span>怪物血量</span><span>×${M.cycleHp(P)}</span>`, `<span>产出 / 金币</span><span>×${M.cycleGain(P).toFixed(1)}</span>`]); }
+      if (M.rebirth(P)) { saveP(); del(KEY_RUN); selNode = null; regionIdx = 0; renderBase(); openRewards(`第 ${P.cycle} 轮回`, ['<span>地图</span><span>已重置，从城郊农场重新开始</span>', `<span>怪物血量</span><span>×${M.cycleHp(P).toFixed(2)}</span>`, `<span>永久加成</span><span>伤害 +${20 * (P.cycle - 1)}%、城墙 +${10 * (P.cycle - 1)}%</span>`, `<span>产出 / 金币</span><span>×${M.cycleGain(P).toFixed(1)}</span>`]); }
     }
     else if (act === 'wEquip') { M.setWeapon(P, b.dataset.id); saveP(); renderBase(); }
     else if (act === 'wLv') { if (M.weaponLvUp(P, b.dataset.id)) { saveP(); renderBase(); } }

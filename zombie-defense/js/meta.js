@@ -292,6 +292,7 @@
     B.gunMul *= weaponMul(P, P.weapon || 'rifle');
     if (P.vehicle && P.garage[P.vehicle]) { B.vehOn = true; B.vehMul *= 1 + 0.08 * P.garage[P.vehicle].lv; }
     for (const t in P.codex.kills) { const v = codexVs(P.codex.kills[t]); if (v) B.vs[t] = (B.vs[t] || 1) * (1 + v); }
+    if (P.cycle > 1) { B.dmg *= 1 + CYCLE_DMG * (P.cycle - 1); B.wall *= 1 + CYCLE_WALL * (P.cycle - 1); }
     for (const r of RESEARCH) { const l = P.research[r.id] || 0; if (l) r.b(B, l); }
     for (const d of DEFENSE) { const l = P.defense[d.id] || 0; if (l) d.b(B, l); }
     // 装备：同类词条先相加再生效
@@ -739,8 +740,8 @@
   }
 
   // ---------- 轮回 ----------
-  // 打过市中心 BOSS 后可以轮回：地图重置、怪更强、每个据点多一个词条；基地全部保留，产出和奖励更多
-  const CYCLE_HP = 2.5, CYCLE_GAIN = 0.6;
+  // 打过市中心 BOSS 后可以轮回：地图重置、怪更强、每个据点多一个词条；基地全部保留，产出和奖励更多，每轮永久伤害 +20%、城墙 +10%
+  const CYCLE_HP = 1.6, CYCLE_GAIN = 0.6, CYCLE_DMG = 0.2, CYCLE_WALL = 0.1;
   const MODS = [
     { id: 'fast',  name: '狂暴',   text: '僵尸移速 +20%',             mods: { speed: 1.2 } },
     { id: 'elite', name: '精英潮', text: '精英数量 ×2',               mods: { elite: 2 } },
