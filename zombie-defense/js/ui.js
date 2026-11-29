@@ -1,4 +1,4 @@
-// 界面：基地页面（地图、深渊、基地地块和建筑、人员、装备、任务、设置）、局内选卡、暂停、结算、存档、主循环
+// 界面：出战页（区域地图、出战槽、深渊、自由挑战）、基地地块和建筑、人员、装备、任务、设置、局内选卡、暂停、结算、存档、主循环
 (function () {
   'use strict';
   const DATA = window.ZD_DATA, { Game } = window.ZD_ENGINE, M = window.ZD_META;
@@ -106,27 +106,49 @@
   }
 
   let prevRes = null;   // 上次显示的资源数，涨了就让那一格跳一下
+  const RES_ALL = [['ui_res_coin', '金币', 'coins'], ['ui_res_chip', '芯片', 'chips'], ['ui_res_parts', '零件', 'parts'], ['ui_res_fuel', '燃料', 'fuel'], ['ui_res_ticket', '补给券', 'tickets']];
+  const TAB_RES = { map: ['coins', 'fuel', 'tickets'], base: ['coins', 'chips', 'parts'], people: ['coins'], gear: ['coins'], task: ['coins', 'chips', 'tickets'] };
+  // 底部导航的图标：没有这张图就只剩文字
+  const TAB_ICO = { base: 'ui_d_wall', gear: 'ui_g_helmet', map: 'ui_r_start', people: 'ui_r_xp', task: 'ui_badge' };
+  for (const t of $('tabs').children) { const id = TAB_ICO[t.dataset.tab]; if (UI_IMG[id]) t.insertAdjacentHTML('afterbegin', `<span class="tic"><img src="${uimg(id)}" alt=""></span>`); }
   function renderBase() {
     const now = Date.now();
-    const res = [['ui_res_coin', '金币', P.coins], ['ui_res_chip', '芯片', P.chips], ['ui_res_parts', '零件', P.parts], ['ui_res_fuel', '燃料', P.fuel], ['ui_res_ticket', '补给券', P.tickets]];
-    $('resLine').innerHTML = res.map(([id, k, v], i) => `<span class="${prevRes && v > prevRes[i] ? 'bump' : ''}">${ico(id, k)}${fmt(v)}</span>`).join('');
-    prevRes = res.map(r => r[2]);
+    // 顶栏只放这一页用得到的资源，点一下看全部
+    const mine = TAB_RES[tab] || [];
+    $('resLine').innerHTML = RES_ALL.filter(r => mine.indexOf(r[2]) >= 0).map(([id, k, key]) => `<span class="${prevRes && P[key] > prevRes[key] ? 'bump' : ''}">${ico(id, k)}${fmt(P[key])}</span>`).join('');
+    prevRes = {}; for (const r of RES_ALL) prevRes[r[2]] = P[r[2]];
     $('rPow').innerHTML = (UI_IMG.ui_res_power ? ico('ui_res_power', '战力') : '战力 ') + fmt(myPower());
     const d = M.dailyEnsure(P, now);
     const taskDot = d.tasks.some(t => !t.claimed && t.prog >= t.goal) || (!d.bonus && d.tasks.every(t => t.claimed)) || achReady();
-    const baseDot = M.boxFreeToday(P, now) || baseCanBuild() || Object.keys(M.stoppedSet(P)).length > 0;
+    const baseDot = baseCanBuild() || Object.keys(M.stoppedSet(P)).length > 0;
+    const mapDot = M.boxFreeToday(P, now);
     for (const t of $('tabs').children) {
       t.classList.toggle('on', t.dataset.tab === tab);
-      t.classList.toggle('dot', (t.dataset.tab === 'task' && taskDot) || (t.dataset.tab === 'base' && baseDot));
+      t.classList.toggle('dot', (t.dataset.tab === 'task' && taskDot) || (t.dataset.tab === 'base' && baseDot) || (t.dataset.tab === 'map' && mapDot && tab !== 'map'));
     }
+    $('page').classList.toggle('goPage', tab === 'map');
     const html = { map: pageMap, base: pageBase, people: pagePeople, gear: pageGear, task: pageTask, set: pageSet }[tab]();
     const keep = toTop ? 0 : $('page').scrollTop;
     toTop = false;
     $('page').innerHTML = html;
     $('page').scrollTop = keep;
-    if (tab === 'map') refreshFree();
+    if (sheetFn && $('sheet').classList.contains('show')) drawSheet();
     tickCountdowns();
   }
+
+  // ---------- 弹卡 ----------
+  // sheetFn：现在这张弹卡的内容函数，页面重画时跟着重画；sheetBack：关掉奖励弹窗后回到哪张弹卡
+  let sheetFn = null, sheetBack = null;
+  function drawSheet() { const b = $('sheetBody'), keep = b.scrollTop; b.innerHTML = sheetFn(); b.scrollTop = keep; refreshFree(); tickCountdowns(); }
+  function openSheet(fn) { sheetFn = fn; sheetBack = null; $('sheetBody').scrollTop = 0; drawSheet(); show('sheet', true); }
+  function closeSheet() {
+    if (sheetBack) { sheetFn = sheetBack; sheetBack = null; $('sheetBody').scrollTop = 0; renderBase(); return; }
+    sheetFn = null; show('sheet', false); renderBase();
+  }
+  const boxSheet = () => boxCard() + CLOSE;
+  const resSheet = () => '<div class="big" style="font-size:24px">资源</div>' + `<div class="kv2"><span>${ico('ui_res_power', '战力', 'sm')}战力</span><span>${fmt(myPower())}</span></div>`
+    + RES_ALL.map(([id, k, key]) => `<div class="kv2"><span>${ico(id, '', 'sm')}${k}</span><span>${fmt(P[key])}</span></div>`).join('') + CLOSE;
+  $('resLine').onclick = $('rPow').onclick = () => { AUD.play('ui_open'); openSheet(resSheet); };
 
   function tickCountdowns() {
     const now = Date.now();
@@ -184,10 +206,10 @@
     b.classList.remove('deny'); void b.offsetWidth; b.classList.add('deny');
   }, true);
   // 点按钮的声音：结果要看成没成功的（升级、领取、开箱）在各自的处理里放
-  const ACT_SND = { node: 'ui_tab', region: 'ui_tab', taskTab: 'ui_tab', siegeGo: 'ui_tab', item: 'ui_open', tile: 'ui_tab', bBack: 'ui_tab', bMove: 'ui_open', prioUp: 'ui_equip',
+  const ACT_SND = { node: 'ui_tab', region: 'ui_tab', nodeInfo: 'ui_open', regionInfo: 'ui_open', openProd: 'ui_open', openBoxCard: 'ui_open', openAbyss: 'ui_open', openFree: 'ui_open', openRebirth: 'ui_open', openCfg: 'ui_open', openPick: 'ui_open', taskTab: 'ui_tab', siegeGo: 'ui_tab', item: 'ui_open', tile: 'ui_tab', bBack: 'ui_tab', bMove: 'ui_open', prioUp: 'ui_equip',
     start: 'ui_start', free: 'ui_start', abyss: 'ui_start', resume: 'ui_start',
     wEquip: 'ui_equip', vEquip: 'ui_equip', autoEquip: 'ui_equip', equip: 'ui_equip', unequip: 'ui_equip', salvageLow: 'ui_salvage', salvage: 'ui_salvage' };
-  const ACT_LATER = { up: 1, wLv: 1, wStar: 1, vBuild: 1, vLv: 1, craft: 1, enhance: 1, merge: 1, collect: 1, claim: 1, claimAch: 1, claimBonus: 1, box: 1, boxFree: 1, sweep: 1, bBuild: 1, bUp: 1, hqUp: 1, bDemo: 1 };
+  const ACT_LATER = { pick: 1, up: 1, wLv: 1, wStar: 1, vBuild: 1, vLv: 1, craft: 1, enhance: 1, merge: 1, collect: 1, claim: 1, claimAch: 1, claimBonus: 1, box: 1, boxFree: 1, sweep: 1, bBuild: 1, bUp: 1, hqUp: 1, bDemo: 1 };
   document.addEventListener('click', e => {
     const el = e.target.closest('button, [data-act], [data-tab], [data-sact], #hudBtns > div');
     if (!el || el.closest('#title')) return;
@@ -207,6 +229,16 @@
     return `${where} · 第 ${run.wave} ${run.opt && run.opt.mode === 'attack' ? '段' : '波'}`;
   }
 
+  // ================= 出战页 =================
+  // 区域地图铺满，界面浮在四边：上面区域牌子，四角悬浮入口，底部固定操作栏（据点、出战槽、出战按钮）
+  const A_IMG = window.ZD_ASSETS || {};
+  const GEAR = $('btnSet').innerHTML;
+  const CLOSE = '<button class="alt" data-act="close">关闭</button>';
+  const compact = n => n >= 1e8 ? (n / 1e8).toFixed(1) + ' 亿' : n >= 1e4 ? (n / 1e4).toFixed(n >= 1e5 ? 0 : 1) + ' 万' : fmt(n);
+  function floatBtn(act, src, label, bub, bubCls, off) {
+    return `<div class="fb${off ? ' off' : ''}" data-act="${act}">${bub ? `<i class="bub ${bubCls || ''}">${bub}</i>` : ''}<span class="fc">${src ? `<img src="${src}" alt="">` : `<b>${label.charAt(0)}</b>`}</span><em>${label}</em></div>`;
+  }
+
   function pageMap() {
     const now = Date.now();
     if (regionIdx < 0) regionIdx = M.topRegionIdx(P);
@@ -216,38 +248,138 @@
       const open = region.nodes.filter(n => M.nodeOpen(P, n.id));
       selNode = (open.filter(n => !P.nodes[n.id] || P.nodes[n.id].stars < 3).pop() || open.pop() || region.nodes[0]).id;
     }
-    let h = '';   // 顶部提示（继续上局、反扑、产出、轮回说明）
-    if (run) h += `<button class="green" style="margin:0 0 10px" data-act="resume">继续上局（${esc(runLabel(run))}）</button>`;
-    // 反扑警报
-    for (const sg of P.sieges) {
-      const n = M.NODES[sg.id];
-      h += `<div class="alert" data-act="siegeGo" data-id="${n.id}">尸潮反扑！<b>${n.name}</b> 被围攻，剩 <b data-end="${sg.end}"></b>。守城守住双倍产出 24 小时，没守住就失守，要攻城打回来。</div>`;
-    }
-    // 前哨产出
+    const n = M.NODES[selNode];
+    // 区域牌子：左右换区域，点名字看说明；下面一排提示胶囊（反扑、轮回）
+    const arrow = (d, ch) => {
+      const r = M.REGIONS[regionIdx + d];
+      if (!r) return '<b class="arr none"></b>';
+      return M.regionOpen(P, r) ? `<b class="arr" data-act="region" data-r="${r.idx}">${ch}</b>` : `<b class="arr off" data-act="regionInfo">${ch}</b>`;
+    };
+    const lib = region.nodes.filter(x => M.liberated(P, x.id)).length;
+    let pills = '';
+    for (const sg of P.sieges) pills += `<span class="pill red" data-act="siegeGo" data-id="${sg.id}">反扑 · ${M.NODES[sg.id].name} <b data-end="${sg.end}"></b></span>`;
+    if (M.canRebirth(P)) pills += '<span class="pill gold" data-act="openRebirth">可以轮回</span>';
+    else if (P.cycle > 1) pills += `<span class="pill" data-act="regionInfo">第 ${P.cycle} 轮回</span>`;
+    const top = `<div class="goTop"><div class="rgPlate">${arrow(-1, '◀')}<span data-act="regionInfo">${region.name}<small>${lib} / ${region.nodes.length}</small></span>${arrow(1, '▶')}</div>${pills ? `<div class="pills">${pills}</div>` : ''}</div>`;
+    // 四角悬浮入口：收取、补给箱、深渊、自由挑战
+    let fl = '';
     if (P.lastCollect) {
-      const pd = M.pending(P, now);
-      const rate = { coin: 0, parts: 0, fuel: 0, chips: 0 };
-      for (const id in M.NODES) rate[M.NODES[id].prod] += M.nodeRate(P, id, now);
-      const got = ['coin', 'parts', 'fuel', 'chips'].filter(k => pd[k] > 0).map(k => `${PRODN[k]} +${fmt(pd[k])}`).join('　') || '还没攒够';
-      h += `<div class="card2" style="margin:0 0 10px"><div class="kv2"><span>前哨产出（${pd.hours.toFixed(1)} / ${M.COLLECT_CAP_H} 小时）</span><span>${got}</span></div>
-        <div class="muted">每小时：${['coin', 'parts', 'fuel', 'chips'].filter(k => rate[k] > 0).map(k => PRODN[k] + ' ' + (rate[k] >= 10 ? fmt(rate[k]) : rate[k].toFixed(1))).join('　')}。最多攒 ${M.COLLECT_CAP_H} 小时。</div>
-        <button data-act="collect" ${pd.coin + pd.parts + pd.fuel + pd.chips > 0 ? '' : 'disabled'} style="margin-top:8px">收取</button></div>`;
+      const pd = M.pending(P, now), sum = pd.coin + pd.parts + pd.fuel + pd.chips, full = pd.hours >= M.collectCap(P) - 0.01;
+      fl += `<div class="goFl tl">${floatBtn(sum > 0 ? 'collect' : 'openProd', uimg('ui_sk_coin'), '收取', sum > 0 ? (full ? '满了' : '+' + compact(pd.coin || sum)) : '', full ? 'red' : '')}</div>`;
     }
-    if (P.cycle > 1) h += `<div class="muted" style="color:#ffb35a;margin-bottom:6px">第 ${P.cycle} 轮回：怪物血量 ×${M.cycleHp(P).toFixed(2)}，每个据点带一个词条；伤害 +${20 * (P.cycle - 1)}%、城墙 +${10 * (P.cycle - 1)}%；前哨产出和据点金币 ×${M.cycleGain(P).toFixed(1)}</div>`;
-    let m = '<div class="seg">' + M.REGIONS.map(r => {
-      const open = M.regionOpen(P, r);
-      return `<button class="${r.idx === regionIdx ? '' : 'alt'}" data-act="region" data-r="${r.idx}" ${open ? '' : 'disabled'}>${r.name}${open ? '' : '🔒'}</button>`;
-    }).join('') + '</div>';
-    m += `<div class="muted" style="margin-bottom:8px">特色怪：${region.specialName}（${region.specialDesc}）</div>`;
+    const free = M.boxFreeToday(P, now), boxN = Math.floor(P.tickets / M.BOX_COST);
+    fl += `<div class="goFl tr">${floatBtn('openBoxCard', uimg('ui_box'), '补给箱', free ? '免费' : boxN ? '×' + boxN : '', free ? 'g' : '')}</div>`;
+    const mid = `<div class="goMid">${mapSvg(region, now)}<div class="goFl bl">${floatBtn('openAbyss', A_IMG.st_core ? 'assets/st_core.webp' : '', '深渊', '', '', !M.abyssOpen(P))}</div>
+      <div class="goFl br">${floatBtn('openFree', uimg('ui_r_crit'), '挑战')}</div></div>`;
+    // 底部操作栏。没收复的据点打攻城（车队推进），收复了的打守城
+    const open = M.nodeOpen(P, n.id), rec = P.nodes[n.id] || { stars: 0, clears: 0 };
+    const sg = M.siegeOf(P, n.id), atk = M.nodeMode(P, n.id) === 'attack', cp = M.checkpointOf(P, n.id);
+    const pw = atk ? M.attackPower(M.bonus(P)) : myPower(), recPw = Math.round(M.nodeRec(P, n.id) * (sg ? 1.12 : 1)), md = M.nodeMod(P, n.id);
+    const pc = pw >= recPw ? '#7ddc6a' : pw >= recPw * 0.8 ? '#ffcf5a' : '#ff6a5a';
+    let st = '';
+    if (!open) st = '<span class="no">先收复相邻的据点</span>';
+    else if (sg) st = `<span class="no">被围攻，剩 <b data-end="${sg.end}"></b>　怪物血量 +15%</span>`;
+    else if (rec.lost) st = '<span class="no">失守了，停产中：攻城打赢就夺回来</span>';
+    else if (cp) st = `<span class="hi">检查点：已推进到第 ${cp.sec} 段</span>`;
+    else if ((rec.boostUntil || 0) > now) st = `<span class="hi">双倍产出中，剩 <b data-end="${rec.boostUntil}"></b></span>`;
+    else if (md) st = `<span class="hi">轮回词条：${md.name}</span>`;
+    const sub = run ? '<small>放弃上局</small>' : '';
+    let btn;
+    if (!open) btn = '<button class="goBtn" data-act="start" disabled>未开放</button>';
+    else if (cp) btn = `<button class="goBtn sm" data-act="start">从第 ${cp.sec + 1} 段出发${sub}</button>`;
+    else btn = `<button class="goBtn" data-act="start">${atk ? '出战' : sg ? '守城' : '巡防'}${sub}</button>`;
+    const right = rec.stars >= 3
+      ? `<button class="small alt sweep" data-act="sweep" ${M.canSweep(P, n.id) ? '' : 'disabled'}>扫荡 ${ico('ui_res_fuel', '燃料', 'sm')}${M.sweepCost(n.id)}</button>`
+      : `<span class="rec">推荐<b style="color:${pc}">${fmt(recPw)}</b></span>`;
+    const bar = `<div class="goBar">${run ? `<button class="green small resume" data-act="resume">继续上局（${esc(runLabel(run))}）</button>` : ''}
+      <div class="r1"><span class="nm" data-act="nodeInfo">${n.name}<i>›</i></span><span class="${atk ? 'tagN' : 'tagE'}">${atk ? '攻城' : '守城'}</span>${n.boss ? '<span class="tagN">BOSS</span>' : ''}<span class="stars">${rec.lost ? '' : starText(rec.stars)}</span>
+        <span class="sp"></span>${right}<span class="cfg" data-act="openCfg" title="战前设置">${GEAR}</span></div>
+      ${st ? `<div class="st">${st}</div>` : ''}
+      <div class="r2">${loadSlots()}${btn}</div></div>`;
     const bgm = uimg(REGION_MAP[region.id]);
-    m += `<div class="mapWrap${bgm ? ' img' : ''}"${bgm ? ` style="background-image:linear-gradient(rgba(10,12,10,0.35),rgba(10,12,10,0.45)),url(${bgm})"` : ''}>${mapSvg(region, now)}</div>`;
-    let r = nodeCard(M.NODES[selNode], !!run, now);
-    r += abyssCard(!!run, now);
-    if (M.canRebirth(P)) r += rebirthCard();
-    r += freeBlock(!!run);
-    // 电脑版：左边地图，右边提示和据点详情；手机：从上到下
-    if (desk) return `<div class="cols"><div class="colA sticky">${m}</div><div class="colB">${h}${r}</div></div>`;
-    return h + m + r;
+    return `<div class="goWrap"><div class="goMap"${bgm ? ` style="background-image:url(${bgm})"` : ''}></div>${fl}${top}${mid}${bar}</div>`;
+  }
+
+  // 出战槽：主武器、载具、补给 × 2。点开是选择弹卡
+  function loadSlots() {
+    const cw = M.curWeapon(P), cv = M.useVehicle(P), ns = M.supplySlots(P);
+    if (!(P.supplies[settings.sup1] > 0) || ns < 1) settings.sup1 = '';
+    if (!(P.supplies[settings.sup2] > 0) || settings.sup2 === settings.sup1 || ns < 2) settings.sup2 = '';
+    const slot = (kind, id, name, label, lock) => {
+      const src = id && uimg(id);
+      return `<div class="ld${id ? '' : ' add'}${lock ? ' lock' : ''}" data-act="openPick" data-k="${kind}">${id ? (src ? `<img src="${src}" alt="">` : `<b class="t">${name}</b>`) : `<b>${lock ? '🔒' : '+'}</b>`}<em>${label}</em></div>`;
+    };
+    const sup = k => { const s = M.SUPPLIES.find(x => x.id === settings[k]); return s ? ['ui_s_' + s.id, s.name] : ['', '']; };
+    const s1 = sup('sup1'), s2 = sup('sup2');
+    return slot('weapon', 'ui_w_' + cw, WEAPONS[cw].name, '主武器', false) + slot('vehicle', cv ? 'ui_v_' + cv : '', cv ? VEHICLES[cv].name : '', '载具', !M.bLv(P, 'hangar'))
+      + slot('sup1', s1[0], s1[1], '补给', ns < 1) + slot('sup2', s2[0], s2[1], '补给', ns < 2);
+  }
+
+  // 选择弹卡里的一个图块
+  function pk(k, v, src, name, sub, on, off, badge) {
+    return `<div class="pk${on ? ' on' : ''}${off ? ' off' : ''}${src === null ? ' txt' : ''}" data-act="pick" data-k="${k}" data-v="${v}">${src ? `<img src="${src}" alt="">` : src === null ? '' : `<b class="ph">${v ? name.charAt(0) : '✕'}</b>`}<div class="n">${name}</div>${sub ? `<div class="s">${sub}</div>` : ''}${badge ? `<i class="ct">${badge}</i>` : ''}</div>`;
+  }
+  function pickSheet(kind) {
+    let t = '', note = '', g = '';
+    if (kind === 'weapon') {
+      t = '主武器';
+      const arm = M.bLv(P, 'armory'), cw = M.curWeapon(P);
+      if (!arm) note = '基地里盖了武器库才能换主武器。';
+      for (const w in WEAPONS) {
+        const ok = (arm && M.weaponUnlocked(P, w)) || w === cw;
+        g += pk('weapon', w, uimg('ui_w_' + w), WEAPONS[w].name, M.weaponUnlocked(P, w) ? 'Lv ' + M.weaponState(P, w).lv : '没解锁', w === cw, !ok);
+      }
+    } else if (kind === 'vehicle') {
+      t = '载具';
+      const cv = M.useVehicle(P);
+      if (!M.bLv(P, 'hangar')) note = '基地里盖了机库才能带载具。';
+      g += pk('vehicle', '', '', '不带', '', !cv, false);
+      for (const v in VEHICLES) {
+        const own = !!P.garage[v], ok = own && M.vehAllowed(P, v);
+        g += pk('vehicle', v, uimg('ui_v_' + v), VEHICLES[v].name, own ? (ok ? 'Lv ' + P.garage[v].lv : '机库等级不够') : '没造', v === cv, !ok);
+      }
+    } else {
+      t = '补给（开局时消耗）';
+      const ns = M.supplySlots(P), other = settings[kind === 'sup1' ? 'sup2' : 'sup1'];
+      if (ns < (kind === 'sup1' ? 1 : 2)) note = ns ? '补给站升到 Lv3 能带 2 个。' : '基地里盖了补给站才能带消耗品。';
+      g += pk(kind, '', '', '不带', '', !settings[kind], false);
+      for (const s of M.SUPPLIES) {
+        const c = P.supplies[s.id] || 0, ok = !note && c > 0 && s.id !== other;
+        g += pk(kind, s.id, uimg('ui_s_' + s.id), s.name, s.id === other ? '另一格带了' : s.text, settings[kind] === s.id, !ok, c ? '' + c : '');
+      }
+    }
+    return `<div class="big" style="font-size:24px">${t}</div>${note ? `<div class="muted">${note}</div>` : ''}<div class="pkGrid">${g}</div>${CLOSE}`;
+  }
+  // 战前设置：自动选卡、流派、开局技能
+  function cfgSheet() {
+    let h = `<div class="big" style="font-size:24px">战前设置</div><div class="sw"><label style="flex-basis:100%"><input type="checkbox" data-set="auto" ${settings.auto ? 'checked' : ''}>自动选卡</label></div>
+      <h3>流派</h3><div class="pkGrid">${Object.entries(BUILDS).map(([k, b]) => pk('build', k, null, b.name, b.skills.map(s => SKILLS[s].short).join(' '), settings.build === k, false)).join('')}</div>`;
+    if (P.research.r_start) h += `<h3>开局技能</h3><div class="pkGrid">${Object.keys(SKILLS).filter(k => k !== 'gun').map(k => pk('startSkill', k, uimg('ui_sk_' + k), SKILLS[k].name, '', settings.startSkill === k, false)).join('')}</div>`;
+    return h + CLOSE;
+  }
+
+  // 区域说明 + 直接跳区域
+  function regionSheet() {
+    const region = M.REGIONS[regionIdx];
+    let h = `<div class="big" style="font-size:24px">${region.name}</div><div class="kv2"><span>特色怪</span><span>${region.specialName}（${region.specialDesc}）</span></div>`;
+    if (P.cycle > 1) h += `<div class="kv2"><span>第 ${P.cycle} 轮回</span><span style="color:#ffb35a">怪物血量 ×${M.cycleHp(P).toFixed(2)}，每个据点带一个词条；伤害 +${20 * (P.cycle - 1)}%、城墙 +${10 * (P.cycle - 1)}%；前哨产出和据点金币 ×${M.cycleGain(P).toFixed(1)}</span></div>`;
+    h += '<h3>区域</h3><div class="pkGrid">' + M.REGIONS.map(r => {
+      const ok = M.regionOpen(P, r), src = uimg(REGION_MAP[r.id]);
+      return `<div class="pk rg${r.idx === regionIdx ? ' on' : ''}${ok ? '' : ' off'}" ${ok ? `data-act="region" data-r="${r.idx}"` : ''}>${src ? `<img src="${src}" alt="">` : ''}<div class="n">${r.name}</div><div class="s">${ok ? `已收复 ${r.nodes.filter(x => M.liberated(P, x.id)).length} / ${r.nodes.length}` : '打过上一个区域的 BOSS 开放'}</div></div>`;
+    }).join('') + '</div>';
+    return h + CLOSE;
+  }
+
+  // 前哨产出说明（没东西可收时点「收取」看这个）
+  function prodSheet() {
+    const now = Date.now(), pd = M.pending(P, now), rate = { coin: 0, parts: 0, fuel: 0, chips: 0 };
+    for (const id in M.NODES) rate[M.NODES[id].prod] += M.nodeRate(P, id, now);
+    const ks = ['coin', 'parts', 'fuel', 'chips'];
+    const got = ks.filter(k => pd[k] > 0).map(k => `${PRODN[k]} +${fmt(pd[k])}`).join('　') || '还没攒够';
+    const sum = pd.coin + pd.parts + pd.fuel + pd.chips;
+    return `<div class="big" style="font-size:24px">前哨产出</div><div class="kv2"><span>已经攒了（${pd.hours.toFixed(1)} / ${M.collectCap(P)} 小时）</span><span>${got}</span></div>
+      <div class="kv2"><span>每小时</span><span>${ks.filter(k => rate[k] > 0).map(k => PRODN[k] + ' ' + (rate[k] >= 10 ? fmt(rate[k]) : rate[k].toFixed(1))).join('　') || '收复据点后开始产出'}</span></div>
+      ${sum > 0 ? '<button data-act="collect">收取</button>' : ''}${CLOSE}`;
   }
 
   function abyssCard(hasRun, now) {
@@ -268,7 +400,7 @@
 
   function rebirthCard() {
     const c = P.cycle;
-    return `<div class="card2" style="border-color:#ffb35a"><div class="title">轮回（第 ${c} → ${c + 1} 轮）</div>
+    return `<div class="card2"><div class="title">轮回（第 ${c} → ${c + 1} 轮）</div>
       <div class="muted">地图重置，40 个据点重新收复。怪物血量再 ×1.6，每个据点多一个随机词条。实验室、城防、装备、武器、载具、图鉴全部保留；解锁过的武器不收回。永久伤害 +20%、城墙 +10%（每轮叠加），前哨产出和据点金币变成 ×${(1 + 0.6 * c).toFixed(1)}。</div>
       <button class="alt" data-act="rebirth" style="border-color:#ffb35a;color:#ffb35a">${rebirthArmed ? '再点一次：确认轮回' : '开始轮回'}</button></div>`;
   }
@@ -280,40 +412,46 @@
       for (const l of n.links) {
         if (l < n.id) continue;
         const m = M.NODES[l];
-        const c = M.liberated(P, n.id) && M.liberated(P, l) ? '#7fbf4f' : (done(n.id) || done(l)) ? '#c9a23a' : '#3d4436';
-        lines += `<line x1="${n.x}" y1="${n.y}" x2="${m.x}" y2="${m.y}" stroke="${c}" stroke-width="5" stroke-linecap="round"/>`;
+        const both = M.liberated(P, n.id) && M.liberated(P, l), one = done(n.id) || done(l);
+        lines += `<line x1="${n.x}" y1="${n.y}" x2="${m.x}" y2="${m.y}" stroke="#0c0d0a" stroke-width="8" stroke-linecap="round" opacity="0.55"/>
+          <line x1="${n.x}" y1="${n.y}" x2="${m.x}" y2="${m.y}" stroke="${both ? '#8fe060' : one ? '#e5b52c' : '#6f7262'}" stroke-width="4" stroke-linecap="round"${both ? '' : ' stroke-dasharray="1 9"'}/>`;
       }
     }
+    const bossImg = A_IMG['boss_' + region.id] ? `assets/boss_${region.id}.webp` : '';
     for (const n of region.nodes) {
       const open = M.nodeOpen(P, n.id), rec = P.nodes[n.id], st = rec ? rec.stars : 0;
       const lost = rec && rec.lost, sg = M.siegeOf(P, n.id), boost = rec && (rec.boostUntil || 0) > now;
-      const fill = lost ? '#6b2420' : st > 0 ? '#3f7d3a' : open ? '#b8721d' : '#353a33';
-      const r = n.boss ? 25 : 20;
-      const sel = n.id === selNode;
+      const fill = lost ? 'url(#ngR)' : st > 0 ? 'url(#ngG)' : open ? 'url(#ngO)' : 'url(#ngK)';
+      const sel = n.id === selNode, r = (n.boss ? 26 : 20) + (sel ? 3 : 0);
+      const face = n.boss && bossImg;
       nodes += `<g data-act="node" data-id="${n.id}" style="cursor:pointer">
-        <circle cx="${n.x}" cy="${n.y}" r="${r + 10}" fill="transparent"/>
+        <circle cx="${n.x}" cy="${n.y}" r="${r + 12}" fill="transparent"/>
         ${sg ? `<circle cx="${n.x}" cy="${n.y}" r="${r + 9}" fill="none" stroke="#ff3b2f" stroke-width="4"><animate attributeName="opacity" values="1;0.2;1" dur="1s" repeatCount="indefinite"/></circle>` : ''}
-        ${sel ? `<circle cx="${n.x}" cy="${n.y}" r="${r + 5}" fill="none" stroke="#fff" stroke-width="3"/>` : ''}
-        <circle cx="${n.x}" cy="${n.y}" r="${r}" fill="${fill}" stroke="${n.boss ? '#ff4a3a' : boost ? '#ffd34a' : '#111'}" stroke-width="${n.boss || boost ? 4 : 2}"/>
-        <text x="${n.x}" y="${n.y + 6}" text-anchor="middle" font-size="17" font-weight="900" fill="${open ? '#fff' : '#777'}">${n.boss ? '王' : n.tier}</text>
-        ${n.buff ? `<text x="${n.x + r - 2}" y="${n.y - r + 6}" text-anchor="middle" font-size="14" fill="#ffd34a">★</text>` : ''}
-        <text x="${n.x}" y="${n.y + r + 16}" text-anchor="middle" font-size="12" font-weight="700" fill="${open ? '#e6e6e6' : '#777'}">${n.name}</text>
-        <text x="${n.x}" y="${n.y + r + 30}" text-anchor="middle" font-size="11" fill="${lost ? '#ff6a5a' : '#ffd34a'}">${lost ? '失守' : open ? starText(st) : ''}</text>
+        ${sel ? `<circle cx="${n.x}" cy="${n.y}" r="${r + 9}" fill="#ffcb4a" opacity="0.35"><animate attributeName="r" values="${r + 6};${r + 11};${r + 6}" dur="1.6s" repeatCount="indefinite"/></circle>` : ''}
+        <circle cx="${n.x}" cy="${n.y + 3}" r="${r}" fill="#000" opacity="0.5"/>
+        <circle cx="${n.x}" cy="${n.y}" r="${r}" fill="${face ? '#2a0f0c' : fill}" stroke="${sel ? '#fff' : n.boss ? '#ff4a3a' : boost ? '#ffd34a' : '#0c0d0a'}" stroke-width="${sel || n.boss || boost ? 3 : 2}"/>
+        ${face ? `<clipPath id="bc${n.id}"><circle cx="${n.x}" cy="${n.y}" r="${r - 2}"/></clipPath><image href="${bossImg}" x="${n.x - r}" y="${n.y - r + 3}" width="${r * 2}" height="${r * 2}" preserveAspectRatio="xMidYMin slice" clip-path="url(#bc${n.id})"${open ? '' : ' opacity="0.45"'}/>`
+          : `<text x="${n.x}" y="${n.y + 6}" text-anchor="middle" font-size="18" class="nn" fill="${open ? '#fff' : '#b9b9a4'}">${n.boss ? '王' : n.tier}</text>`}
+        ${n.buff ? `<text x="${n.x + r - 1}" y="${n.y - r + 7}" text-anchor="middle" font-size="15" class="nl" fill="#ffd34a">★</text>` : ''}
+        <text x="${n.x}" y="${n.y + r + 15}" text-anchor="middle" font-size="12.5" class="nl" fill="${open ? '#fff' : '#c4c4b0'}">${n.name}</text>
+        <text x="${n.x}" y="${n.y + r + 29}" text-anchor="middle" font-size="11.5" class="nl" fill="${lost ? '#ff7a6a' : '#ffd34a'}">${lost ? '失守' : open ? starText(st) : ''}</text>
       </g>`;
     }
-    return `<svg viewBox="0 0 360 470">${lines}${nodes}</svg>`;
+    const grad = (id, a, b) => `<radialGradient id="${id}" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`;
+    return `<svg viewBox="0 0 360 470"><defs>${grad('ngG', '#8fdc62', '#2c7426')}${grad('ngO', '#ffb85a', '#a85a0c')}${grad('ngK', '#7a7d6c', '#2d2f26')}${grad('ngR', '#c0453a', '#571511')}</defs>${lines}${nodes}</svg>`;
   }
 
-  function nodeCard(n, hasRun, now) {
-    const open = M.nodeOpen(P, n.id), rec = P.nodes[n.id] || { stars: 0, clears: 0 };
+  // 据点详情（点操作栏里的据点名打开）
+  function nodeSheet() {
+    const now = Date.now(), n = M.NODES[selNode];
+    const rec = P.nodes[n.id] || { stars: 0, clears: 0 };
     const T = TERRAIN[n.terrain], region = M.REGIONS.find(r => r.id === n.region);
     const sg = M.siegeOf(P, n.id);
-    // 没收复的据点打攻城（车队推进），收复了的打守城
     const atk = M.nodeMode(P, n.id) === 'attack', cp = M.checkpointOf(P, n.id);
     const pw = atk ? M.attackPower(M.bonus(P)) : myPower(), recPw = Math.round(M.nodeRec(P, n.id) * (sg ? 1.12 : 1)), md = M.nodeMod(P, n.id);
     const pc = pw >= recPw ? '#7ddc6a' : pw >= recPw * 0.8 ? '#ffcf5a' : '#ff6a5a';
-    let h = `<div class="card2"><div class="title">${n.name} <span class="${atk ? 'tagN' : 'tagE'}">${atk ? '攻城' : '守城'}</span>${n.boss ? ' <span class="tagN">BOSS</span>' : ''}</div>`;
-    if (sg) h += `<div class="alert" style="margin-top:8px">被尸潮围攻，剩 <b data-end="${sg.end}"></b>。这局怪物血量 +15%；守住：双倍产出 24 小时、金币 ×1.5、补给券 +2。</div>`;
+    let h = `<div class="big" style="font-size:26px">${n.name} <span class="${atk ? 'tagN' : 'tagE'}">${atk ? '攻城' : '守城'}</span>${n.boss ? ' <span class="tagN">BOSS</span>' : ''}</div>`;
+    if (sg) h += `<div class="alert" style="margin-top:8px">被尸潮围攻，剩 <b data-end="${sg.end}"></b>。这局怪物血量 +15%；守住：双倍产出 24 小时、金币 ×1.5、补给券 +2。没守住就失守，要攻城打回来。</div>`;
     else if (rec.lost) h += `<div class="alert" style="margin-top:8px">失守了，停产中。攻城打赢一次就夺回来。</div>`;
     else if (atk) h += `<div class="muted" style="margin-top:6px">车队沿路推进，拆掉路障和尸巢，天黑前打掉尸巢核心、清完剩下的僵尸就收复。城防照样生效：炮塔装在车头，地雷抛在车前。</div>`;
     else if ((rec.boostUntil || 0) > now) h += `<div class="muted" style="color:#ffd34a">双倍产出中，剩 <span data-end="${rec.boostUntil}"></span></div>`;
@@ -323,53 +461,15 @@
     if (atk) h += `<div class="kv2"><span>路程</span><span>${n.waves} 段（2 倍速约 ${n.waves === 20 ? 3 : 1.5} 分钟），每 ${n.waves / 5} 段一个检查点</span></div>`;
     else h += `<div class="kv2"><span>波数</span><span>${n.waves} 波（2 倍速约 ${n.waves === 20 ? 3 : 1.5} 分钟）</span></div>`;
     h += `<div class="kv2"><span>推荐战力</span><span><b style="color:${pc}">${fmt(recPw)}</b>　你的${atk ? '攻城战力' : ''} ${fmt(pw)}</span></div>`;
-    if (cp) h += `<div class="kv2"><span>检查点</span><span style="color:#ffd34a">已推进到第 ${cp.sec} 段</span></div>`;
+    if (cp) h += `<div class="kv2"><span>检查点</span><span style="color:#ffd34a">已推进到第 ${cp.sec} 段：从第 ${cp.sec + 1} 段起、车队 60% 血、最多 2 星、只能用一次</span></div>`;
     h += `<div class="kv2"><span>最好成绩</span><span class="stars">${starText(rec.stars)}</span></div>`;
     const rate = M.nodeRate(P, n.id, now), links = M.linkCount(P, n.id);
     h += `<div class="kv2"><span>前哨产出</span><span>${M.liberated(P, n.id) ? `每小时 ${PRODN[n.prod]} ${rate >= 10 ? fmt(rate) : rate.toFixed(1)}（补给线 ${links} 条 +${links * 5}%）` : `收复后产出${PRODN[n.prod]}`}</span></div>`;
     if (n.buff) h += `<div class="kv2"><span>全局加成</span><span style="color:${M.liberated(P, n.id) ? '#ffd34a' : '#8a9099'}">★ ${n.buff.text}${M.liberated(P, n.id) ? '（生效中）' : '（收复后生效）'}</span></div>`;
     h += `<div class="kv2"><span>星级</span><span>${atk ? '收复 1 星，车队剩 50% 2 星、80% 3 星' : '守住 1 星，城墙剩 50% 2 星、80% 3 星'}；新星芯片 +3</span></div>`;
-    h += preBattle();
-    const pre = hasRun ? '放弃上局并' : '';
-    if (!open) h += `<button data-act="start" disabled>先收复相邻的据点</button>`;
-    else if (cp) h += `<button data-act="start">${pre}从检查点出发<small style="display:block;font-size:13px;opacity:0.85;margin-top:2px">第 ${cp.sec + 1} 段起 · 车队 60% 血 · 最多 2 星 · 只能用一次</small></button><button class="alt" data-act="startFresh">${pre}从头出发</button>`;
-    else h += `<button data-act="start">${pre}${atk ? '出战攻城' : sg ? '出战守城' : '巡防（守城）'}</button>`;
-    if (rec.stars >= 3) {
-      const c = M.sweepCost(n.id);
-      h += `<button class="alt" data-act="sweep" ${M.canSweep(P, n.id) ? '' : 'disabled'}>扫荡（燃料 ${c}，拿约 70% 的金币）</button>`;
-    }
-    return h + '</div>';
-  }
-
-  function supplyOptions(cur, other) {
-    return '<option value="">不带</option>' + M.SUPPLIES.filter(s => (P.supplies[s.id] || 0) > 0 && s.id !== other)
-      .map(s => `<option value="${s.id}" ${cur === s.id ? 'selected' : ''}>${s.name}（${P.supplies[s.id]}）</option>`).join('');
-  }
-
-  function preBattle() {
-    let h = `<div class="sw"><label><input type="checkbox" data-set="auto" ${settings.auto ? 'checked' : ''}>自动选卡</label>
-      <label style="flex-basis:100%">流派 <select data-set="build" style="margin-left:auto">${Object.entries(BUILDS).map(([k, b]) =>
-        `<option value="${k}" ${settings.build === k ? 'selected' : ''}>${b.name}${b.skills.length ? '（' + b.skills.map(s => SKILLS[s].short).join('') + '）' : ''}</option>`).join('')}</select></label>`;
-    // 没有武器库只能用突击步枪；载具看机库等级；补给能带几个看补给站
-    const ws = M.bLv(P, 'armory') ? Object.keys(WEAPONS).filter(w => M.weaponUnlocked(P, w)) : [];
-    const cw = M.curWeapon(P);
-    if (ws.length > 1) h += `<label style="flex-basis:100%">主武器 <select data-pset="weapon" style="margin-left:auto">${ws.map(w => `<option value="${w}" ${cw === w ? 'selected' : ''}>${WEAPONS[w].name}</option>`).join('')}</select></label>`;
-    const vs = Object.keys(VEHICLES).filter(v => P.garage[v] && M.vehAllowed(P, v)), cv = M.useVehicle(P);
-    if (vs.length) h += `<label style="flex-basis:100%">载具 <select data-pset="vehicle" style="margin-left:auto"><option value="">不带</option>${vs.map(v => `<option value="${v}" ${cv === v ? 'selected' : ''}>${VEHICLES[v].name} Lv${P.garage[v].lv}</option>`).join('')}</select></label>`;
-    if (P.research.r_start) {
-      h += `<label style="flex-basis:100%">开局技能 <select data-set="startSkill" style="margin-left:auto">${Object.keys(SKILLS).filter(k => k !== 'gun').map(k =>
-        `<option value="${k}" ${settings.startSkill === k ? 'selected' : ''}>${SKILLS[k].name}</option>`).join('')}</select></label>`;
-    }
-    const ns = M.supplySlots(P);
-    if (ns && M.SUPPLIES.some(s => P.supplies[s.id] > 0)) {
-      if (!(P.supplies[settings.sup1] > 0)) settings.sup1 = '';
-      if (!(P.supplies[settings.sup2] > 0) || settings.sup2 === settings.sup1 || ns < 2) settings.sup2 = '';
-      h += `<label style="flex-basis:100%">补给 1 <select data-set="sup1" style="margin-left:auto">${supplyOptions(settings.sup1, settings.sup2)}</select></label>`;
-      if (ns >= 2) h += `<label style="flex-basis:100%">补给 2 <select data-set="sup2" style="margin-left:auto">${supplyOptions(settings.sup2, settings.sup1)}</select></label>`;
-    }
-    const miss = [!M.bLv(P, 'armory') && '武器库能换主武器', !M.bLv(P, 'hangar') && '机库能带载具', !M.bLv(P, 'depot') && '补给站能带消耗品'].filter(Boolean);
-    if (miss.length) h += `<div class="muted" style="flex-basis:100%">基地里盖了${miss.join('，')}</div>`;
-    return h + '</div>';
+    if (rec.stars >= 3) h += `<div class="kv2"><span>扫荡</span><span>花燃料 ${M.sweepCost(n.id)}，拿约 70% 的金币</span></div>`;
+    if (cp && M.nodeOpen(P, n.id)) h += `<button class="alt" data-act="startFresh">${load(KEY_RUN, null) ? '放弃上局并' : ''}从头出发（不用检查点）</button>`;
+    return h + CLOSE;
   }
 
   function currentDiff() {
@@ -379,8 +479,8 @@
   }
 
   function freeBlock(hasRun) {
-    return `<details><summary>自由挑战（20 波，自定义难度）</summary>
-      <div class="muted" style="margin-top:6px">不计星级。奖励金币、芯片和装备，难度越高越多。</div>
+    return `<div class="big" style="font-size:24px">自由挑战</div>
+      <div class="muted">20 波守城，自定义难度。不计星级。奖励金币、芯片和装备，难度越高越多。</div>
       <div class="row"><span>难度</span><input data-set="diff" type="range" min="1" max="10" step="1" value="${settings.diff}"><span class="val" id="diffVal"></span></div>
       <div class="sw" style="margin-top:0"><label><input type="checkbox" data-set="custom" ${settings.custom ? 'checked' : ''}>自定义倍率</label></div>
       <div id="custom" style="display:${settings.custom ? 'block' : 'none'}">
@@ -389,7 +489,7 @@
         <div class="row"><span>城墙血量</span><input data-set="cWall" type="range" min="30" max="300" step="10" value="${settings.cWall}"><span class="val" id="cWallV"></span></div>
       </div>
       <div class="mult" id="multInfo"></div>
-      <button data-act="free">${hasRun ? '放弃上局并开始' : '开始自由挑战'}</button></details>`;
+      <button data-act="free">${hasRun ? '放弃上局并开始' : '开始自由挑战'}</button>`;
   }
 
   function refreshFree() {
@@ -507,10 +607,10 @@
     const map = powerStrip() + mv + baseGrid() + '<div class="muted btip">点空地建造，点建筑升级、搬迁、拆除，进去用原来的功能（研究、城防、武器、载具、制作）。两块地中间的 ＋ 是相邻加成。</div>';
     if (desk) {
       const right = baseSel >= 0 ? tilePanel(baseSel) : baseSummary();
-      return `<div class="cols"><div class="colA sticky">${boxCard()}${map}</div><div class="colB">${right}</div></div>`;
+      return `<div class="cols"><div class="colA sticky">${map}</div><div class="colB">${right}</div></div>`;
     }
     if (baseSel >= 0) return '<button class="alt back" data-act="bBack">‹ 返回基地</button>' + tilePanel(baseSel);
-    return boxCard() + map;
+    return map;
   }
   // 电脑版右栏（没选地块时）：基地概况
   function baseSummary() {
@@ -529,7 +629,7 @@
     if (!M.tileOpen(P, i)) return `<div class="card2"><div class="title">没开放的地块</div><div class="muted">指挥部升到 Lv${M.tileUnlockLv(i)} 开放。</div>${traitLine(i)}</div>`;
     const t = B.tiles[i];
     if (!t) return buildList(i);
-    return bPanel(i, t) + ({ lab: labPanel, workshop: defPanel, armory: pageArmory, hangar: pageHangar, depot: depotPanel }[t.b] || (() => ''))();
+    return bPanel(i, t) + ({ lab: labPanel, workshop: defPanel, armory: pageArmory, hangar: pageHangar, depot: () => depotPanel() + '<h3>补给箱</h3>' + boxCard() }[t.b] || (() => ''))();
   }
   function buildList(i) {
     let h = `<div class="card2"><div class="title">空地 · 建造</div>${traitLine(i)}<div class="muted">建造、升级立即完成；拆除全额返还；搬迁免费。</div></div>`;
@@ -666,6 +766,7 @@
   }
 
   function openItem(id) {
+    sheetFn = null; sheetBack = null;
     const it = M.itemById(P, id);
     if (!it) return;
     it.isNew = false; saveP();
@@ -693,6 +794,7 @@
 
   // 通用弹窗：显示一串奖励
   function openRewards(title, lines) {
+    sheetFn = null; sheetBack = null;
     $('sheetBody').innerHTML = `<div class="big" style="font-size:24px">${title}</div>` + lines.map(l => `<div class="kv2">${l}</div>`).join('') +
       '<button class="alt" data-act="close">好</button>';
     show('sheet', true);
@@ -702,6 +804,7 @@
 
   // 开补给箱：箱子抖 → 炸开发光（颜色看开到的最好品质）→ 东西一行行出来
   function openBox(out) {
+    sheetFn = null;
     const rarOf = r => r.kind === 'item' ? r.item.rar : r.kind === 'bp' ? 2 : 0;
     const best = Math.max(0, ...out.map(rarOf));
     $('sheetBody').innerHTML = `<div class="boxOpen r${best}"><div class="rays"></div><div class="glow"></div>
@@ -724,16 +827,17 @@
   const itemLine = it => `<span style="color:${rarColor(it.rar)};font-weight:700">${esc(itemName(it))}</span><span>${M.mainText(it)}</span>`;
 
   $('sheet').onclick = e => {
-    if (e.target === $('sheet')) { show('sheet', false); renderBase(); return; }
+    if (e.target === $('sheet')) { closeSheet(); return; }
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled) return;
     const id = +b.dataset.id, act = b.dataset.act;
-    if (act === 'close') { show('sheet', false); renderBase(); return; }
+    if (act === 'close') { closeSheet(); return; }
     if (act === 'equip') M.equip(P, id);
     else if (act === 'unequip') M.unequip(P, b.dataset.k);
     else if (act === 'enhance') { const ok = M.enhance(P, id); saveP(); renderBase(); openItem(id); AUD.play(ok ? 'ui_up' : 'ui_deny'); if (ok) flash('#sheetBody .bigico'); return; }
     else if (act === 'salvage') M.salvage(P, [id]);
-    saveP(); show('sheet', false); renderBase();
+    else { onAct(e); return; }   // 其它按钮和页面里的一样处理
+    saveP(); closeSheet();
   };
 
   function upOk(sel, box) { AUD.play('ui_up'); AUD.vibe(8); flash(sel, box); }
@@ -741,7 +845,7 @@
   // ---------- 补给站（基地建筑里打开）：制作消耗品 ----------
   function depotPanel() {
     const n = M.supplySlots(P), disc = M.craftDisc(P);
-    let h = `<h3>制作</h3><div class="muted">出战前在据点详情里选，现在能带 ${n} 个，开局时消耗。零件来自工厂类前哨、补给箱。${disc ? `<span style="color:#9fe07a">制作花费 -${pctTxt(disc)}</span>` : ''}</div><div class="grid">`;
+    let h = `<h3>制作</h3><div class="muted">出战前在出战页的补给槽里选，现在能带 ${n} 个，开局时消耗。零件来自工厂类前哨、补给箱。${disc ? `<span style="color:#9fe07a">制作花费 -${pctTxt(disc)}</span>` : ''}</div><div class="grid">`;
     for (const s of M.SUPPLIES) {
       const c = M.craftCost(P, s), gate = M.craftBlock(P, s), can = !gate && P.parts >= c.parts && P.coins >= c.coin;
       h += `<div class="up">${ico('ui_s_' + s.id, '', 'uico' + (M.supplyOpen(P, s) ? '' : ' off'))}<div class="info"><div class="n">${s.name}<small>库存 ${P.supplies[s.id] || 0}</small></div><div class="d">${s.text}</div>
@@ -833,14 +937,32 @@
   }
 
   // ---------- 基地里的点击和输入 ----------
-  $('page').addEventListener('click', e => {
+  function onAct(e) {
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled || !b.dataset.act) return;
     const act = b.dataset.act, now = Date.now();
+    const hideSheet = () => { sheetFn = null; sheetBack = null; show('sheet', false); };
     if (act === 'node' || act === 'siegeGo') {
-      selNode = b.dataset.id; regionIdx = M.REGIONS.findIndex(r => r.id === M.NODES[selNode].region); renderBase();
+      selNode = b.dataset.id; regionIdx = M.REGIONS.findIndex(r => r.id === M.NODES[selNode].region); hideSheet(); renderBase();
     }
-    else if (act === 'region') { regionIdx = +b.dataset.r; selNode = null; renderBase(); }
+    else if (act === 'region') { regionIdx = +b.dataset.r; selNode = null; hideSheet(); renderBase(); }
+    // ----- 出战页的弹卡 -----
+    else if (act === 'nodeInfo') openSheet(nodeSheet);
+    else if (act === 'regionInfo') openSheet(regionSheet);
+    else if (act === 'openProd') openSheet(prodSheet);
+    else if (act === 'openBoxCard') openSheet(boxSheet);
+    else if (act === 'openAbyss') openSheet(() => abyssCard(!!load(KEY_RUN, null), Date.now()) + CLOSE);
+    else if (act === 'openFree') openSheet(() => freeBlock(!!load(KEY_RUN, null)) + CLOSE);
+    else if (act === 'openRebirth') openSheet(() => rebirthCard() + CLOSE);
+    else if (act === 'openCfg') openSheet(cfgSheet);
+    else if (act === 'openPick') { const k = b.dataset.k; openSheet(() => pickSheet(k)); }
+    else if (act === 'pick') {
+      if (b.classList.contains('off')) { AUD.play('ui_deny'); return; }
+      const k = b.dataset.k, v = b.dataset.v;
+      if (k === 'weapon') M.setWeapon(P, v); else if (k === 'vehicle') M.setVehicle(P, v); else { settings[k] = v; saveSettings(); }
+      saveP(); AUD.play('ui_equip');
+      if (k === 'build' || k === 'startSkill') renderBase(); else closeSheet();   // 战前设置选完不关
+    }
     else if (act === 'start') startNode(selNode);
     else if (act === 'startFresh') startNode(selNode, true);
     else if (act === 'free') startFree();
@@ -910,8 +1032,9 @@
     else if (act === 'boxFree' || act === 'box') {
       const n = act === 'boxFree' ? 1 : +b.dataset.n, out = [];
       for (let i = 0; i < n; i++) { const r = M.openBox(P, now, Math.random, act === 'boxFree'); if (r) out.push(r); }
+      const back = sheetFn === boxSheet ? boxSheet : null;
       saveP(); renderBase();
-      if (out.length) openBox(out);
+      if (out.length) { openBox(out); sheetBack = back; }
     }
     else if (act === 'claim') { if (M.claimTask(P, now, +b.dataset.i)) { saveP(); renderBase(); AUD.play('ui_claim'); flash(`[data-act=claim][data-i="${b.dataset.i}"]`, '.up'); } else AUD.play('ui_deny'); }
     else if (act === 'claimBonus') {
@@ -941,7 +1064,8 @@
     }
     else if (act === 'stress') { location.search = '?stress=1'; }
     else if (act === 'res') { setRes(b.dataset.v); renderBase(); }
-  });
+  }
+  $('page').addEventListener('click', onAct);
 
   function onSet(e) {
     const ps = e.target.closest('[data-pset]');
@@ -961,6 +1085,8 @@
   }
   $('page').addEventListener('input', onSet);
   $('page').addEventListener('change', onSet);
+  $('sheet').addEventListener('input', onSet);
+  $('sheet').addEventListener('change', onSet);
 
   // ================= 出战 =================
   // fresh = 不用检查点，从头打
@@ -997,7 +1123,7 @@
     game = g; paused = false; cardsShown = false; ended = false; cpSaved = g.cp;
     game.showNumbers = settings.nums;
     game.setHeight(view.H);
-    show('base', false); show('end', false); show('pause', false); show('cards', false); show('sheet', false);
+    show('base', false); show('end', false); show('pause', false); show('cards', false); show('sheet', false); sheetFn = null; sheetBack = null;
     show('hudBtns', true); refreshHudBtns();
     show('devPanel', devMode);
     document.body.classList.add('inGame');
