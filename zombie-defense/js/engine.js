@@ -38,6 +38,7 @@
       this.rand = mulberry32(opt.seed || ((Math.random() * 1e9) | 0));
       this.showNumbers = opt.showNumbers !== false;
       this.stress = !!opt.stress;
+      this.stressN = opt.stressN != null ? opt.stressN : 300;   // 压测：场上保持几只怪
       this.opt = { diff: this.diff, B: opt.B, waves: opt.waves, terrain: opt.terrain, special: opt.special, startSkill: opt.startSkill, ctx: opt.ctx,
         weapon: opt.weapon, vehicle: opt.vehicle, endless: opt.endless, specials: opt.specials, mods: opt.mods, mode: opt.mode };
       this.ctx = opt.ctx || null;    // 界面用：这局是哪个据点
@@ -400,8 +401,8 @@
       // 刷怪
       if (this.stress) {
         let alive = 0;
-        for (const e of this.enemies) if (e.alive) alive++;
-        for (let i = alive; i < 300; i++) {
+        for (const e of this.enemies) if (e.alive) { if (alive >= this.stressN) { e.alive = false; continue; } alive++; }
+        for (let i = alive; i < this.stressN; i++) {
           const e = this.spawn(['walker', 'runner', 'shield', 'flyer', 'bloater'][(this.rand() * 5) | 0], false, false);
           e.y = -100 + this.rand() * this.wallY * 0.75;
         }

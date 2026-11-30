@@ -580,6 +580,8 @@
       }
     }
 
+    // 性能测试用的开关（ui.js 的性能测试改它）：lod 一律整张画、noEnemies 不画怪、noNums 不画伤害数字、noAdd 不画叠加特效
+    const DBG = window.__zdPerf || (window.__zdPerf = {});
     function draw(g, info) {
       const v = view;
       const want = !(info && info.art === false);
@@ -627,7 +629,7 @@
       drawIces(F);
       drawBarrels(g);
       drawBursts();
-      drawEnemies(g);
+      if (!DBG.noEnemies) drawEnemies(g);
       drawFieldVehicle(g);
       drawBullets(g);
       drawShells(F);
@@ -648,7 +650,7 @@
       drawPickups();
 
       // 伤害数字
-      for (const n of g.nums) if (n.t > 0) drawNum(n, Math.min(1, n.t / n.T * 1.6));
+      if (!DBG.noNums) for (const n of g.nums) if (n.t > 0) drawNum(n, Math.min(1, n.t / n.T * 1.6));
       ctx.globalAlpha = 1;
 
       ctx.restore();
@@ -707,6 +709,7 @@
     // 收集起来统一用 lighter 混合画，减少切换
     function add(im, x, y, w, h, rot, a) { addFx.push(im, x, y, w, h, rot, a); }
     function flushAdd() {
+      if (DBG.noAdd) addFx.length = 0;
       if (!addFx.length) return;
       ctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < addFx.length; i += 7) {
@@ -874,7 +877,7 @@
       sorted.sort((a, b) => (a.y + a.r) - (b.y + b.r));
       if (wrecks.length) drawWrecks(g);
       if (structs) drawStructs(g, structs);
-      const lod = alive > 200;   // 怪太多：整张图画，不切件
+      const lod = DBG.lod || alive > 200;   // 怪太多：整张图画，不切件
       sparksLeft = 6;
       // 影子
       ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath();

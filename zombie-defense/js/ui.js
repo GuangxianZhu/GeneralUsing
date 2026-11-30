@@ -20,7 +20,8 @@
   const saveP = () => M.save(localStorage, P);
   const saveSettings = () => save(KEY_SET, settings);
   const qOpt = () => ({ off: !settings.quizOn, lv: settings.quizLv || 0 });
-  const stressMode = /[?&]stress=1/.test(location.search);
+  const benchMode = /[?&]bench=1/.test(location.search);
+  const stressMode = benchMode || /[?&]stress=1/.test(location.search);
   const devMode = /[?&]dev=1/.test(location.search);
 
   const canvas = $('cv');
@@ -1229,6 +1230,7 @@
       <div class="kv2"><span>击杀</span><span>${fmt(P.stats.kills)}</span></div>
       <div class="kv2"><span>补给箱</span><span>开过 ${P.box.opened} 次</span></div>`;
     h += `<button class="alt" data-act="stress">性能压测（300 只怪）</button>`;
+    h += `<button class="alt" data-act="bench">性能测试<small>自动跑 9 组对照，约 40 秒，最后出一张表（截图发给开发者）</small></button>`;
     return h;
   }
 
@@ -1399,6 +1401,7 @@
       } catch (err) { $('impMsg').textContent = '导入失败：' + err.message; importArmed = false; }
     }
     else if (act === 'stress') { location.search = '?stress=1'; }
+    else if (act === 'bench') { location.search = '?bench=1'; }
     else if (act === 'res') { setRes(b.dataset.v); renderBase(); }
   }
   $('page').addEventListener('click', onAct);
@@ -1754,7 +1757,9 @@
     if (game) {
       if (!paused && game.state === 'run') {
         const n = settings.speed2 ? 2 : 1;
+        const t0 = performance.now();
         for (let i = 0; i < n && game.state === 'run'; i++) game.update(dt);
+        if (bench) bench.up += performance.now() - t0;
       }
       // 攻城：到了新的检查点马上写进存档，中途退出也不丢
       if (game.cp && game.cp !== cpSaved && game.cp.snap && game.ctx && game.ctx.mode === 'node') { cpSaved = game.cp; M.setCheckpoint(P, game.ctx.id, game.cp); saveP(); }
@@ -1762,7 +1767,9 @@
       if ((game.state === 'win' || game.state === 'lose') && !ended) endRun();
       devTick(raw);
       const live = !paused && !ended && game.state === 'run';
+      const t1 = performance.now();
       renderer.draw(game, { fps: (settings.fps || game.stress) ? fps : 0, art: settings.art, sfx: live ? AUD : null, amb: !ended && !game.stress ? AUD : null });
+      if (bench) benchTick(now, performance.now() - t1);
       saveT += raw; sideT += raw;
       if (sideOk) updateSides();
       if (saveT > 3) { saveT = 0; if (!paused) saveRun(); }
@@ -1810,9 +1817,50 @@
     setTimeout(() => { show('title', false); titleEl.classList.remove('out'); }, 450);
   };
 
+  // ---------- 性能测试（?bench=1）：压测场景下按顺序跑几组对照，每组先热身 1 秒再量 3 秒 ----------
+  // up = 逻辑 update 的 JS 时间，dr = 绘制的 JS 时间，帧 = 两帧之间的实际间隔（含 GPU 和浏览器合成）
+  const BENCH = [
+    ['100 只 · 切件', { n: 100 }], ['200 只 · 切件', { n: 200 }], ['200 只 · 整张图', { n: 200, lod: 1 }],
+    ['200 只 · 关伤害数字', { n: 200, noNums: 1 }], ['200 只 · 关叠加特效', { n: 200, noAdd: 1 }], ['200 只 · 低清', { n: 200, den: 0.6 }],
+    ['200 只 · 不画怪', { n: 200, noEnemies: 1 }], ['300 只 · 自动整张', { n: 300 }], ['0 只', { n: 0 }],
+  ];
+  let bench = null;
+  function benchSet(i) {
+    const c = BENCH[i][1], D = window.__zdPerf;
+    for (const k of ['lod', 'noNums', 'noAdd', 'noEnemies']) D[k] = !!c[k];
+    renderer.setDensity(c.den || RES[settings.res] || RES.std); view = renderer.resize(); game.setHeight(view.H);
+    game.stressN = c.n;
+    bench.i = i; bench.t0 = performance.now(); bench.last = 0; bench.fr = []; bench.up = 0; bench.dr = 0; bench.n = 0;
+  }
+  function benchTick(now, drMs) {
+    const B = bench, el = now - B.t0;
+    if (el < 1000) { B.up = 0; return; }   // 热身
+    if (B.last) B.fr.push(now - B.last);
+    B.last = now; B.dr += drMs; B.n++;
+    $('benchMsg').textContent = `性能测试 ${B.i + 1} / ${BENCH.length}：${BENCH[B.i][0]}`;
+    if (el < 4000) return;
+    const fr = B.fr.slice().sort((a, b) => a - b), avg = fr.reduce((a, b) => a + b, 0) / Math.max(1, fr.length);
+    B.res.push([BENCH[B.i][0], 1000 / avg, fr[Math.floor(fr.length * 0.9)] || 0, B.up / B.n, B.dr / B.n, game.enemies.filter(e => e.alive).length]);
+    if (B.i + 1 < BENCH.length) { benchSet(B.i + 1); return; }
+    // 出结果
+    bench = null; paused = true;
+    renderer.setDensity(RES[settings.res] || RES.std); view = renderer.resize(); game.setHeight(view.H);
+    const ua = navigator.userAgent.match(/(iPhone|iPad|Android[^;]*|Windows|Mac OS X)/), cv = $('cv');
+    let h = `<div class="big" style="font-size:22px">性能测试结果</div><div class="muted">${ua ? ua[1] : ''} · 屏幕 ${innerWidth}×${innerHeight} × ${devicePixelRatio} · 画布 ${cv.width}×${cv.height} · 贴图${settings.art === false ? '关' : '开'} · 清晰度 ${settings.res || 'std'}</div>`;
+    h += '<table class="btab"><tr><th>场景</th><th>帧数</th><th>慢帧ms</th><th>逻辑ms</th><th>绘制ms</th></tr>';
+    for (const r of B.res) h += `<tr><td>${r[0]}</td><td><b>${r[1].toFixed(1)}</b></td><td>${r[2].toFixed(0)}</td><td>${r[3].toFixed(1)}</td><td>${r[4].toFixed(1)}</td></tr>`;
+    h += '</table><div class="muted">帧数 = 平均每秒帧数；慢帧 = 最慢 10% 的帧间隔；逻辑、绘制 = 每帧 JS 用时。帧间隔明显大于逻辑 + 绘制，说明卡在 GPU 或浏览器合成。</div>';
+    $('benchBox').innerHTML = h + '<button class="alt" onclick="location.search=\'\'">退出</button>';
+    $('benchBox').style.display = 'block'; $('benchMsg').style.display = 'none';
+  }
+
   if (stressMode) {
     show('base', false);
-    enterGame(new Game({ stress: true, H: view.H, showNumbers: settings.nums }));
+    enterGame(new Game({ stress: true, H: view.H, showNumbers: settings.nums, stressN: benchMode ? 100 : 300 }));
+    if (benchMode) {
+      document.body.insertAdjacentHTML('beforeend', '<div id="benchMsg"></div><div id="benchBox" class="card2"></div>');
+      bench = { res: [] }; benchSet(0);
+    }
   } else {
     showBase();
   }

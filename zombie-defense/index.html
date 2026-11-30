@@ -273,6 +273,13 @@
   .prow { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 15px; }
   .prow > span:first-child { flex: 1; }
   .prow.off > span:first-child { opacity: 0.55; }
+  /* 性能测试 */
+  #benchMsg { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); z-index: 60; background: rgba(0, 0, 0, 0.75); color: #ffd34a; padding: 6px 12px; border-radius: 6px; font-size: 14px; pointer-events: none; white-space: nowrap; }
+  #benchBox { display: none; position: fixed; left: 10px; right: 10px; top: 60px; z-index: 61; max-height: calc(100% - 80px); overflow: auto; }
+  .btab { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13px; }
+  .btab th, .btab td { padding: 4px 3px; text-align: right; border-bottom: 1px solid rgba(190, 185, 150, 0.22); }
+  .btab th:first-child, .btab td:first-child { text-align: left; }
+  .btab b { color: #ffd34a; }
   /* 人员 */
   .pface { position: relative; width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 6px; overflow: hidden; }
   .pface.big { width: 72px; height: 72px; }
