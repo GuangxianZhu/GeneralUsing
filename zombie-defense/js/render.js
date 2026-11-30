@@ -774,10 +774,26 @@
         if (f.k === 'elec') {
           const L = 1700, x2 = f.ox + f.dx * L, y2 = f.oy + f.dy * L;
           ctx.lineCap = 'round';
-          ctx.globalAlpha = a * 0.22; ctx.strokeStyle = '#4aa8ff'; ctx.lineWidth = f.w * 2;
+          const bolt = A.img('fx_lightning');
+          ctx.globalAlpha = a * (bolt ? 0.14 : 0.22); ctx.strokeStyle = '#4aa8ff'; ctx.lineWidth = f.w * 2;
           ctx.beginPath(); ctx.moveTo(f.ox, f.oy); ctx.lineTo(x2, y2); ctx.stroke();
-          // 地上窜的电弧：每段随机抖，过几帧换一次形状
           const k = (g.time * 10) | 0, seg = 26;
+          // 有闪电贴图：沿电场宽度并排铺 3 条（中间亮、两边暗），每条切成几段、各用不同的帧，0.1 秒换一次
+          if (bolt) {
+            ctx.lineCap = 'butt';
+            const SEG = 6, sl = L / SEG, seed = f.ox | 0;
+            for (const [off, th, al] of [[-0.55, 0.8, 0.35], [0, 1, 0.6], [0.55, 0.8, 0.35]]) {
+              for (let i = 0; i < SEG; i++) {
+                const h = hash(k * 13 + i * 5 + (off * 10 | 0) + seed);
+                const j = (off + (h - 0.5) * 0.25) * f.w, s0 = i * sl, s1 = s0 + sl;
+                const ax = f.ox + f.dx * s0 - f.dy * j, ay = f.oy + f.dy * s0 + f.dx * j;
+                const bx = f.ox + f.dx * s1 - f.dy * j, by = f.oy + f.dy * s1 + f.dx * j;
+                strip(A.img('fx_lightning', k + i * 7 + (off * 10 | 0)), ax, ay, bx, by, f.w * th, a * al);
+              }
+            }
+            continue;
+          }
+          // 没贴图：地上窜的电弧，每段随机抖，过几帧换一次形状
           ctx.globalAlpha = a * 0.85; ctx.strokeStyle = '#cfe9ff'; ctx.lineWidth = 3;
           for (let side = -1; side <= 1; side += 2) {
             ctx.beginPath();
@@ -1415,7 +1431,7 @@
         }
         if (A.img('fx_lightning')) {
           const p = o.pts, k = (g.time * 24) | 0;
-          for (let i = 0; i + 3 < p.length; i += 2) strip(A.img('fx_lightning', k + i), p[i], p[i + 1], p[i + 2], p[i + 3], 46, a);
+          for (let i = 0; i + 3 < p.length; i += 2) strip(A.img('fx_lightning', k + i), p[i], p[i + 1], p[i + 2], p[i + 3], 70, a);
           continue;
         }
         ctx.globalAlpha = a;
