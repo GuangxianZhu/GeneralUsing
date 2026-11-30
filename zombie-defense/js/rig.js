@@ -292,5 +292,50 @@
     return k < 1;
   }
 
-  root.ZD_RIG = { build, pose, draw, burst, stepBurst, drawBurst, regions, pointOf, ORDER, PART_NAMES };
+  // ---------------------------------------------------------------- 走路帧缓存
+  // 走路姿势只跟相位有关：第一次用到时把一圈预渲染成 WALK_N 帧（贴图原分辨率），之后每只怪每帧只画 1 张图
+  // 冰冻色、闪白各一套，用到哪帧才做哪帧。攻击动作不走缓存（逐件画）
+  const WALK_N = 12;
+  function walkCache(b) {
+    if (b.walkC) return b.walkC;
+    const W = b.W, H = b.H, ox = Math.ceil(W * 0.2), oy = Math.ceil(H * 0.1);
+    return (b.walkC = { ox, oy, fw: W + 2 * ox, fh: Math.ceil(H * 1.32), base: [], ice: [], white: [] });
+  }
+  function walkFrame(b, i, kind) {
+    const C = walkCache(b);
+    let f = C.base[i];
+    if (!f) {
+      f = C.base[i] = makeCanvas(C.fw, C.fh);
+      draw(f.getContext('2d'), b, pose(b, { walk: i / WALK_N, atk: -1, hit: 0 }), C.ox + b.W / 2, C.oy + b.H, 1, {});
+    }
+    if (kind === 'ice') return C.ice[i] || (C.ice[i] = tinted(f, '#bfefff', 0.4));
+    if (kind === 'white') return C.white[i] || (C.white[i] = tinted(f, '#ffffff', 0.85));
+    return f;
+  }
+  // 和 draw(pose(b, { walk, atk: -1, hit, hitSide })) 画出来一样；opt: { flash, freeze, alpha, hit, hitSide }
+  function drawWalk(ctx, b, walk, x, y, scale, opt) {
+    opt = opt || {};
+    const C = walkCache(b), i = (((Math.round((walk || 0) * WALK_N)) % WALK_N) + WALK_N) % WALK_N;
+    const f = walkFrame(b, i), a0 = opt.alpha == null ? 1 : opt.alpha;
+    const dx = -(C.ox + b.W / 2) * scale, dy = -(C.oy + b.H) * scale, w = C.fw * scale, h = C.fh * scale;
+    let px = x, py = y;
+    const hit = opt.hit || 0;
+    if (hit > 0) {
+      // 受击：整张图往上跳、绕躯干支点侧倾（跟 pose 里 hit 的根变换一样）
+      const hp = pivotOf(b.def, 'torso', b.W, b.H);
+      ctx.save();
+      const pvx = x + (hp[0] - b.W / 2) * scale, pvy = y + (hp[1] - b.H) * scale;
+      ctx.translate(pvx, pvy - 0.035 * b.H * hit * scale);
+      ctx.rotate(0.08 * hit * (opt.hitSide || 1));
+      ctx.translate(-pvx, -pvy);
+    }
+    ctx.globalAlpha = a0;
+    ctx.drawImage(f, px + dx, py + dy, w, h);
+    if (opt.freeze > 0) { ctx.globalAlpha = a0 * opt.freeze; ctx.drawImage(walkFrame(b, i, 'ice'), px + dx, py + dy, w, h); }
+    if (opt.flash > 0) { ctx.globalAlpha = a0 * opt.flash; ctx.drawImage(walkFrame(b, i, 'white'), px + dx, py + dy, w, h); }
+    ctx.globalAlpha = 1;
+    if (hit > 0) ctx.restore();
+  }
+
+  root.ZD_RIG = { build, pose, draw, drawWalk, walkFrame, WALK_N, burst, stepBurst, drawBurst, regions, pointOf, ORDER, PART_NAMES };
 })(window);

@@ -1230,7 +1230,7 @@
       <div class="kv2"><span>击杀</span><span>${fmt(P.stats.kills)}</span></div>
       <div class="kv2"><span>补给箱</span><span>开过 ${P.box.opened} 次</span></div>`;
     h += `<button class="alt" data-act="stress">性能压测（300 只怪）</button>`;
-    h += `<button class="alt" data-act="bench">性能测试<small>自动跑 9 组对照，约 40 秒，最后出一张表（截图发给开发者）</small></button>`;
+    h += `<button class="alt" data-act="bench">性能测试<small>自动跑 10 组对照，约 40 秒，最后出一张表（截图发给开发者）</small></button>`;
     return h;
   }
 
@@ -1820,14 +1820,14 @@
   // ---------- 性能测试（?bench=1）：压测场景下按顺序跑几组对照，每组先热身 1 秒再量 3 秒 ----------
   // up = 逻辑 update 的 JS 时间，dr = 绘制的 JS 时间，帧 = 两帧之间的实际间隔（含 GPU 和浏览器合成）
   const BENCH = [
-    ['100 只 · 切件', { n: 100 }], ['200 只 · 切件', { n: 200 }], ['200 只 · 整张图', { n: 200, lod: 1 }],
+    ['100 只 · 切件', { n: 100 }], ['200 只 · 切件', { n: 200 }], ['200 只 · 逐件画（旧）', { n: 200, noCache: 1 }], ['200 只 · 整张图', { n: 200, lod: 1 }],
     ['200 只 · 关伤害数字', { n: 200, noNums: 1 }], ['200 只 · 关叠加特效', { n: 200, noAdd: 1 }], ['200 只 · 低清', { n: 200, den: 0.6 }],
     ['200 只 · 不画怪', { n: 200, noEnemies: 1 }], ['300 只 · 自动整张', { n: 300 }], ['0 只', { n: 0 }],
   ];
   let bench = null;
   function benchSet(i) {
     const c = BENCH[i][1], D = window.__zdPerf;
-    for (const k of ['lod', 'noNums', 'noAdd', 'noEnemies']) D[k] = !!c[k];
+    for (const k of ['lod', 'noCache', 'noNums', 'noAdd', 'noEnemies']) D[k] = !!c[k];
     renderer.setDensity(c.den || RES[settings.res] || RES.std); view = renderer.resize(); game.setHeight(view.H);
     game.stressN = c.n;
     bench.i = i; bench.t0 = performance.now(); bench.last = 0; bench.fr = []; bench.up = 0; bench.dr = 0; bench.n = 0;

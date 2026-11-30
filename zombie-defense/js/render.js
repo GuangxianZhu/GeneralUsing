@@ -580,7 +580,7 @@
       }
     }
 
-    // 性能测试用的开关（ui.js 的性能测试改它）：lod 一律整张画、noEnemies 不画怪、noNums 不画伤害数字、noAdd 不画叠加特效
+    // 性能测试用的开关（ui.js 的性能测试改它）：lod 一律整张画、noCache 走路也逐件画、noEnemies 不画怪、noNums 不画伤害数字、noAdd 不画叠加特效
     const DBG = window.__zdPerf || (window.__zdPerf = {});
     function draw(g, info) {
       const v = view;
@@ -1242,6 +1242,8 @@
       if (lod) {
         const w = b.W * sc, bob = Math.sin(s.walk * TAU * 2) * H * 0.015;
         ctx.drawImage(b.src, x - w / 2, foot - H + bob, w, H);
+      } else if (atk < 0 && !DBG.noCache) {
+        RIG.drawWalk(ctx, b, s.walk, x, foot, sc, { flash, freeze, hit: hit * 0.5, hitSide: e.uid & 1 ? 1 : -1 });   // 走路：用预渲染的帧
       } else {
         const T = RIG.pose(b, { walk: s.walk, atk, hit: hit * 0.5, hitSide: e.uid & 1 ? 1 : -1 });
         RIG.draw(ctx, b, T, x, foot, sc, { flash, freeze });
