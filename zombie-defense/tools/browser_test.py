@@ -1,4 +1,4 @@
-# 无头浏览器测试：手机视口走一遍 地图 → 据点（攻城、检查点、收复后守城）→ 战斗 → 结算 → 基地（建造、升级、电力不够、搬迁、拆除、停工、研究、城防、制作、补给箱）→ 任务 → 区域 → 武器库 / 机库 → 深渊 → 后两个区域 → 成就图鉴 → 轮回 → 存档 → 旧存档迁移（v2、v3）→ 电脑版，截图
+# 无头浏览器测试：手机视口走一遍 地图 → 据点（攻城、检查点、收复后守城）→ 战斗 → 结算 → 答题工单 → 基地（建造、升级、电力不够、搬迁、拆除、停工、研究、城防、制作、补给箱）→ 任务 → 区域 → 武器库 / 机库 → 深渊 → 后两个区域 → 成就图鉴 → 轮回 → 存档 → 旧存档迁移（v2、v3）→ 电脑版，截图
 # 用法：python3 tools/browser_test.py [截图目录]   （需要 playwright 和 chrome）
 import sys, pathlib, http.server, threading, functools
 from playwright.sync_api import sync_playwright
@@ -110,6 +110,52 @@ with sync_playwright() as p:
     # 任务页
     pg.tap('#tabs [data-tab=task]'); pg.wait_for_timeout(200)
     pg.screenshot(path=str(OUT / '2_task.png'))
+
+    # 答题工单：收复第一个据点后开放，送 3 张；答对给奖励、答错进错题本、不会拿 1/3；标记有问题；刷新不换题；关掉不补单
+    QZ = "JSON.stringify((() => { const Q = window.__zd.P.quiz; return { on: Q.on, cards: Q.cards.length, t: Q.t > 0, box: Object.keys(Q.box).length, streak: Q.streak, rp: Q.rp, n: Q.stats.n, right: Q.stats.right, skip: Q.stats.skip, wrong: Q.stats.wrong, flag: Q.flag.length }; })())"
+    RES = "[window.__zd.P.coins, window.__zd.P.parts, window.__zd.P.fuel, window.__zd.P.chips]"
+    QV = "(() => { const v = window.__zd.Q.view(window.__zd.P.quiz.cards[0]); return [v.ans, v.scene, v.opts.join('|')]; })()"
+    pg.tap('#tabs [data-tab=map]'); pg.wait_for_timeout(250)
+    print('工单开放:', pg.evaluate(QZ), '| 入口气泡:', pg.inner_text('[data-act=openQuiz] .bub'))
+    pg.screenshot(path=str(OUT / '2a_quiz_map.png'))
+    v0 = pg.evaluate(QV)
+    pg.reload(); pg.wait_for_timeout(800)
+    print('刷新后同一道题、同一个选项顺序:', pg.evaluate(QV) == v0)
+    pg.tap('[data-act=openQuiz]'); pg.wait_for_timeout(300)
+    pg.screenshot(path=str(OUT / '2b_quiz_card.png'))
+    r0 = pg.evaluate(RES)
+    pg.tap(f'#sheet [data-act=qAns][data-c="{v0[0]}"]'); pg.wait_for_timeout(1300)
+    pg.screenshot(path=str(OUT / '2c_quiz_right.png'), full_page=True)
+    r1 = pg.evaluate(RES)
+    print('答对:', pg.inner_text('#sheetBody .qstamp'), '| 奖励:', pg.inner_text('#sheetBody .qrw').replace('\n', ' '), '| 资源变化:', [b - a for a, b in zip(r0, r1)])
+    if not any(b > a for a, b in zip(r0, r1)): errors.append('答对没拿到资源')
+    pg.tap('#sheet [data-act=qNext]'); pg.wait_for_timeout(250)
+    a = pg.evaluate(QV)[0]
+    pg.tap(f'#sheet [data-act=qAns][data-c="{(a + 1) % 4}"]'); pg.wait_for_timeout(900)
+    pg.screenshot(path=str(OUT / '2d_quiz_wrong.png'), full_page=True)
+    print('答错:', pg.inner_text('#sheetBody .qstamp'), '| 选错的标红:', pg.locator('#sheetBody .qopt.wrong').count(), '| 正确的标绿:', pg.locator('#sheetBody .qopt.right').count())
+    pg.tap('#sheet [data-act=qFlag]'); pg.wait_for_timeout(150)
+    print('标记按钮:', pg.inner_text('#sheet [data-act=qFlag]'))
+    pg.tap('#sheet [data-act=qNext]'); pg.wait_for_timeout(250)
+    r0 = pg.evaluate(RES)
+    pg.tap('#sheet [data-act=qSkip]'); pg.wait_for_timeout(900)
+    print('不会:', pg.inner_text('#sheetBody .qstamp'), '| 资源变化:', [b - a for a, b in zip(r0, pg.evaluate(RES))], '| 状态:', pg.evaluate(QZ))
+    q = pg.evaluate("JSON.parse(" + QZ + ")")
+    if q['box'] != 2 or q['right'] != 1 or q['wrong'] != 1 or q['skip'] != 1 or q['flag'] != 1 or not q['t']: errors.append('工单状态不对: ' + str(q))
+    pg.screenshot(path=str(OUT / '2e_quiz_empty.png'))
+    pg.tap('#sheet [data-act=close]'); pg.wait_for_timeout(150)
+    pg.tap('#tabs [data-tab=task]'); pg.wait_for_timeout(150)
+    pg.tap('[data-act=taskTab][data-v=quiz]'); pg.wait_for_timeout(200)
+    pg.evaluate("document.querySelectorAll('details.qbook')[0].open = true")
+    pg.screenshot(path=str(OUT / '2f_quiz_book.png'), full_page=True)
+    print('错题本:', pg.locator('details.qbook').count(), '题 | 标记列表:', pg.input_value('#flagTxt')[:40])
+    # 关掉工单：不补单、停表；再打开从现在计时
+    pg.evaluate("window.__zd.P.quiz.t = Date.now() - 1")
+    pg.tap('#btnSet'); pg.wait_for_timeout(150); pg.tap('[data-set=quizOn]'); pg.wait_for_timeout(150)
+    print('关掉工单后:', pg.evaluate(QZ))
+    pg.tap('[data-set=quizOn]'); pg.wait_for_timeout(150)
+    print('再打开:', pg.evaluate(QZ))
+    pg.tap('#tabs [data-tab=task]'); pg.wait_for_timeout(100); pg.tap('[data-act=taskTab][data-v=daily]'); pg.wait_for_timeout(100)
 
     # 基地：给资源；没盖实验室不能研究，打过两个区域 BOSS 可以把指挥部升到 Lv3
     BASE = "JSON.stringify((() => { const P = window.__zd.P, M = window.__zd.M, B = M.baseOf(P); return { hq: B.hq, tiles: B.tiles.map((t, i) => t ? i + ':' + t.b + t.lv : '').filter(Boolean).join(' '), pw: M.powerUse(P) + '/' + M.powerSupply(P), stop: Object.keys(M.stoppedSet(P)).length, coins: P.coins, parts: P.parts }; })())"
@@ -362,6 +408,7 @@ with sync_playwright() as p:
     pg4.tap('#tabs [data-tab=base]'); pg4.wait_for_timeout(250)
     pg4.screenshot(path=str(OUT / '25_v4_base.png'))
     pg4.reload(); pg4.wait_for_timeout(1000)
+    print('升上来的老存档补发工单:', pg4.evaluate("JSON.stringify({ on: window.__zd.P.quiz.on, cards: window.__zd.P.quiz.cards.length })"))
     print('再打开不再弹说明:', not pg4.evaluate("document.getElementById('sheet').classList.contains('show')"), '| 存档 v', pg4.evaluate("JSON.parse(localStorage.getItem('zd_profile_v4')).v"))
     ctx4.close()
 
@@ -384,6 +431,10 @@ with sync_playwright() as p:
     pg3.click('[data-act=bBuild][data-b=workshop]'); pg3.wait_for_timeout(150)
     pg3.click('.tile[data-i="6"]'); pg3.wait_for_timeout(200)
     pg3.screenshot(path=str(OUT / '22c_desk_lab.png'))
+    pg3.evaluate("window.__zd.P.nodes.f1 = { stars: 1, clears: 1 }; window.__zd.renderBase()"); pg3.wait_for_timeout(200)
+    pg3.click('[data-act=openQuiz] >> nth=0'); pg3.wait_for_timeout(300)
+    pg3.screenshot(path=str(OUT / '22d_desk_quiz.png'))
+    pg3.click('#sheet [data-act=close]'); pg3.wait_for_timeout(150)
     pg3.click('[data-act=bMove]'); pg3.wait_for_timeout(150); pg3.click('.tile[data-i="8"]'); pg3.wait_for_timeout(150)
     print('电脑版基地搬迁:', pg3.evaluate("window.__zd.M.baseOf(window.__zd.P).tiles.map((t, i) => t ? i + ':' + t.b : '').filter(Boolean).join(' ')"))
     pg3.click('#tabs [data-tab=map]'); pg3.wait_for_timeout(200)

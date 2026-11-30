@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const DATA = window.ZD_DATA, { Game } = window.ZD_ENGINE, M = window.ZD_META;
+  const Q = window.ZD_QUIZ;   // 答题工单
   // 新旧文件混在缓存里时 audio.js 可能还没有：用空实现兜底
   const AUD = window.ZD_AUDIO || { unlock() {}, play() {}, loop() {}, stopAll() {}, vibe() {}, set() {} };
   const { SKILLS, RARITY, BUILDS, TERRAIN, WEAPONS, VEHICLES, ENEMIES } = DATA;
@@ -14,10 +15,11 @@
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 存储满或被禁用 */ } };
   const del = k => { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } };
 
-  const settings = Object.assign({ diff: 3, custom: false, cHp: 100, cCount: 100, cWall: 100, auto: true, speed2: false, nums: true, fps: false, art: true, sound: true, vibe: true, build: 'balanced', startSkill: 'lance', sup1: '', sup2: '', res: 'std' }, load(KEY_SET, {}));
+  const settings = Object.assign({ diff: 3, custom: false, cHp: 100, cCount: 100, cWall: 100, auto: true, speed2: false, nums: true, fps: false, art: true, sound: true, vibe: true, build: 'balanced', startSkill: 'lance', sup1: '', sup2: '', res: 'std', quizOn: true, quizLv: 0 }, load(KEY_SET, {}));
   let P = M.load(localStorage);
   const saveP = () => M.save(localStorage, P);
   const saveSettings = () => save(KEY_SET, settings);
+  const qOpt = () => ({ off: !settings.quizOn, lv: settings.quizLv || 0 });
   const stressMode = /[?&]stress=1/.test(location.search);
   const devMode = /[?&]dev=1/.test(location.search);
 
@@ -80,7 +82,7 @@
     game = null;
     document.body.classList.remove('inGame'); show('sideL', false); show('sideR', false);
     const now = Date.now();
-    M.updateSieges(P, now); M.dailyEnsure(P, now); saveP();
+    M.updateSieges(P, now); M.dailyEnsure(P, now); Q.tick(P, now, qOpt()); saveP();
     show('base', true); show('hudBtns', false); show('devPanel', false);
     renderBase();
     if (P.notice) {   // 旧存档升上来：说明一次（v3 地图重置、v4 基地重盖）
@@ -114,6 +116,7 @@
   for (const t of $('tabs').children) { const id = TAB_ICO[t.dataset.tab]; if (UI_IMG[id]) t.insertAdjacentHTML('afterbegin', `<span class="tic"><img src="${uimg(id)}" alt=""></span>`); }
   function renderBase() {
     const now = Date.now();
+    if (Q.tick(P, now, qOpt())) saveP();
     // 顶栏只放这一页用得到的资源，点一下看全部
     const mine = TAB_RES[tab] || [];
     $('resLine').innerHTML = RES_ALL.filter(r => mine.indexOf(r[2]) >= 0).map(([id, k, key]) => `<span class="${prevRes && P[key] > prevRes[key] ? 'bump' : ''}">${ico(id, k)}${fmt(P[key])}</span>`).join('');
@@ -122,7 +125,7 @@
     const d = M.dailyEnsure(P, now);
     const taskDot = d.tasks.some(t => !t.claimed && t.prog >= t.goal) || (!d.bonus && d.tasks.every(t => t.claimed)) || achReady();
     const baseDot = baseCanBuild() || Object.keys(M.stoppedSet(P)).length > 0;
-    const mapDot = M.boxFreeToday(P, now);
+    const mapDot = M.boxFreeToday(P, now) || Q.ensure(P).cards.length > 0;
     for (const t of $('tabs').children) {
       t.classList.toggle('on', t.dataset.tab === tab);
       t.classList.toggle('dot', (t.dataset.tab === 'task' && taskDot) || (t.dataset.tab === 'base' && baseDot) || (t.dataset.tab === 'map' && mapDot && tab !== 'map'));
@@ -207,10 +210,10 @@
     b.classList.remove('deny'); void b.offsetWidth; b.classList.add('deny');
   }, true);
   // 点按钮的声音：结果要看成没成功的（升级、领取、开箱）在各自的处理里放
-  const ACT_SND = { node: 'ui_tab', region: 'ui_tab', nodeInfo: 'ui_open', regionInfo: 'ui_open', openProd: 'ui_open', openBoxCard: 'ui_open', openAbyss: 'ui_open', openFree: 'ui_open', openRebirth: 'ui_open', openCfg: 'ui_open', openPick: 'ui_open', taskTab: 'ui_tab', siegeGo: 'ui_tab', item: 'ui_open', tile: 'ui_tab', bBack: 'ui_tab', bMove: 'ui_open', prioUp: 'ui_equip',
+  const ACT_SND = { node: 'ui_tab', region: 'ui_tab', nodeInfo: 'ui_open', regionInfo: 'ui_open', openProd: 'ui_open', openBoxCard: 'ui_open', openAbyss: 'ui_open', openFree: 'ui_open', openRebirth: 'ui_open', openCfg: 'ui_open', openPick: 'ui_open', taskTab: 'ui_tab', siegeGo: 'ui_tab', item: 'ui_open', tile: 'ui_tab', bBack: 'ui_tab', bMove: 'ui_open', prioUp: 'ui_equip', openQuiz: 'ui_open', qNext: 'ui_tab', qBook: 'ui_tab',
     start: 'ui_start', free: 'ui_start', abyss: 'ui_start', resume: 'ui_start',
     wEquip: 'ui_equip', vEquip: 'ui_equip', autoEquip: 'ui_equip', equip: 'ui_equip', unequip: 'ui_equip', salvageLow: 'ui_salvage', salvage: 'ui_salvage' };
-  const ACT_LATER = { pick: 1, up: 1, wLv: 1, wStar: 1, vBuild: 1, vLv: 1, craft: 1, enhance: 1, merge: 1, collect: 1, claim: 1, claimAch: 1, claimBonus: 1, box: 1, boxFree: 1, sweep: 1, bBuild: 1, bUp: 1, hqUp: 1, bDemo: 1 };
+  const ACT_LATER = { pick: 1, up: 1, wLv: 1, wStar: 1, vBuild: 1, vLv: 1, craft: 1, enhance: 1, merge: 1, collect: 1, claim: 1, claimAch: 1, claimBonus: 1, box: 1, boxFree: 1, sweep: 1, bBuild: 1, bUp: 1, hqUp: 1, bDemo: 1, qAns: 1, qSkip: 1 };
   document.addEventListener('click', e => {
     const el = e.target.closest('button, [data-act], [data-tab], [data-sact], #hudBtns > div');
     if (!el || el.closest('#title')) return;
@@ -269,7 +272,9 @@
       fl += `<div class="goFl tl">${floatBtn(sum > 0 ? 'collect' : 'openProd', uimg('ui_sk_coin'), '收取', sum > 0 ? (full ? '满了' : '+' + compact(pd.coin || sum)) : '', full ? 'red' : '')}</div>`;
     }
     const free = M.boxFreeToday(P, now), boxN = Math.floor(P.tickets / M.BOX_COST);
-    fl += `<div class="goFl tr">${floatBtn('openBoxCard', uimg('ui_box'), '补给箱', free ? '免费' : boxN ? '×' + boxN : '', free ? 'g' : '')}</div>`;
+    const Qz = Q.ensure(P), qn = Qz.cards.length, qFull = qn >= Q.cap(P);
+    fl += `<div class="goFl tr col">${floatBtn('openBoxCard', uimg('ui_box'), '补给箱', free ? '免费' : boxN ? '×' + boxN : '', free ? 'g' : '')}`
+      + (Qz.on ? floatBtn('openQuiz', uimg(firstImg('ui_quiz', 'ui_sk_repair')), '工单', qn ? (qFull ? '满了' : '×' + qn) : '', qFull ? 'red' : '') : '') + '</div>';
     const mid = `<div class="goMid">${mapSvg(region, now)}<div class="goFl bl">${floatBtn('openAbyss', uimg('ui_e_abyss') || (A_IMG.st_core ? 'assets/st_core.webp' : ''), '深渊', '', '', !M.abyssOpen(P))}</div>
       <div class="goFl br">${floatBtn('openFree', uimg(firstImg('ui_e_free', 'ui_r_crit')), '挑战')}</div></div>`;
     // 底部操作栏。没收复的据点打攻城（车队推进），收复了的打守城
@@ -569,6 +574,7 @@
   }
   function baseGrid() {
     const B = M.baseOf(P), st = M.stoppedSet(P), open = M.openTiles(B.hq);
+    const qTiles = {}; for (const c of Q.ensure(P).cards) if (c.src.indexOf('b:') === 0) qTiles[c.src.slice(2)] = 1;
     const gnd = uimg('ui_base_ground');
     let h = `<div class="bmap${gnd ? ' gnd' : ''}"><div class="bwall"><span>城墙</span></div><div class="btiles"${gnd ? ` style="background-image:linear-gradient(rgba(10,11,8,0.25),rgba(10,11,8,0.4)),url(${gnd})"` : ''}>`;
     for (let i = 0; i < M.BASE_COLS * M.BASE_ROWS; i++) {
@@ -586,6 +592,7 @@
         inner = cap(BN[t.b].name, t.lv) + (st[t.u] ? '<div class="tstop">停工</div>' : '');
       }
       if (tr) inner += `<span class="ttr ${tr}">${M.TRAITS[tr].name}</span>`;
+      if (t && qTiles[t.b]) inner += '<i class="qmark" data-act="openQuiz">!</i>';
       if (i === baseSel && moveFrom < 0) cls.push('sel');
       if (moveFrom >= 0) { if (i === moveFrom) cls.push('from'); else if (isOpen && i !== M.HQ_TILE) cls.push('target'); }
       h += `<div class="${cls.join(' ')}" data-act="tile" data-i="${i}" style="${style}">${inner}</div>`;
@@ -610,7 +617,7 @@
   }
   function pageBase() {
     const mv = moveFrom >= 0 ? `<div class="note">搬迁${BN[M.baseOf(P).tiles[moveFrom].b].name}：点目标地块（空地，或者和别的建筑互换）<button class="small alt" data-act="bMoveCancel">取消</button></div>` : '';
-    const map = powerStrip() + mv + baseGrid() + '<div class="muted btip">点空地建造，点建筑升级、搬迁、拆除，进去用原来的功能（研究、城防、武器、载具、制作）。两块地中间的 ＋ 是相邻加成。</div>';
+    const map = powerStrip() + quizStrip() + mv + baseGrid() + '<div class="muted btip">点空地建造，点建筑升级、搬迁、拆除，进去用原来的功能（研究、城防、武器、载具、制作）。两块地中间的 ＋ 是相邻加成。</div>';
     if (desk) {
       const right = baseSel >= 0 ? tilePanel(baseSel) : baseSummary();
       return `<div class="cols"><div class="colA sticky">${map}</div><div class="colB">${right}</div></div>`;
@@ -883,12 +890,111 @@
     return `<span>${resTxt(r.kind, PRODN[r.kind])}</span><span>+${fmt(r.amount)}</span>`;
   }
 
+  // ================= 答题工单 =================
+  // 工单弹卡：一张接一张答；qRes 是刚答完的那一张（结果、解析、奖励），点「下一张」清掉
+  let qRes = null;
+  const SUB_TAG = { E: '嵌入式', M: '机械汽车', P: '物理数学' };
+  const LETTERS = 'ABCD';
+  const lvStars = n => '★'.repeat(n) + `<span class="off">${'★'.repeat(5 - n)}</span>`;
+  const qResKeys = res => ['coin', 'parts', 'fuel', 'chips'].filter(k => res[k] > 0);
+  function qRewardLines(res, rp, boost) {
+    const out = qResKeys(res).map(k => `<div class="kv2"><span>${resTxt(k, PRODN[k])}${PRODN[k]}</span><span>+${fmt(res[k])}</span></div>`);
+    if (rp) out.push(`<div class="kv2"><span>研发点</span><span>+${rp}</span></div>`);
+    if (boost) out.push(`<div class="kv2"><span>${esc(boost.name)}</span><span>双倍产出 ${boost.h} 小时</span></div>`);
+    return out;
+  }
+  function qPreviewText(pv) {
+    const parts = qResKeys(pv.res).map(k => `${PRODN[k]} +${compact(pv.res[k])}`);
+    if (pv.rp) parts.push(`研发点 +${pv.rp}`);
+    if (pv.boost) parts.push(`${esc(M.NODES[pv.boost.id].name)}双倍 ${pv.boost.h} 小时`);
+    return parts.join(' · ') || '暂时没有产出可拿（先收复据点）';
+  }
+  function quizHead(v) {
+    return `<div class="qhead"><span class="qkind ${v.src.kind}">${v.src.kind === 'prod' ? '生产工单' : '研发工单'} · ${esc(v.src.name)}</span>${v.rev ? '<span class="qrev">复习</span>' : ''}`
+      + `<span class="qsub">${SUB_TAG[v.sub]}</span><span class="qlv stars">${lvStars(v.lv)}</span></div>`;
+  }
+  function quizFoot() {
+    const Qz = Q.ensure(P), n = Qz.cards.length, cp = Q.cap(P);
+    const nx = !settings.quizOn ? ' · 已在设置里关掉，不再补单' : Qz.t ? ` · 下一张 <b data-end="${Qz.t}"></b>` : n >= cp ? ' · 满了，答掉才会补' : '';
+    return `<div class="qfoot">工单 ${n} / ${cp}${nx}</div>`;
+  }
+  function quizSheet() {
+    const Qz = Q.ensure(P);
+    if (qRes) {
+      const R = qRes, v = R.v;
+      let h = `<div class="qstamp ${R.ok ? 'ok' : R.skip ? 'skip' : 'no'}">${R.ok ? '答对' : R.skip ? '看解析' : '答错'}</div>` + quizHead(v)
+        + `<div class="qtxt qscene">${esc(v.scene)}</div><div class="qtxt qq">${esc(v.q)}</div>`;
+      h += '<div class="qopts done">' + v.opts.map((o, i) => `<div class="qopt ${i === v.ans ? 'right' : i === R.choice ? 'wrong' : ''}"><i>${LETTERS[i]}</i><span>${esc(o)}</span></div>`).join('') + '</div>';
+      h += `<div class="qwhy qtxt"><b>解析</b>${esc(v.why)}</div>`;
+      const lines = qRewardLines(R.res, R.rp, R.boost);
+      h += lines.length ? `<div class="qrw">${R.dbl ? '<div class="qdbl">连对奖励 ×2</div>' : ''}${lines.join('')}</div>` : '<div class="qrw none">这张没有奖励</div>';
+      const notes = [];
+      if (R.box === 1) notes.push('进了错题本，1 天后再出');
+      else if (R.box > 1) notes.push(`复习答对，${Q.BOX_DAYS[R.box - 1]} 天后再复习一次`);
+      if (R.mastered) notes.push('这题掌握了，移出错题本');
+      if (R.newDbl) notes.push(`连对 ${Q.STREAK_N} 题：下一张奖励翻倍`);
+      else if (R.ok && R.streak) notes.push(`连对 ${R.streak}，再对 ${Q.STREAK_N - R.streak} 题下一张翻倍`);
+      if (notes.length) h += `<div class="qnote">${notes.join('<br>')}</div>`;
+      h += `<div class="qbtns"><button class="small alt" data-act="qFlag" data-id="${v.id}">${Qz.flag.indexOf(v.id) >= 0 ? '已标记：这题有问题' : '这题有问题'}</button></div>`;
+      if (Qz.cards.length) h += `<button data-act="qNext">下一张（还有 ${Qz.cards.length} 张）</button>`;
+      return h + quizFoot() + CLOSE;
+    }
+    if (!Qz.cards.length) {
+      return '<div class="big" style="font-size:24px">答题工单</div><div class="qempty">工单都处理完了。</div>' + quizFoot()
+        + (Object.keys(Qz.box).length ? '<button class="alt" data-act="qBook">看错题本</button>' : '') + CLOSE;
+    }
+    const v = Q.view(Qz.cards[0]), pv = Q.preview(P, Qz.cards[0]);
+    let h = quizHead(v) + `<div class="qwho">${esc(v.who)}：</div><div class="qtxt qscene">${esc(v.scene)}</div><div class="qtxt qq">${esc(v.q)}</div>`;
+    h += '<div class="qopts">' + v.opts.map((o, i) => `<button class="qopt" data-act="qAns" data-c="${i}"><i>${LETTERS[i]}</i><span>${esc(o)}</span></button>`).join('') + '</div>';
+    h += `<div class="qpre">${pv.dbl ? '<b>×2</b>' : ''}答对：${qPreviewText(pv)}</div>`;
+    h += `<div class="qbtns"><button class="small alt" data-act="qSkip">不会，看解析</button>${Qz.streak ? `<span class="qstreak">连对 ${Qz.streak}</span>` : ''}</div>`;
+    return h + quizFoot() + CLOSE;
+  }
+  function openQuiz() { qRes = null; openSheet(quizSheet); }
+  // 基地页地块图上方：工单数和下一张倒计时
+  function quizStrip() {
+    const Qz = Q.ensure(P);
+    if (!Qz.on) return '';
+    const n = Qz.cards.length;
+    return `<div class="qstrip" data-act="openQuiz"><span class="qsi">!</span><span>答题工单 <b>${n}</b> / ${Q.cap(P)}</span>`
+      + `<span class="sp"></span>${settings.quizOn && Qz.t ? `<small>下一张 <b data-end="${Qz.t}"></b></small>` : ''}<span class="qgo">${n ? '去答题' : '错题本'}</span></div>`;
+  }
+  // 任务页：错题本和答题统计
+  function pageQuizBook() {
+    const Qz = Q.ensure(P), st = Qz.stats, now = Date.now();
+    const rate = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+    let h = `<div class="muted">答错和按「不会」的题进错题本，1 / 3 / 7 / 21 天后作为工单复习；连续答对 4 次算掌握。</div>`;
+    h += `<div class="card2"><div class="title">答题统计</div>
+      <div class="kv2"><span>答过</span><span>${st.n} 张（答对 ${st.right}、不会 ${st.skip}、答错 ${st.wrong}）</span></div>
+      <div class="kv2"><span>正确率</span><span>${rate(st.right, st.n)}</span></div>
+      ${Object.keys(Q.SUBS).map(k => `<div class="kv2"><span>${Q.SUBS[k]}</span><span>${rate(st.bySub[k][1], st.bySub[k][0])}（${st.bySub[k][0]} 张）</span></div>`).join('')}
+      <div class="kv2"><span>已掌握</span><span>${Qz.mastered} 题</span></div>
+      <div class="kv2"><span>研发点</span><span>${Qz.rp}（攒着，工程学开放后使用）</span></div>
+      <div class="kv2"><span>连对</span><span>${Qz.streak}${Qz.dbl ? ' · 下一张奖励翻倍' : ''}</span></div></div>`;
+    const list = Q.book(P);
+    h += `<h3>错题本（${list.length}）</h3>`;
+    if (!list.length) h += '<div class="muted">没有错题。</div>';
+    for (const q of list) {
+      const due = q.box.due <= now ? '已到期，等下一张工单' : `${Math.max(1, Math.round((q.box.due - now) / 864e5))} 天后复习`;
+      h += `<details class="qbook"><summary><span class="qsub">${SUB_TAG[q.sub]}</span><span class="qtxt qs">${esc(q.q)}</span><small class="qtxt">第 ${q.box.lv} 档 · ${due}</small></summary>
+        <div class="qtxt qscene">${esc(q.scene)}${q.gen ? '（数字每次不同，这是一道示例）' : ''}</div><div class="qtxt"><b>答案：</b>${esc(q.right)}</div><div class="qwhy qtxt"><b>解析</b>${esc(q.why)}</div></details>`;
+    }
+    if (Qz.flag.length) {
+      h += `<h3>标记有问题的题（${Qz.flag.length}）</h3><div class="muted">复制下面的文字发给维护的人。</div>
+        <textarea id="flagTxt" readonly>${esc(Qz.flag.map(id => { const s = Q.sample(id); return s ? `${id}：${s.scene}${s.q}` : id; }).join('\n'))}</textarea>
+        <div class="btnRow"><button class="alt" data-act="copyFlags">复制</button><button class="alt" data-act="clearFlags">清空标记</button></div>`;
+    }
+    return h;
+  }
+
   // ---------- 任务 ----------
   function pageTask() {
     const now = Date.now(), d = M.dailyEnsure(P, now);
     const dDot = d.tasks.some(t => !t.claimed && t.prog >= t.goal) || (!d.bonus && d.tasks.every(t => t.claimed));
-    const h0 = segBar(taskTab, 'taskTab', [['daily', '每日', dDot], ['ach', '成就', achReady()], ['codex', '图鉴']]);
+    const qDue = Object.keys(Q.ensure(P).box).some(id => P.quiz.box[id].due <= now);
+    const h0 = segBar(taskTab, 'taskTab', [['daily', '每日', dDot], ['ach', '成就', achReady()], ['codex', '图鉴'], ['quiz', '错题本', qDue]]);
     if (taskTab === 'ach') return h0 + pageAch();
+    if (taskTab === 'quiz') return h0 + pageQuizBook();
     if (taskTab === 'codex') return h0 + pageCodex();
     return h0 + pageDaily(now, d);
   }
@@ -945,6 +1051,9 @@
       <label><input type="checkbox" data-set="sound" ${settings.sound ? 'checked' : ''}>音效</label>
       <label><input type="checkbox" data-set="vibe" ${settings.vibe ? 'checked' : ''}>震动</label></div>
       <div class="muted">手机卡顿可以关掉「贴图画面」，换回几何画法。震动只在安卓上有效。</div>
+      <h3>答题工单</h3><div class="sw"><label><input type="checkbox" data-set="quizOn" ${settings.quizOn ? 'checked' : ''}>补工单</label></div>
+      ${segBar(settings.quizLv || 0, 'quizLv', [[-1, '偏易'], [0, '标准'], [1, '偏难']])}
+      <div class="muted">关掉后不再补新工单，已有的留着。难度：偏易 / 偏难把出题难度整体降低 / 提高一档。</div>
       <h3>画面清晰度</h3>${segBar(settings.res, 'res', [['low', '流畅'], ['std', '标准'], ['high', '高清']])}
       <div class="muted">标准：和贴图本身一样清楚。流畅：像素更少，手机发烫、电脑同时在跑重活时用。高清：按屏幕满分辨率画，大屏上更吃显卡。</div>`;
     h += `<h3>存档备份</h3><div class="muted">存档在这台手机的浏览器里。定期复制下面这段文字存到备忘录，换手机或丢档时导入。</div>
@@ -977,6 +1086,27 @@
     else if (act === 'openFree') openSheet(() => freeBlock(!!load(KEY_RUN, null)) + CLOSE);
     else if (act === 'openRebirth') openSheet(() => rebirthCard() + CLOSE);
     else if (act === 'openCfg') openSheet(cfgSheet);
+    // ----- 答题工单 -----
+    else if (act === 'openQuiz') openQuiz();
+    else if (act === 'qAns' || act === 'qSkip') {
+      if (qRes || !Q.ensure(P).cards.length) return;
+      const R = Q.answer(P, 0, act === 'qSkip' ? -1 : +b.dataset.c, now, qOpt());
+      saveP();
+      if (!R) { renderBase(); return; }
+      qRes = R; renderBase();
+      AUD.play(R.ok ? 'ui_claim' : R.skip ? 'ui_open' : 'ui_deny'); if (R.ok) AUD.vibe(R.dbl ? [20, 40, 30] : 12);
+      const sb = $('sheetBody'); sb.scrollTop = 0;
+      reveal(sb.querySelectorAll('.qrw .kv2'), 0.08, 0.25); rollNums(sb, 0.3);
+    }
+    else if (act === 'qNext') { qRes = null; $('sheetBody').scrollTop = 0; drawSheet(); }
+    else if (act === 'qFlag') { Q.toggleFlag(P, b.dataset.id); saveP(); drawSheet(); }
+    else if (act === 'qBook') { taskTab = 'quiz'; tab = 'task'; qRes = null; sheetFn = null; show('sheet', false); toTop = true; renderBase(); pageEnter(); }
+    else if (act === 'copyFlags') {
+      const t = $('flagTxt'); t.select();
+      try { navigator.clipboard.writeText(t.value).then(() => { b.textContent = '已复制'; }, () => { document.execCommand('copy'); b.textContent = '已复制'; }); } catch (err) { b.textContent = '长按上面的文字手动复制'; }
+    }
+    else if (act === 'clearFlags') { Q.ensure(P).flag.length = 0; saveP(); renderBase(); }
+    else if (act === 'quizLv') { settings.quizLv = +b.dataset.v; saveSettings(); renderBase(); }
     else if (act === 'openPick') { const k = b.dataset.k; openSheet(() => pickSheet(k)); }
     else if (act === 'pick') {
       if (b.classList.contains('off')) { AUD.play('ui_deny'); return; }
@@ -1103,6 +1233,7 @@
     saveSettings();
     if (k === 'sound' || k === 'vibe') { AUD.set(settings); if (k === 'sound' && settings.sound) { AUD.unlock(); AUD.play('pick'); } }
     if (['diff', 'custom', 'cHp', 'cCount', 'cWall'].indexOf(k) >= 0) refreshFree();
+    if (k === 'quizOn' && e.type === 'change') renderBase();
     if ((k === 'sup1' || k === 'sup2') && e.type === 'change') renderBase();
   }
   $('page').addEventListener('input', onSet);
@@ -1499,6 +1630,6 @@
   } else {
     showBase();
   }
-  window.__zd = { get game() { return game; }, get P() { return P; }, settings, M };  // 调试用
+  window.__zd = { get game() { return game; }, get P() { return P; }, settings, M, Q, renderBase };  // 调试用
   requestAnimationFrame(frame);
 })();

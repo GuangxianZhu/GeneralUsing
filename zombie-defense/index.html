@@ -177,6 +177,46 @@
   .btnRow button { flex: 1; margin: 0; font-size: 14px; padding: 10px 6px; }
   details { margin-top: 14px; background: #1e2125; border: 1px solid #30353b; border-radius: 12px; padding: 10px 14px; }
   summary { font-weight: 700; font-size: 16px; }
+  /* 答题工单：题面、选项、解析用系统字体 */
+  .goFl.col { flex-direction: column; gap: 12px; }
+  .qhead { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px; padding-right: 4px; }
+  .qkind { font-size: 15px; padding: 2px 9px; border-radius: 3px; }
+  .qrev, .qsub { font-size: 12px; padding: 1px 6px; border-radius: 3px; }
+  .qlv { margin-left: auto; font-size: 12px; letter-spacing: 0; }
+  .qwho { font-size: 13px; color: #a6adb6; margin-bottom: 2px; }
+  .qtxt { font-family: -apple-system, "PingFang SC", "Hiragino Sans", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; letter-spacing: 0; }
+  .qscene { font-size: 15px; line-height: 1.65; }
+  .qq { font-size: 16px; font-weight: 700; margin: 6px 0 12px; }
+  .qopts { display: flex; flex-direction: column; gap: 9px; }
+  .qopt { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 10px 12px; text-align: left; border-radius: 5px;
+    font-family: -apple-system, "PingFang SC", "Hiragino Sans", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; font-size: 16px; font-weight: 600; letter-spacing: 0; line-height: 1.35; }
+  .qopt i { flex: none; width: 26px; height: 26px; display: grid; place-items: center; font-style: normal; font-size: 14px; font-weight: 900; border-radius: 50%; }
+  .qpre { font-size: 13px; margin: 12px 0 0; line-height: 1.5; }
+  .qpre b { margin-right: 4px; }
+  .qbtns { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .qstreak { font-size: 14px; }
+  .qfoot { font-size: 12px; color: #8a9099; margin-top: 12px; text-align: center; }
+  .qstamp { display: block; width: max-content; margin: 2px auto 10px; padding: 2px 18px; font-size: 30px; border-radius: 4px; }
+  .qwhy { font-size: 14px; line-height: 1.65; padding: 10px 12px; margin-top: 12px; border-radius: 4px; }
+  .qwhy b { display: block; font-size: 13px; margin-bottom: 2px; }
+  .qrw { margin-top: 10px; }
+  .qrw.none { font-size: 13px; color: #8a9099; }
+  .qdbl { font-size: 14px; margin-bottom: 2px; }
+  .qnote { font-size: 13px; margin-top: 8px; line-height: 1.6; color: #a6adb6; }
+  .qempty { text-align: center; padding: 18px 0 4px; color: #a6adb6; font-size: 15px; }
+  .qstrip { display: flex; align-items: center; gap: 8px; padding: 7px 10px; margin: 8px 0 6px; border-radius: 5px; font-size: 15px; cursor: pointer; }
+  .qstrip .sp { flex: 1; }
+  .qstrip small { font-size: 12px; }
+  .qsi { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; font-weight: 900; font-size: 16px; }
+  .qgo { padding: 3px 10px; border-radius: 3px; font-size: 14px; }
+  .tile .qmark { position: absolute; right: 3px; top: 3px; z-index: 3; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; font-style: normal; font-weight: 900; font-size: 16px; }
+  details.qbook { padding: 8px 12px; margin-top: 8px; }
+  details.qbook summary { font-size: 15px; line-height: 1.45; }
+  details.qbook summary small { display: block; font-size: 12px; color: #8a9099; margin-top: 2px; }
+  details.qbook summary .qs { font-weight: 700; margin-left: 6px; }
+  details.qbook summary .qsub { font-size: 12px; vertical-align: 2px; }
+  details.qbook .qtxt { font-size: 14px; line-height: 1.6; margin-top: 6px; }
+  #flagTxt { height: 96px; }
   /* 基地页：电力条、3 × 5 地块、相邻加成标记、建筑面板 */
   .boxCard { display: flex; align-items: center; gap: 10px; margin-top: 0; }
   .boxCard .boxMini { width: 64px; height: 64px; object-fit: contain; flex: none; }
@@ -445,6 +485,11 @@
 <script src="js/render.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/changelog.js"></script>
+<script src="quiz/bank_e.js"></script>
+<script src="quiz/bank_m.js"></script>
+<script src="quiz/bank_p.js"></script>
+<script src="quiz/gen.js"></script>
+<script src="js/quiz.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

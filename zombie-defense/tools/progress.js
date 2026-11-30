@@ -1,16 +1,32 @@
 // 养成节奏模拟：虚拟玩家从零开始，每天通勤两次、每次打 5 局，看多久打过每个区域的 BOSS
-// 每次打开：收前哨产出、处理反扑、领任务和成就、开补给箱、扫荡、盖和升级基地建筑、升级（研究/城防/武器/载具）、穿装备；每天打一局深渊
+// 每次打开：收前哨产出、处理反扑、答题工单（70% 答对、10% 不会、20% 答错）、领任务和成就、开补给箱、扫荡、盖和升级基地建筑、升级（研究/城防/武器/载具）、穿装备；每天打一局深渊
 // 用法：node tools/progress.js [种子] [最多局数]
 const path = require('path');
 const DATA = require(path.join(__dirname, '../js/data.js'));
 const { Game } = require(path.join(__dirname, '../js/engine.js'));
 const M = require(path.join(__dirname, '../js/meta.js'));
+const Q = require(path.join(__dirname, '../js/quiz.js'));
 
 let seed = Number(process.argv[2] || 1);
 const maxRuns = Number(process.argv[3] || 400);
 const OFF = (process.env.OFF || '').split(',');   // 调试：OFF=abyss,weap,veh 关掉对应系统
 const STOP = process.env.STOP || 'city';
 const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+// 答题用另一条随机数，关掉答题（OFF=quiz）时其它随机过程和原来完全一样
+let qseed = seed * 7 + 13;
+const qrand = () => { qseed = (qseed * 16807) % 2147483647; return qseed / 2147483647; };
+const QACC = Number(process.env.QACC || 0.7);   // 答对率；不会 10%，其余答错
+const quizEco = { n: 0, coin: 0, parts: 0, fuel: 0, chips: 0 };
+function answerQuiz() {
+  if (OFF.includes('quiz')) return;
+  Q.tick(P, now, {}, qrand);
+  while (P.quiz.cards.length) {
+    const v = Q.view(P.quiz.cards[0]), x = qrand();
+    const R = Q.answer(P, 0, x < QACC ? v.ans : x < QACC + 0.1 ? -1 : (v.ans + 1) % 4, now, {}, qrand);
+    if (!R) continue;
+    quizEco.n++; for (const k of ['coin', 'parts', 'fuel', 'chips']) quizEco[k] += R.res[k];
+  }
+}
 
 const P = M.newProfile();
 const T0 = Date.parse('2026-12-01T07:30:00+09:00');
@@ -147,15 +163,16 @@ function playAbyss() {
 }
 
 // 记账：每次升级前后的金币、零件差 = 花掉的；ECO=1 时每打过一个 BOSS 打印收入
-const eco = { spentC: 0, spentP: 0, baseC: 0, baseP: 0 };
+const eco = { spentC: 0, spentP: 0, spentCh: 0, baseC: 0, baseP: 0 };
 function track(fn) {
-  const c0 = P.coins, p0 = P.parts;
+  const c0 = P.coins, p0 = P.parts, h0 = P.chips;
   fn();
-  eco.spentC += c0 - P.coins; eco.spentP += p0 - P.parts;
+  eco.spentC += c0 - P.coins; eco.spentP += p0 - P.parts; eco.spentCh += h0 - P.chips;
 }
 function session() {
   M.collect(P, now);
   M.updateSieges(P, now, rand);
+  answerQuiz();
   M.dailyEnsure(P, now);
   for (let i = 0; i < 3; i++) M.claimTask(P, now, i);
   M.claimBonus(P, now);
@@ -191,7 +208,8 @@ while (runs < maxRuns) {
       bossAt[target.region] = { runs, days: ((now - T0) / 864e5).toFixed(1), pw };
       console.log(`打过 ${M.REGIONS.find(r => r.id === target.region).name} BOSS：第 ${runs} 局，第 ${bossAt[target.region].days} 天，战力 ${pw}`);
       if (process.env.ECO) {
-        console.log(`    累计收入 金币 ${Math.round(P.coins + eco.spentC)} 零件 ${Math.round(P.parts + eco.spentP)}；基地花了 金币 ${eco.baseC} 零件 ${eco.baseP}；手上 金币 ${P.coins} 零件 ${P.parts}`);
+        console.log(`    累计收入 金币 ${Math.round(P.coins + eco.spentC)} 零件 ${Math.round(P.parts + eco.spentP)} 芯片 ${Math.round(P.chips + eco.spentCh)}；基地花了 金币 ${eco.baseC} 零件 ${eco.baseP}；手上 金币 ${P.coins} 零件 ${P.parts}`);
+        if (!OFF.includes('quiz')) console.log(`    答题 ${quizEco.n} 张，拿到 金币 ${quizEco.coin} 零件 ${quizEco.parts} 燃料 ${quizEco.fuel} 芯片 ${quizEco.chips}，研发点 ${P.quiz.rp}`);
         const capT = (defs, t) => defs.filter(d => P[t][d.id]).map(d => `${d.id.slice(2)}${P[t][d.id]}/${M.upCap(P, d, t)}`).join(' ');
         console.log(`    研究 ${capT(M.RESEARCH, 'research')} | 城防 ${capT(M.DEFENSE, 'defense')} | 武器 ${M.curWeapon(P)} ${M.weaponState(P, M.curWeapon(P)).lv}★${M.weaponState(P, M.curWeapon(P)).star} 上限 ${JSON.stringify(M.weaponCaps(P))} | 载具 ${JSON.stringify(P.garage)}`);
         console.log(`    基地 指挥部 Lv${M.baseOf(P).hq} ${M.baseOf(P).tiles.map((t, i) => t ? t.b + t.lv : '').filter(Boolean).join(' ')} 电 ${M.powerUse(P)}/${M.powerSupply(P)}`);
@@ -218,4 +236,5 @@ console.log('基地:', M.baseOf(P).tiles.map((t, i) => t ? i + ':' + t.b + t.lv 
 console.log('指挥部:', baseLog.join('，'));
 console.log('深渊:', abyssLog.filter((x, i) => i % 5 === 0 || i === abyssLog.length - 1).join('\n      '));
 console.log('成就:', Object.keys(P.ach).join(','));
+if (P.quiz) console.log('答题:', JSON.stringify({ n: quizEco.n, coin: quizEco.coin, parts: quizEco.parts, fuel: quizEco.fuel, chips: quizEco.chips, rp: P.quiz.rp, box: Object.keys(P.quiz.box).length, mastered: P.quiz.mastered, stats: P.quiz.stats }));
 console.log('失守中:', Object.keys(P.nodes).filter(id => P.nodes[id].lost).join(',') || '无');

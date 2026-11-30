@@ -316,6 +316,38 @@ body.desk #base.bgimg { background: linear-gradient(rgba(14, 15, 11, 0.55), rgba
 .deny { animation: zdDeny 0.3s ease-out; }
 #endTitle.stamp { animation: zdStamp 0.42s cubic-bezier(0.2, 1.2, 0.4, 1) backwards; }
 
+/* 答题工单：钢板选项、牛皮纸解析、盖章结果 */
+.qkind { font-family: var(--dy); border: 1px solid #000; box-shadow: 0 1px 0 rgba(0, 0, 0, 0.6); }
+.qkind.prod { background: var(--plate-yellow); color: #221a06; }
+.qkind.res { background: linear-gradient(rgba(140, 200, 255, 0.35), rgba(20, 60, 110, 0.6)), var(--tex-steel) center / 256px, #2f5e8a; color: #eaf4ff; text-shadow: 0 1px 0 #000; }
+.qrev { font-family: var(--dy); background: #8a2018; color: #ffe2d8; border: 1px solid #1a0504; }
+.qsub { font-family: var(--dy); color: var(--khaki); border: 1px solid rgba(180, 174, 146, 0.45); }
+.qq { color: var(--ink); }
+button.qopt { color: var(--ink); text-shadow: 0 1px 0 #000; background: var(--plate); border: 2px solid #0a0b08;
+  box-shadow: var(--bevel), 0 3px 0 #0b0c08, 0 5px 8px rgba(0, 0, 0, 0.45); }
+.qopt i { background: var(--plate-yellow); color: #221a06; border: 2px solid #2a1e05; text-shadow: none; }
+div.qopt { color: #9b9a86; background: rgba(8, 9, 6, 0.55); border: 2px solid #0a0b08; }
+div.qopt i { filter: grayscale(1) brightness(0.7); }
+div.qopt.right { color: #f2ffe6; background: linear-gradient(90deg, rgba(110, 200, 70, 0.45), rgba(30, 70, 10, 0.35)); border-color: #7ddc6a; box-shadow: 0 0 10px rgba(125, 220, 106, 0.35); }
+div.qopt.right i { filter: none; background: #7ab83a; border-color: #0e1a08; color: #0d1606; }
+div.qopt.wrong { color: #ffe2d8; background: linear-gradient(90deg, rgba(216, 54, 42, 0.45), rgba(60, 10, 8, 0.35)); border-color: #d8362a; }
+div.qopt.wrong i { filter: none; background: #d8362a; border-color: #1a0504; color: #fff; }
+.qwhy { background: var(--plate-paper); color: #2a2414; border: 2px solid #1c170c; box-shadow: inset 0 1px 0 rgba(255, 255, 240, 0.4), 0 3px 0 #0b0c08; }
+.qwhy b { font-family: var(--dy); font-weight: 400; color: #6a3a10; letter-spacing: 1px; }
+.qpre { color: var(--khaki); }
+.qpre b, .qdbl { font-family: var(--dy); font-weight: 400; color: var(--yellow); text-shadow: 0 1px 0 #000; }
+.qstreak { font-family: var(--dy); color: var(--yellow); text-shadow: 0 1px 0 #000; }
+.qstamp { font-family: var(--dy); letter-spacing: 6px; border: 3px solid currentColor; text-shadow: none; transform: rotate(-2deg); animation: zdStamp 0.42s cubic-bezier(0.2, 1.2, 0.4, 1) backwards; }
+.qstamp.ok { color: #8fe06a; background: rgba(20, 50, 10, 0.55); }
+.qstamp.no { color: #ff6a5a; background: rgba(60, 10, 8, 0.55); }
+.qstamp.skip { color: var(--khaki); background: rgba(8, 9, 6, 0.55); }
+.qstrip { color: var(--ink); background: var(--plate-dark); border: 1px solid #000; border-left: 6px solid var(--yellow); box-shadow: var(--bevel); font-family: var(--dy); text-shadow: 0 1px 0 #000; }
+.qstrip b { font-weight: 400; color: var(--yellow); }
+.qstrip small { font-family: var(--dy); color: var(--khaki); }
+.qsi, .tile .qmark { background: var(--plate-yellow); color: #221a06; border: 2px solid #2a1e05; text-shadow: none; box-shadow: 0 2px 0 #120d03, 0 0 10px rgba(255, 203, 74, 0.6); }
+.tile .qmark { animation: zdPulse 1.4s ease-in-out infinite; }
+.qgo { background: var(--plate-yellow); color: #221a06; border: 1px solid #2a1e05; text-shadow: none; }
+
 /* 开补给箱：箱子抖 → 炸开发光 → 东西一行行出来；光的颜色跟最好的品质 */
 .boxOpen { position: relative; height: 170px; display: flex; align-items: center; justify-content: center; }
 .boxOpen .rays { position: absolute; width: 300px; height: 300px; border-radius: 50%; opacity: 0; transition: opacity 0.3s;

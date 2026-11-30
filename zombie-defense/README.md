@@ -135,6 +135,12 @@
 - **自由挑战**：20 波，难度 1~10 或自定义倍率，不计星级
 - 全部升级立即生效
 - **人员**：页签先占位，幸存者下个版本开放
+- **答题工单**：收复第一个据点后开放，送 3 张。之后每 4 小时补 1 张，最多攒 6 张，攒满停表。入口在出战页右上（补给箱下面），基地页地块图上方也有；有工单的建筑挂「!」
+  - 每张是一道情景选择题：末日营地里的场景，底下是真实的工程问题（嵌入式与设备控制、机械与汽车、物理数学基础），答完都有解析
+  - 报单方是据点或基地建筑，决定题目方向和奖励：生产工单（金币 / 零件 / 燃料据点、发电机、仓库、补给站）答对拿全部收复的金币据点 3 小时的金币产出（建筑报的 4 小时），据点报的单再让这个据点双倍产出 12 小时；研发工单（芯片据点、实验室、武器库、机库、城防工坊）答对拿芯片（3 × 区域倍率）和 1 个研发点
+  - 答错拿 0，按「不会，看解析」拿 1/3；两种都进错题本，1 / 3 / 7 / 21 天后作为工单复习，连续答对 4 次算掌握
+  - 连对 5 题，下一张奖励翻倍。难度跟着已开放的最高区域走（农场 1~2 星 … 市中心 3~5 星），设置里可以整体偏易 / 偏难一档，也可以关掉补单
+  - 任务页「错题本」：答题统计、错题和解析；答完点「这题有问题」标记的题在这页复制出来
 
 ## 文件
 
@@ -150,6 +156,8 @@ js/render.js           Canvas 绘制：有贴图用贴图，没有或没加载�
 js/sprites.js          贴图加载、染色副本、角色切件缓存
 js/audio.js            音效（WebAudio 现场合成）和震动
 js/ui.js               基地界面、选卡、结算、主循环、标题画面、界面动效
+js/quiz.js             答题工单：补单、报单方、出题、奖励、错题本和间隔复习，不依赖浏览器
+quiz/                  题库：bank_e.js（嵌入式与设备控制）、bank_m.js（机械与汽车）、bank_p.js（物理数学基础）、gen.js（参数化模板）
 js/changelog.js        更新记录（标题画面里看）
 tools/sim.js           局内平衡：node tools/sim.js 20 [balanced|gun|boom|elem]
 tools/calibrate.js     各区域、地形、波数下无养成 70% 胜率的血量倍率：node tools/calibrate.js 12 - [farm|highway|port|chem|city] [attack]
@@ -158,6 +166,7 @@ tools/abyss.js         深渊：不同战力能打到第几波、用时：node t
 tools/progress.js      养成节奏：虚拟玩家每天通勤两次各打 5 局（含 1 局深渊），按固定布局盖基地，从零打到市中心 BOSS：node tools/progress.js [种子]（ECO=1 打印每个 BOSS 时的累计收入和基地花费）
 tools/power_check.js   战力公式和实测对比：SNAP=目录 node tools/progress.js 存快照，再 node tools/power_check.js 目录/p300.json
 tools/browser_test.py  无头浏览器全流程测试（playwright）
+tools/quiz_check.js    题库检查（字段、选项、长度、参数化模板 200 个种子）和答题流程：node tools/quiz_check.js [--list]
 rig-editor.html        角色切件编辑器：调切件线、关节点、动画参数，导出 assets/rigs.js
 js/rig.js              角色切件动画（游戏和编辑器共用）
 assets/                战斗贴图（WebP）、index.js（贴图清单）、rigs.js（切件参数）
@@ -179,6 +188,7 @@ tools/audio_levels.py  量音效响度、算音量倍率：python3 tools/audio_l
 - 据点血量由推荐战力换算：`hp = 区域 hp70[波数] × (推荐战力 / 1000)^1.3`，攻城用 `hp70a` 和指数 1.6；新区域先用 calibrate.js 量 hp70 和 hp70a（最后加参数 attack）；改了 `ATTACK`、`STRUCTS` 要重量 hp70a
 - 深渊：2 倍速下一局 2~5 分钟（`node tools/abyss.js`）
 - 界面新增了文字（js/*.js、index.html）就重跑 `tools/font_subset.py`，没裁进去的字会退回系统字体
+- 题库放 `quiz/`，不放 `js/`（字体子集不扫题库）；题面、选项、解析用系统字体。题目只用教科书和公开资料能查到的知识；`id` 改题不改；`opts` 第一个是正确答案；场景 + 题干 ≤ 90 字、选项 ≤ 16 字、解析 ≤ 120 字；改完跑 `node tools/quiz_check.js`
 - css/game.css 里 url() 相对 css/ 目录；JS 往 CSS 变量里塞图片地址要写成绝对地址
 - 每次发版：`sw.js` 的 CACHE 加 1，`js/changelog.js` 最前面加一条
 - 新音效加进 `js/audio.js` 的 `SFX` 表（`[最短间隔秒, 音量倍率, 函数]`），倍率先写 1，跑 `tools/audio_levels.py --write`；BOSS、警报这类比中位数大一点，环境里偶尔一声小一半
