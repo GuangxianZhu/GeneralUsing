@@ -102,9 +102,16 @@
           '<span>保留</span><span>主武器等级和星级、载具、装备、图鉴、消耗品、据点、检查点</span>',
           '<span>页签</span><span>养成、补给并进基地：点建筑打开原来的面板，补给箱在基地页顶部；没打完的那一局作废</span>');
       }
-      P.notice = ''; delete P.refund; saveP();
-      if (lines.length) openRewards(ns.indexOf('v4') >= 0 ? '基地改建' : '攻城模式上线', lines);
+      if (ns.indexOf('p11') >= 0) lines.push(
+        '<span>幸存者</span><span>攻城第一次收复据点会救回幸存者，各有职业、品质和特长</span>',
+        `<span>补发</span><span>按你收复过的据点补了 ${P.grant || 0} 人：${M.peopleOf(P).list.filter(p => p.post).length} 人已经安排到岗位上${M.peopleOf(P).wait.length ? `，${M.peopleOf(P).wait.length} 人人满了在待安置（这次不算超）` : ''}</span>`,
+        '<span>岗位</span><span>基地建筑各有岗位：对口职业 100% 效果，不对口 40%。在「人员」页调</span>',
+        '<span>宿舍</span><span>新建筑：人口上限 +2 / 级；别挨着发电机</span>');
+      const title = ns.indexOf('v4') >= 0 ? '基地改建' : ns.indexOf('v3') >= 0 ? '攻城模式上线' : '幸存者上线';
+      P.notice = ''; delete P.refund; delete P.grant; saveP();
+      if (lines.length) openRewards(title, lines);
     }
+    else if (M.peopleOf(P).wait.length > M.waitMax(P)) openSheet(overflowSheet);
   }
 
   let prevRes = null;   // 上次显示的资源数，涨了就让那一格跳一下
@@ -126,9 +133,11 @@
     const taskDot = d.tasks.some(t => !t.claimed && t.prog >= t.goal) || (!d.bonus && d.tasks.every(t => t.claimed)) || achReady();
     const baseDot = baseCanBuild() || Object.keys(M.stoppedSet(P)).length > 0;
     const mapDot = M.boxFreeToday(P, now) || Q.ensure(P).cards.length > 0;
+    M.postFix(P);
+    const pplDot = peopleDot();
     for (const t of $('tabs').children) {
       t.classList.toggle('on', t.dataset.tab === tab);
-      t.classList.toggle('dot', (t.dataset.tab === 'task' && taskDot) || (t.dataset.tab === 'base' && baseDot) || (t.dataset.tab === 'map' && mapDot && tab !== 'map'));
+      t.classList.toggle('dot', (t.dataset.tab === 'task' && taskDot) || (t.dataset.tab === 'base' && baseDot) || (t.dataset.tab === 'people' && pplDot && tab !== 'people') || (t.dataset.tab === 'map' && mapDot && tab !== 'map'));
     }
     $('page').classList.toggle('goPage', tab === 'map');
     const html = { map: pageMap, base: pageBase, people: pagePeople, gear: pageGear, task: pageTask, set: pageSet }[tab]();
@@ -289,6 +298,8 @@
     else if (cp) st = `<span class="hi">检查点：已推进到第 ${cp.sec} 段</span>`;
     else if ((rec.boostUntil || 0) > now) st = `<span class="hi">双倍产出中，剩 <b data-end="${rec.boostUntil}"></b></span>`;
     else if (md) st = `<span class="hi">轮回词条：${md.name}</span>`;
+    const fb = open ? fitBad(n.id) : null;
+    if (fb && !sg && !rec.lost) st = `<span class="no" data-act="nodeInfo">⚠ ${WEAPONS[M.curWeapon(P)].name}：${fb.join('，')}</span>`;
     const sub = run ? '<small>放弃上局</small>' : '';
     let btn;
     if (!open) btn = '<button class="goBtn" data-act="start" disabled>未开放</button>';
@@ -317,7 +328,8 @@
     };
     const sup = k => { const s = M.SUPPLIES.find(x => x.id === settings[k]); return s ? ['ui_s_' + s.id, s.name] : ['', '']; };
     const s1 = sup('sup1'), s2 = sup('sup2');
-    return slot('weapon', 'ui_w_' + cw, WEAPONS[cw].name, '主武器', false) + slot('vehicle', cv ? 'ui_v_' + cv : '', cv ? VEHICLES[cv].name : '', '载具', !M.bLv(P, 'hangar'))
+    const wb = selNode && M.nodeOpen(P, selNode) ? fitBad(selNode) : null;
+    return slot('weapon', 'ui_w_' + cw, WEAPONS[cw].name, '主武器', false).replace('class="ld', wb ? 'class="ld warn' : 'class="ld') + slot('vehicle', cv ? 'ui_v_' + cv : '', cv ? VEHICLES[cv].name : '', '载具', !M.bLv(P, 'hangar'))
       + slot('sup1', s1[0], s1[1], '补给', ns < 1) + slot('sup2', s2[0], s2[1], '补给', ns < 2);
   }
 
@@ -331,9 +343,11 @@
       t = '主武器';
       const arm = M.bLv(P, 'armory'), cw = M.curWeapon(P);
       if (!arm) note = '基地里盖了武器库才能换主武器。';
+      else if (selNode) note = `「克制」「不利」按${M.NODES[selNode].name}的特色怪和地形算。`;
       for (const w in WEAPONS) {
         const ok = (arm && M.weaponUnlocked(P, w)) || w === cw;
-        g += pk('weapon', w, uimg('ui_w_' + w), WEAPONS[w].name, M.weaponUnlocked(P, w) ? 'Lv ' + M.weaponState(P, w).lv : '没解锁', w === cw, !ok);
+        const f = selNode ? M.weaponFit(P, selNode, w) : null, badge = f && f.score < 0.9 ? '不利' : f && f.score > 1.05 ? '克制' : '';
+        g += pk('weapon', w, uimg('ui_w_' + w), WEAPONS[w].name, M.weaponUnlocked(P, w) ? 'Lv ' + M.weaponState(P, w).lv : '没解锁', w === cw, !ok, badge).replace('<i class="ct">不利', '<i class="ct bad">不利');
       }
     } else if (kind === 'vehicle') {
       t = '载具';
@@ -449,6 +463,14 @@
     return `<svg viewBox="0 0 360 470"><defs>${grad('ngG', '#8fdc62', '#2c7426')}${grad('ngO', '#ffb85a', '#a85a0c')}${grad('ngK', '#7a7d6c', '#2d2f26')}${grad('ngR', '#c0453a', '#571511')}</defs>${lines}${nodes}</svg>`;
   }
 
+  // 主武器克制：据点详情里一行；手上有更合适的就点名
+  function fitRow(id) {
+    const cw = M.curWeapon(P), f = M.weaponFit(P, id, cw), bw = M.betterWeapon(P, id);
+    if (!f.bad.length && !f.good.length) return '';
+    const txt = f.bad.map(t => `<span class="no">${t}</span>`).concat(f.good.map(t => `<span style="color:#9fe07a">${t}</span>`)).join('，');
+    return `<div class="kv2"><span>主武器 · ${WEAPONS[cw].name}</span><span>${txt}${bw ? `<br><span style="color:#ffd34a">换${WEAPONS[bw].name}更合适</span>` : ''}</span></div>`;
+  }
+  const fitBad = id => { const f = M.weaponFit(P, id, M.curWeapon(P)); return f.score < 0.9 ? f.bad : null; };
   // 据点详情（点操作栏里的据点名打开）
   function nodeSheet() {
     const now = Date.now(), n = M.NODES[selNode];
@@ -465,6 +487,7 @@
     else if ((rec.boostUntil || 0) > now) h += `<div class="muted" style="color:#ffd34a">双倍产出中，剩 <span data-end="${rec.boostUntil}"></span></div>`;
     h += `<div class="kv2"><span>地形</span><span>${T.name}（${T.desc}）</span></div>`;
     h += `<div class="kv2"><span>特色怪</span><span>${region.specialName}</span></div>`;
+    h += fitRow(n.id);
     if (md) h += `<div class="kv2"><span>轮回词条</span><span style="color:#ffb35a">${md.name}：${md.text}</span></div>`;
     if (atk) h += `<div class="kv2"><span>路程</span><span>${n.waves} 段（2 倍速约 ${n.waves === 20 ? 3 : 1.5} 分钟），每 ${n.waves / 5} 段一个检查点</span></div>`;
     else h += `<div class="kv2"><span>波数</span><span>${n.waves} 波（2 倍速约 ${n.waves === 20 ? 3 : 1.5} 分钟）</span></div>`;
@@ -555,6 +578,7 @@
       case 'depot': return `出战带 ${lv >= 3 ? 2 : 1} 个；配方：${supNames}`;
       case 'gen': return `电力 +${M.GEN_POWER * lv}；挨着实验室：研究金币 -${2 * lv}%`;
       case 'store': return `前哨产出上限 +${2 * lv} 小时；挨着补给站：制作花费 -${4 * lv}%`;
+      case 'dorm': return `人口上限 +${2 * lv}；每挨着一台发电机 -1`;
     }
     return '';
   }
@@ -570,7 +594,7 @@
   function powerStrip() {
     const sup = M.powerSupply(P), use = M.powerUse(P), n = Object.keys(M.stoppedSet(P)).length;
     const p = Math.min(1, use / Math.max(1, sup));
-    let h = `<div class="pwr${use > sup ? ' over' : ''}"><span class="pl">电力</span><div class="pbar"><div style="width:${(p * 100).toFixed(1)}%"></div></div><b>${use} / ${sup}</b><span class="pl hqx">指挥部 Lv${M.baseOf(P).hq}</span></div>`;
+    let h = `<div class="pwr${use > sup ? ' over' : ''}"><span class="pl">电力</span><div class="pbar"><div style="width:${(p * 100).toFixed(1)}%"></div></div><b>${use} / ${sup}</b><span class="pl hqx" data-act="goPeople">人口 ${M.peopleOf(P).list.length}/${M.popCap(P)}</span><span class="pl hqx">指挥部 Lv${M.baseOf(P).hq}</span></div>`;
     if (n) h += `<div class="alert">电力不够：${n} 座建筑停工。盖或升发电机、升指挥部，或者在指挥部里调停工顺序。</div>`;
     return h;
   }
@@ -668,6 +692,8 @@
     h += traitLine(i, t.b);
     const fx = M.tileEffects(P, i, t.b, t.lv);
     if (fx.length) h += `<div class="kv2"><span>相邻加成</span><span>${fxLines(fx)}</span></div>`;
+    if (t.b === 'dorm') h += `<div class="kv2"><span>容量</span><span>${M.dormCap(P, i, t)} 人</span></div>`;
+    h += postRows(t);
     if (off) h += `<div class="alert" style="margin-top:8px">停工中：电力不够。${d.kind === 'func' ? '已有的等级照常生效，但不能升级、不能制作。' : '自身效果和给出的相邻加成都失效。'}</div>`;
     if (t.lv < M.B_MAX) {
       const why = M.upBlock(P, i), c = M.bCost(t.b, t.lv + 1), du = M.bUseOf({ b: t.b, lv: t.lv + 1 }) - M.bUseOf(t);
@@ -686,7 +712,8 @@
     h += `<div class="kv2"><span>开放地块</span><span>${M.openTiles(B.hq).length} / 14</span></div>`;
     h += `<div class="kv2"><span>建筑等级上限</span><span>Lv ${M.bCap(P)}</span></div>`;
     h += `<div class="kv2"><span>供电</span><span>指挥部 ${M.HQ_POWER0 + M.HQ_POWER * B.hq} + 发电机 ${gens}${plant ? ' + 发电厂 ' + M.PLANT_POWER : ''} = <b>${M.powerSupply(P)}</b></span></div>`;
-    h += `<div class="kv2"><span>耗电</span><span>功能建筑 2 / 级，仓库 1 / 级 = <b>${M.powerUse(P)}</b></span></div>`;
+    h += `<div class="kv2"><span>耗电</span><span>功能建筑 2 / 级，仓库、宿舍 1 / 级 = <b>${M.powerUse(P)}</b></span></div>`;
+    h += `<div class="kv2"><span>人口</span><span>指挥部 ${M.POP_BASE} + 宿舍 = <b>${M.popCap(P)}</b></span></div>`;
     if (!plant) h += `<div class="kv2"><span>发电厂</span><span>收复港口的发电厂：电力 +${M.PLANT_POWER}</span></div>`;
     if (B.hq < M.HQ_MAX) {
       const n = B.hq + 1, c = M.HQ_COST[n], why = M.hqBlock(P);
@@ -706,9 +733,144 @@
     }
     return h;
   }
-  // 人员页：幸存者下个阶段才上线
+  // ================= 人员：幸存者、岗位、待安置 =================
+  const JB = M.JOBS;
+  // 头像：ui_p_<职业>_<m/f>；没有图用职业色块 + 字
+  function face(p, big) {
+    const id = 'ui_p_' + p.job + '_' + (p.sex ? 'f' : 'm'), src = uimg(id);
+    return `<span class="pface${big ? ' big' : ''}" style="--rc:${rarColor(p.rar)};--jc:${JB[p.job].color}">${src ? `<img src="${src}" alt="">` : `<b>${JB[p.job].name.charAt(0)}</b>`}</span>`;
+  }
+  const rarTag = p => `<span class="prar" style="--rc:${rarColor(p.rar)}">${RARITY[p.rar].name}</span>`;
+  const talTxt = p => (p.tal || []).map(k => `<span class="ptal" title="${M.TALENTS[k].text}">${M.TALENTS[k].name}</span>`).join('');
+  // 岗位 key → { 建筑名, 效果文字 }
+  function slotInfo(keys, key) {
+    const s = keys[key];
+    if (!s) return null;
+    const lvl = M.baseOf(P).tiles[s.i];
+    return { s, name: BN[s.b].name + (M.postCount(lvl) > 1 ? ' ' + (s.k + 1) + ' 号岗' : ''), off: !!M.stoppedSet(P)[s.u] };
+  }
+  const fitTag = (p, b) => M.jobFits(p.job, b) ? '<span class="tagE">对口</span>' : '<span class="pmis">不对口 40%</span>';
+  const peopleDot = () => {
+    const D = M.peopleOf(P), keys = M.postFix(P), free = Object.keys(keys).some(k => !M.personAt(P, k));
+    return D.wait.length > M.waitMax(P) || (D.wait.length && D.list.length < M.popCap(P)) || (free && D.list.some(p => !p.post));
+  };
+  function personRow(p, keys, btn) {
+    const si = p.post ? slotInfo(keys, p.post) : null;
+    const where = si ? `在${si.name}${si.off ? '（停工）' : ''} · ${M.POSTS[si.s.b].text(M.postVal(p, si.s.b))}` : p.where === 'wait' || M.peopleOf(P).wait.indexOf(p) >= 0 ? '待安置' : '<span class="no">空闲</span>';
+    return `<div class="up pp" data-act="person" data-id="${p.id}">${face(p)}<div class="info"><div class="n">${esc(p.n)} ${rarTag(p)}<small>${JB[p.job].name}</small></div>
+      <div class="d">${where}</div>${(p.tal || []).length ? `<div class="c">${talTxt(p)}</div>` : ''}</div>${btn || ''}</div>`;
+  }
   function pagePeople() {
-    return `<div class="card2">${uimg('ui_empty_people') ? `<img class="banner" src="${uimg('ui_empty_people')}" alt="">` : ''}<div class="title">人员</div><div class="muted" style="margin-top:6px">幸存者系统还在路上：以后攻城收复据点会救回幸存者，各有职业和品质。</div></div>`;
+    const D = M.peopleOf(P), cap = M.popCap(P), keys = M.postFix(P), slots = M.postSlots(P);
+    const idle = D.list.filter(p => !p.post).length, freeSlots = slots.filter(s => !M.personAt(P, s.key)).length;
+    let h = `<div class="card2"><div class="title">人员<span class="lv">${D.list.length} / ${cap}</span></div>`;
+    h += `<div class="kv2"><span>人口</span><span>${D.list.length} / ${cap}（指挥部 ${M.POP_BASE} + 宿舍 ${cap - M.POP_BASE}）</span></div>`;
+    h += `<div class="kv2"><span>岗位</span><span>${slots.length - freeSlots} / ${slots.length} 有人${idle ? ` · <b style="color:#ffd34a">${idle} 人空闲</b>` : ''}</span></div>`;
+    if (D.wait.length) h += `<div class="kv2"><span>待安置</span><span style="color:${D.wait.length > M.waitMax(P) ? '#ff6a5a' : '#ffd34a'}">${D.wait.length} / ${M.waitMax(P)}</span></div>`;
+    if (D.list.length) h += `<button data-act="pAuto" ${slots.length ? '' : 'disabled'}>一键安排<small style="display:block;font-size:13px;margin-top:2px">按对口和品质重新排所有人</small></button>`;
+    else h += `<div class="muted" style="margin-top:8px">攻城第一次收复据点会救回幸存者：普通据点 1 人，有全局加成的据点 1 人（至少蓝），BOSS 据点 2 人（1 人至少紫）。守住反扑也有 20% 概率救回 1 人。</div>`;
+    h += '</div>';
+    if (D.wait.length) {
+      const room = D.list.length < cap;
+      h += `<h3>待安置</h3>${D.wait.length > M.waitMax(P) ? `<div class="alert">待安置最多 ${M.waitMax(P)} 人：遣散，或者替换掉名单里的人。</div>` : `<div class="muted btip">人满了，盖宿舍或升宿舍就能住进来；待安置的人不能上岗。</div>`}`;
+      for (const p of D.wait) h += personRow(p, keys, room ? `<button class="small" data-act="pAdmit">住进来</button>` : `<button class="small alt" data-act="pSwap" data-id="${p.id}">替换</button>`);
+    }
+    if (D.list.length) {
+      h += '<h3>名单</h3>';
+      const list = D.list.slice().sort((a, b) => b.rar - a.rar || M.JOB_ORDER.indexOf(a.job) - M.JOB_ORDER.indexOf(b.job));
+      for (const p of list) h += personRow(p, keys);
+    }
+    let r = '';
+    if (slots.length) {
+      r += '<h3>岗位</h3><div class="card2">';
+      for (const s of slots) {
+        const p = M.personAt(P, s.key), si = slotInfo(keys, s.key);
+        r += `<div class="prow${si.off ? ' off' : ''}" data-act="slot" data-key="${s.key}"><span>${si.name}${si.off ? ' <span class="no">停工</span>' : ''}</span>
+          <span class="muted">${p ? `${esc(p.n)} · ${M.POSTS[s.b].text(M.postVal(p, s.b))}` : '<span class="no">空</span>'}</span><button class="small alt">›</button></div>`;
+      }
+      r += '</div>';
+    }
+    r += '<h3>职业</h3><div class="card2">';
+    for (const j of M.JOB_ORDER) r += `<div class="kv2"><span style="color:${JB[j].color}">${JB[j].name}</span><span>${JB[j].posts.length ? JB[j].posts.map(b => BN[b].name).join('、') : ''}${JB[j].later ? `<span class="muted">${JB[j].posts.length ? '；' : ''}${JB[j].later}</span>` : ''}</span></div>`;
+    r += `<div class="muted" style="margin-top:6px">对口岗位拿 100% 效果，不对口 40%。品质倍率 白 1 / 绿 1.3 / 蓝 1.7 / 紫 2.2 / 金 3。蓝、紫带 1 条特长，金带 2 条。</div></div>`;
+    return desk ? `<div class="cols"><div class="colA">${h}</div><div class="colB">${r}</div></div>` : h + r;
+  }
+  let dismissArmed = 0;
+  function personSheet(id) {
+    const D = M.peopleOf(P), keys = M.postFix(P), p = D.list.concat(D.wait).find(x => x.id === id);
+    if (!p) return '<div class="muted">这个人已经不在了。</div>' + CLOSE;
+    const inWait = D.wait.indexOf(p) >= 0;
+    let h = `<div class="phead">${face(p, true)}<div><div class="big" style="font-size:24px">${esc(p.n)}</div><div>${rarTag(p)} <b style="color:${JB[p.job].color}">${JB[p.job].name}</b> · ${p.sex ? '女' : '男'}</div></div></div>`;
+    h += `<div class="kv2"><span>对口</span><span>${JB[p.job].posts.map(b => BN[b].name).join('、') || ''}${JB[p.job].later ? `<span class="muted">${JB[p.job].posts.length ? '；' : ''}${JB[p.job].later}</span>` : ''}</span></div>`;
+    h += `<div class="kv2"><span>品质倍率</span><span>× ${M.P_RAR_MUL[p.rar]}</span></div>`;
+    for (const k of p.tal || []) h += `<div class="kv2"><span>特长 · ${M.TALENTS[k].name}</span><span>${M.TALENTS[k].text}</span></div>`;
+    if (inWait) h += `<div class="alert" style="margin-top:8px">待安置：人满了，住进名单才能上岗。</div>`;
+    else {
+      const si = p.post ? slotInfo(keys, p.post) : null;
+      h += `<div class="kv2"><span>现在</span><span>${si ? `${si.name} · ${M.POSTS[si.s.b].text(M.postVal(p, si.s.b))}` : '空闲'}</span></div>`;
+      const slots = M.postSlots(P).map(s => ({ s, v: M.postMul(p, s.b) })).sort((a, b) => b.v - a.v);
+      if (slots.length) {
+        h += '<h3>派到</h3>';
+        for (const { s } of slots) {
+          const o = M.personAt(P, s.key), si2 = slotInfo(keys, s.key), here = p.post === s.key;
+          h += `<div class="up"><div class="info"><div class="n">${si2.name} ${fitTag(p, s.b)}</div><div class="d">${M.POSTS[s.b].text(M.postVal(p, s.b))}</div>
+            <div class="c">${o ? (here ? '就是这里' : '现在是 ' + esc(o.n) + '，会换下来') : '空岗位'}${si2.off ? ' · <span class="no">停工中，暂时没效果</span>' : ''}</div></div>
+            <button class="small${here ? ' alt' : ''}" data-act="pAssign" data-id="${p.id}" data-key="${here ? '' : s.key}">${here ? '撤下' : '派驻'}</button></div>`;
+        }
+      } else h += '<div class="muted">基地里还没有带岗位的建筑。</div>';
+    }
+    const dv = M.dismissValue(P, p);
+    h += `<button class="alt" data-act="pDismiss" data-id="${p.id}">${dismissArmed === p.id ? '再点一次：确认遣散' : '遣散'}<small>给金币 ${fmt(dv)}，人就走了</small></button>`;
+    return h + CLOSE;
+  }
+  function slotSheet(key) {
+    const keys = M.postFix(P), si = slotInfo(keys, key);
+    if (!si) return '<div class="muted">这个岗位已经没了。</div>' + CLOSE;
+    const D = M.peopleOf(P), cur = M.personAt(P, key);
+    let h = `<div class="big" style="font-size:24px">${si.name} · 岗位</div><div class="muted">${M.POSTS[si.s.b].text(M.POSTS[si.s.b].v)}（白色、对口时），× 品质倍率</div>`;
+    if (si.off) h += '<div class="alert" style="margin-top:8px">建筑停工中，岗位暂时没效果。</div>';
+    h += `<div class="kv2"><span>现在</span><span>${cur ? `${esc(cur.n)} · ${M.POSTS[si.s.b].text(M.postVal(cur, si.s.b))}` : '空'}</span></div>`;
+    if (cur) h += `<button class="alt" data-act="pAssign" data-id="${cur.id}" data-key="">撤下 ${esc(cur.n)}</button>`;
+    const cand = D.list.filter(p => p !== cur).sort((a, b) => M.postMul(b, si.s.b) - M.postMul(a, si.s.b));
+    if (cand.length) h += '<h3>换人</h3>';
+    for (const p of cand) {
+      const ps = p.post ? slotInfo(keys, p.post) : null;
+      h += `<div class="up">${face(p)}<div class="info"><div class="n">${esc(p.n)} ${rarTag(p)} ${fitTag(p, si.s.b)}</div><div class="d">${M.POSTS[si.s.b].text(M.postVal(p, si.s.b))}</div><div class="c">${ps ? '现在在' + ps.name : '空闲'}${(p.tal || []).length ? ' · ' + talTxt(p) : ''}</div></div>
+        <button class="small" data-act="pAssign" data-id="${p.id}" data-key="${key}">派驻</button></div>`;
+    }
+    if (!D.list.length) h += '<div class="muted" style="margin-top:8px">还没有幸存者：攻城第一次收复据点会救回来。</div>';
+    return h + CLOSE;
+  }
+  // 待安置满了，或者点了「替换」：选名单里的一个人换走
+  let swapIn = 0;
+  function swapSheet() {
+    const D = M.peopleOf(P), keys = M.postFix(P), pin = D.wait.find(p => p.id === swapIn);
+    if (!pin) return '<div class="muted">这个人已经不在待安置里了。</div>' + CLOSE;
+    let h = `<div class="big" style="font-size:24px">替换</div><div class="muted">遣散名单里的一个人（给金币），${esc(pin.n)}住进来并接手他的岗位。</div>` + personRow(pin, keys);
+    h += '<h3>换走谁</h3>';
+    const list = D.list.slice().sort((a, b) => a.rar - b.rar);
+    for (const p of list) h += personRow(p, keys, `<button class="small alt" data-act="pSwapDo" data-out="${p.id}">换走<small>+${fmt(M.dismissValue(P, p))}</small></button>`);
+    return h + CLOSE;
+  }
+  function overflowSheet() {
+    const D = M.peopleOf(P), keys = M.postFix(P);
+    if (D.wait.length <= M.waitMax(P)) return `<div class="big" style="font-size:24px">处理好了</div><div class="muted">待安置还剩 ${D.wait.length} 人。</div>` + CLOSE;
+    let h = `<div class="big" style="font-size:24px">待安置满了</div><div class="alert" style="margin-top:8px">待安置最多 ${M.waitMax(P)} 人，现在 ${D.wait.length} 人：遣散 ${D.wait.length - M.waitMax(P)} 个，或者替换掉名单里的人。</div>`;
+    for (const p of D.wait) h += personRow(p, keys, `<span class="pbtns"><button class="small alt" data-act="pSwap" data-id="${p.id}">替换</button><button class="small alt" data-act="pDismissNow" data-id="${p.id}">遣散<small>+${fmt(M.dismissValue(P, p))}</small></button></span>`);
+    return h + CLOSE;
+  }
+  // 建筑面板里的岗位行
+  function postRows(t) {
+    const n = M.postCount(t);
+    if (!n) return '';
+    const keys = M.postFix(P);
+    let h = '';
+    for (let k = 0; k < n; k++) {
+      const key = t.u + ':' + k, p = M.personAt(P, key);
+      h += `<div class="kv2 pslot" data-act="slot" data-key="${key}"><span>岗位${n > 1 ? ' ' + (k + 1) : ''}</span><span>${p ? `${face(p)} ${esc(p.n)} · ${M.POSTS[t.b].text(M.postVal(p, t.b))}` : `<span class="no">空</span> · ${M.POSTS[t.b].text(M.POSTS[t.b].v)} 起`} ›</span></div>`;
+    }
+    if (M.BUILDINGS[t.b].kind === 'func' && t.lv < M.B_MAX) h += `<div class="kv2"><span></span><span class="muted">Lv5 多一个岗位</span></div>`;
+    return h;
   }
 
   // ---------- 武器库 / 机库（基地建筑里打开） ----------
@@ -1111,6 +1273,25 @@
     else if (act === 'clearFlags') { Q.ensure(P).flag.length = 0; saveP(); renderBase(); }
     else if (act === 'quizLv') { settings.quizLv = +b.dataset.v; saveSettings(); renderBase(); }
     else if (act === 'openPick') { const k = b.dataset.k; openSheet(() => pickSheet(k)); }
+    // ----- 人员 -----
+    else if (act === 'person') { const id = +b.dataset.id; dismissArmed = 0; openSheet(() => personSheet(id)); }
+    else if (act === 'slot') { const key = b.dataset.key; openSheet(() => slotSheet(key)); }
+    else if (act === 'goPeople') { tab = 'people'; hideSheet(); toTop = true; renderBase(); pageEnter(); }
+    else if (act === 'pAuto') { M.autoAssign(P); saveP(); AUD.play('ui_equip'); renderBase(); }
+    else if (act === 'pAssign') { if (M.assign(P, +b.dataset.id, b.dataset.key)) { saveP(); AUD.play('ui_equip'); } renderBase(); }
+    else if (act === 'pAdmit') { M.admit(P); saveP(); AUD.play('ui_claim'); renderBase(); }
+    else if (act === 'pDismiss') {
+      const id = +b.dataset.id;
+      if (dismissArmed !== id) { dismissArmed = id; drawSheet(); return; }
+      dismissArmed = 0; M.dismiss(P, id); saveP(); AUD.play('ui_claim'); hideSheet(); renderBase();
+    }
+    else if (act === 'pDismissNow') { M.dismiss(P, +b.dataset.id); saveP(); AUD.play('ui_claim'); renderBase(); }
+    else if (act === 'pSwap') { swapIn = +b.dataset.id; openSheet(swapSheet); }
+    else if (act === 'pSwapDo') {
+      M.replacePerson(P, swapIn, +b.dataset.out); saveP(); AUD.play('ui_equip');
+      if (M.peopleOf(P).wait.length > M.waitMax(P)) openSheet(overflowSheet); else hideSheet();
+      renderBase();
+    }
     else if (act === 'pick') {
       if (b.classList.contains('off')) { AUD.play('ui_deny'); return; }
       const k = b.dataset.k, v = b.dataset.v;
@@ -1513,6 +1694,7 @@
         if (R.abyss.ms.length) kv.push(['里程碑', `<span style="color:#ffd34a">${R.abyss.ms.join('、')} 波：芯片 +${R.abyss.chips}、补给券 +${R.abyss.tickets}、金币 +${fmt(R.abyss.coins)}</span>`]);
       }
       if (R.bp) kv.push(['蓝图', `${WEAPONS[R.bp.w].name} +${R.bp.n}`]);
+      if (R.people && R.people.length) kv.push(['救回', R.people.map(p => `<span style="color:${rarColor(p.rar)}">${esc(p.n)}</span>（${RARITY[p.rar].name}${M.JOBS[p.job].name}${p.where === 'wait' ? '，人满了进待安置' : ''}）`).join('<br>')]);
       if (R.unlocked) kv.push(['新武器', `<span style="color:#ffd34a">${R.unlocked.split(',').map(w => WEAPONS[w].name).join('、')} 解锁！去基地的武器库装备</span>`]);
       if (R.newEvos.length) kv.push(['图鉴', `新进化 ${R.newEvos.map(id => DATA.EVOS.find(e => e.id === id).name).join('、')}（芯片 +${10 * R.newEvos.length}）`]);
     }

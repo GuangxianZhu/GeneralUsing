@@ -1,4 +1,4 @@
-# 无头浏览器测试：手机视口走一遍 地图 → 据点（攻城、检查点、收复后守城）→ 战斗 → 结算 → 答题工单 → 基地（建造、升级、电力不够、搬迁、拆除、停工、研究、城防、制作、补给箱）→ 任务 → 区域 → 武器库 / 机库 → 深渊 → 后两个区域 → 成就图鉴 → 轮回 → 存档 → 旧存档迁移（v2、v3）→ 电脑版，截图
+# 无头浏览器测试：手机视口走一遍（含幸存者和人员页、武器克制提醒） 地图 → 据点（攻城、检查点、收复后守城）→ 战斗 → 结算 → 答题工单 → 基地（建造、升级、电力不够、搬迁、拆除、停工、研究、城防、制作、补给箱）→ 任务 → 区域 → 武器库 / 机库 → 深渊 → 后两个区域 → 成就图鉴 → 轮回 → 存档 → 旧存档迁移（v2、v3）→ 电脑版，截图
 # 用法：python3 tools/browser_test.py [截图目录]   （需要 playwright 和 chrome）
 import sys, pathlib, http.server, threading, functools
 from playwright.sync_api import sync_playwright
@@ -479,6 +479,91 @@ with sync_playwright() as p:
     pg3.evaluate(GOD); pg3.evaluate(FAST, 6); pg3.wait_for_timeout(2500)
     pg3.screenshot(path=str(OUT / '23_desk_attack.png'))
     ctx3.close()
+
+    # 幸存者：攻城收复救人、人员页、岗位、一键安排、待安置满了、遣散、替换，武器克制提醒
+    ctx5 = b.new_context(viewport={'width': 430, 'height': 932}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    pg5 = ctx5.new_page()
+    pg5.on('pageerror', lambda e: errors.append(str(e) + ' @ ' + (e.stack or '')[:600]))
+    pg5.on('console', lambda m: m.type == 'error' and errors.append(m.text))
+    pg5.goto(URL); pg5.wait_for_timeout(1200)
+    pg5.tap('#title'); pg5.wait_for_timeout(600)
+    pg5.tap('#tabs [data-tab=people]'); pg5.wait_for_timeout(250)
+    pg5.screenshot(path=str(OUT / '30_people_empty.png'))
+    pg5.tap('#tabs [data-tab=map]'); pg5.wait_for_timeout(200)
+    pg5.tap('[data-act=start]'); pg5.wait_for_timeout(300)
+    pg5.evaluate(GOD); pg5.evaluate(FAST, 0); pg5.wait_for_timeout(600)
+    print('收复救人:', pg5.inner_text('#endKv').replace('\n', ' ')[-60:])
+    pg5.screenshot(path=str(OUT / '31_rescue_end.png'))
+    pg5.tap('#btnEndMenu'); pg5.wait_for_timeout(300)
+    # 盖几座建筑，塞一批人
+    pg5.evaluate("""(() => { const Z = window.__zd, P = Z.P, M = Z.M; Object.assign(P, { coins: 5e6, parts: 2e4, chips: 2000 }); M.baseOf(P).hq = 3;
+      for (const [i, b] of [[6, 'lab'], [4, 'workshop'], [8, 'armory'], [10, 'gen'], [3, 'dorm'], [5, 'depot'], [9, 'gen'], [11, 'store']]) M.build(P, i, b);
+      let s = 9; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+      for (let k = 0; k < 7; k++) M.addPerson(P, M.makePerson(P, r, k % 5));
+      Z.renderBase(); })()""")
+    pg5.tap('#tabs [data-tab=people]'); pg5.wait_for_timeout(250)
+    pg5.screenshot(path=str(OUT / '32_people_list.png'))
+    pg5.tap('[data-act=pAuto]'); pg5.wait_for_timeout(200)
+    print('一键安排:', pg5.evaluate("window.__zd.P.people.list.map(p => p.job + p.rar + '@' + (p.post || '-')).join(' ')"), '| 战力', pg5.evaluate("window.__zd.M.power(window.__zd.M.bonus(window.__zd.P))"))
+    pg5.screenshot(path=str(OUT / '33_people_auto.png'), full_page=True)
+    pg5.tap('h3:has-text("名单") ~ .up.pp >> nth=0'); pg5.wait_for_timeout(250)
+    pg5.screenshot(path=str(OUT / '34_person_sheet.png'))
+    pg5.tap('#sheet [data-act=pAssign] >> nth=1'); pg5.wait_for_timeout(200)
+    pg5.tap('#sheet [data-act=close]'); pg5.wait_for_timeout(150)
+    pg5.tap('.prow[data-act=slot] >> nth=0'); pg5.wait_for_timeout(250)
+    pg5.screenshot(path=str(OUT / '35_slot_sheet.png'))
+    pg5.tap('#sheet [data-act=close]'); pg5.wait_for_timeout(150)
+    # 待安置满了：再塞 7 人，回基地弹出处理
+    pg5.evaluate("""(() => { const Z = window.__zd, P = Z.P, M = Z.M; let s = 77; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+      for (let k = 0; k < 7; k++) M.addPerson(P, M.makePerson(P, r, 0)); })()""")
+    pg5.tap('#tabs [data-tab=map]'); pg5.wait_for_timeout(200)
+    pg5.tap('[data-act=start]'); pg5.wait_for_timeout(300); pg5.evaluate(PAUSE); pg5.wait_for_timeout(200)
+    pg5.tap('#btnToMenu'); pg5.wait_for_timeout(500)
+    print('待安置满了弹窗:', pg5.evaluate("document.getElementById('sheet').classList.contains('show')"), pg5.inner_text('#sheetBody')[:30].replace('\n', ' '))
+    pg5.screenshot(path=str(OUT / '36_overflow.png'))
+    pg5.tap('#sheet [data-act=pDismissNow] >> nth=0'); pg5.wait_for_timeout(150)
+    pg5.tap('#sheet [data-act=pSwap] >> nth=0'); pg5.wait_for_timeout(200)
+    pg5.screenshot(path=str(OUT / '37_swap.png'))
+    pg5.tap('#sheet [data-act=pSwapDo] >> nth=0'); pg5.wait_for_timeout(200)
+    print('遣散、替换后:', pg5.evaluate("JSON.stringify({ list: window.__zd.P.people.list.length, wait: window.__zd.P.people.wait.length, cap: window.__zd.M.popCap(window.__zd.P), sheet: document.getElementById('sheet').classList.contains('show') })"))
+    pg5.evaluate("document.querySelectorAll('#sheet [data-act=close]').forEach(e => e.click())")
+    # 建筑面板里的岗位、宿舍
+    pg5.tap('#tabs [data-tab=base]'); pg5.wait_for_timeout(200)
+    pg5.tap('.tile[data-i="3"]'); pg5.wait_for_timeout(200)
+    pg5.screenshot(path=str(OUT / '38_dorm.png'))
+    pg5.tap('[data-act=bBack]'); pg5.wait_for_timeout(150)
+    pg5.tap('.tile[data-i="6"]'); pg5.wait_for_timeout(200)
+    pg5.screenshot(path=str(OUT / '39_lab_post.png'))
+    # 武器克制：市中心带喷火器
+    pg5.evaluate("""(() => { const Z = window.__zd, P = Z.P, M = Z.M; for (const id in M.NODES) if (M.NODES[id].region !== 'city') P.nodes[id] = { stars: 3, clears: 1 };
+      P.unlockedWeapons.flamer = true; P.arsenal.flamer = { lv: 1, star: 0, bp: 0 }; M.setWeapon(P, 'flamer'); Z.renderBase(); })()""")
+    pg5.tap('#tabs [data-tab=map]'); pg5.wait_for_timeout(200)
+    pg5.evaluate(REGION, 4); pg5.wait_for_timeout(250)
+    print('克制提醒:', pg5.inner_text('.goBar .st') if pg5.query_selector('.goBar .st') else '无', '| 武器槽红点', pg5.evaluate("!!document.querySelector('.ld.warn')"))
+    pg5.screenshot(path=str(OUT / '40_fit_warn.png'))
+    pg5.tap('[data-act=nodeInfo]'); pg5.wait_for_timeout(200)
+    pg5.screenshot(path=str(OUT / '41_fit_sheet.png'))
+    pg5.tap('#sheet [data-act=close]'); pg5.wait_for_timeout(150)
+    pg5.tap('[data-act=openPick][data-k=weapon]'); pg5.wait_for_timeout(200)
+    pg5.screenshot(path=str(OUT / '42_fit_pick.png'))
+    ctx5.close()
+
+    # 老存档补发幸存者：收复过 12 个据点的 v4 存档，人比人口多也不弹「待安置满了」
+    ctx6 = b.new_context(viewport={'width': 430, 'height': 932}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    pg6 = ctx6.new_page()
+    pg6.on('pageerror', lambda e: errors.append(str(e)))
+    pg6.goto(URL); pg6.wait_for_timeout(800)
+    pg6.evaluate("""(() => { const M = window.__zd.M, P = M.newProfile(); delete P.people; P.base.hq = 3; P.stats.runs = 50;
+      Object.keys(M.NODES).slice(0, 12).forEach(id => P.nodes[id] = { stars: 2, clears: 3 });
+      localStorage.setItem('zd_profile_v4', JSON.stringify(P)); localStorage.removeItem('zd_run_v1'); })()""")
+    pg6.reload(); pg6.wait_for_timeout(1000); pg6.tap('#title'); pg6.wait_for_timeout(600)
+    print('补发说明:', pg6.inner_text('#sheetBody').replace('\n', ' ')[:70], '| 人数', pg6.evaluate("JSON.stringify({ list: window.__zd.P.people.list.length, wait: window.__zd.P.people.wait.length, posted: window.__zd.P.people.list.filter(p => p.post).length })"))
+    pg6.screenshot(path=str(OUT / '43_grant.png'))
+    pg6.reload(); pg6.wait_for_timeout(1200)   # 同一标签页刷新不再显示标题画面
+    print('补发后再打开不弹:', not pg6.evaluate("document.getElementById('sheet').classList.contains('show')"))
+    pg6.tap('#tabs [data-tab=people]'); pg6.wait_for_timeout(250)
+    pg6.screenshot(path=str(OUT / '44_grant_people.png'))
+    ctx6.close()
     b.close()
 
 srv.shutdown()

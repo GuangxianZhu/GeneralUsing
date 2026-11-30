@@ -1,5 +1,5 @@
 // 养成节奏模拟：虚拟玩家从零开始，每天通勤两次、每次打 5 局，看多久打过每个区域的 BOSS
-// 每次打开：收前哨产出、处理反扑、答题工单（70% 答对、10% 不会、20% 答错）、领任务和成就、开补给箱、扫荡、盖和升级基地建筑、升级（研究/城防/武器/载具）、穿装备；每天打一局深渊
+// 每次打开：收前哨产出、处理反扑、答题工单（70% 答对、10% 不会、20% 答错）、领任务和成就、开补给箱、扫荡、盖和升级基地建筑、安排幸存者、升级（研究/城防/武器/载具）、穿装备；每天打一局深渊
 // 用法：node tools/progress.js [种子] [最多局数]
 const path = require('path');
 const DATA = require(path.join(__dirname, '../js/data.js'));
@@ -11,7 +11,7 @@ const Q = require(path.join(__dirname, '../js/quiz.js'));
 
 let seed = Number(process.argv[2] || 1);
 const maxRuns = Number(process.argv[3] || 400);
-const OFF = (process.env.OFF || '').split(',');   // 调试：OFF=abyss,weap,veh,form 关掉对应系统
+const OFF = (process.env.OFF || '').split(',');   // 调试：OFF=abyss,weap,veh,form,people 关掉对应系统
 const STOP = process.env.STOP || 'city';
 const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 // 答题用另一条随机数，关掉答题（OFF=quiz）时其它随机过程和原来完全一样
@@ -39,7 +39,7 @@ const PRIORITY = [['research', 'r_dmg'], ['defense', 'd_wall'], ['research', 'r_
   ['research', 'r_start'], ['research', 'r_slot'], ['defense', 'd_mine'], ['defense', 'd_regen']];
 
 // 基地：按固定布局盖，按固定顺序升；实验室夹在两台发电机中间（相邻加成），靠墙的地开了把城防工坊搬过去
-const PLAN = [[6, 'lab'], [4, 'workshop'], [8, 'armory'], [10, 'hangar'], [3, 'gen'], [5, 'depot'], [9, 'gen'], [11, 'store'], [13, 'store']];
+const PLAN = [[6, 'lab'], [4, 'workshop'], [8, 'armory'], [10, 'hangar'], [3, 'gen'], [5, 'depot'], [9, 'gen'], [11, 'dorm'], [13, 'store'], [2, 'dorm'], [14, 'dorm'], [0, 'dorm']];
 const UP_ORDER = ['lab', 'workshop', 'armory', 'hangar', 'depot'];
 const SAVE_FOR = ['lab', 'workshop', 'armory'];   // 这几座没到上限：先攒钱升它们（缺电时攒发电机的）
 const baseLog = [];
@@ -55,7 +55,13 @@ function buildBase0() {
   // 靠墙中间那块开了：城防工坊搬过去
   const ws = M.findB(P, 'workshop');
   if (ws && M.traitOf(ws.i) !== 'wall' && M.tileOpen(P, 1) && !B.tiles[1]) M.moveB(P, ws.i, 1);
-  for (const [i, b] of PLAN) if (M.tileOpen(P, i) && !B.tiles[i] && !(b !== 'gen' && b !== 'store' && M.findB(P, b))) M.build(P, i, b);
+  for (const [i, b] of PLAN) if (M.tileOpen(P, i) && !B.tiles[i] && !(b !== 'gen' && b !== 'store' && b !== 'dorm' && M.findB(P, b))) M.build(P, i, b);
+  // 待安置有人：宿舍便宜就升（不超过手上金币的 5%）
+  if (!OFF.includes('people')) for (const t of B.tiles) {
+    if (!t || t.b !== 'dorm' || !M.peopleOf(P).wait.length) continue;
+    const i = B.tiles.indexOf(t);
+    while (!M.upBlock(P, i) && M.bCost('dorm', t.lv + 1).coin < P.coins * 0.05 && M.bUpgrade(P, i)) M.admit(P);
+  }
   // 指挥部能升但钱不够：先攒钱，建筑也先不升
   if (M.hqBlock(P) === '资源不够') return;
   // 升级：严格按顺序，前面的钱不够就停；缺电先升发电机。补给站留 1 级（虚拟玩家不带消耗品），仓库不升（每 11~13 小时上线，12 小时够用）
@@ -90,8 +96,23 @@ function reserve() {
   return { coin: 0, parts: 0 };
 }
 // 一次整理：先盖和升基地，再把攒钱之外的花掉
+// 幸存者：住得下就住进来；待安置里比名单最差的好就替换；多出来的遣散；一键安排
+const pplLog = { got: 0, dismissed: 0 };
+function people() {
+  if (OFF.includes('people')) return;
+  const D = M.peopleOf(P);
+  M.admit(P);
+  for (;;) {
+    const w = D.wait.slice().sort((a, b) => b.rar - a.rar)[0], l = D.list.slice().sort((a, b) => a.rar - b.rar)[0];
+    if (!w || !l || w.rar <= l.rar) break;
+    M.replacePerson(P, w.id, l.id); pplLog.dismissed++;
+  }
+  while (D.wait.length > M.WAIT_MAX) { const w = D.wait.slice().sort((a, b) => a.rar - b.rar)[0]; M.dismiss(P, w.id); pplLog.dismissed++; }
+  M.autoAssign(P);
+}
 function upkeep() {
   buildBase();
+  people();
   const r = OFF.includes('base') ? { coin: 0, parts: 0 } : reserve();
   P.coins -= r.coin; P.parts -= r.parts;
   gearUp(); spend();
@@ -203,6 +224,7 @@ while (runs < maxRuns) {
     if (!target) target = open.filter(n => (P.nodes[n.id] ? P.nodes[n.id].stars : 0) < 3 && M.nodeRec(P, n.id) <= pwOf(n) * 1.15).sort((a, b) => a.rec - b.rec).pop();
     if (!target) target = open.filter(n => P.nodes[n.id] && P.nodes[n.id].stars > 0).sort((a, b) => a.rec - b.rec).pop() || open[0];
     const { R } = play(target);
+    if (R.people) pplLog.got += R.people.length;
     if (process.env.LOGRUN) console.log('   ', target.id, R.attack ? '攻' : '守', R.win ? '胜' : '败' + (R.cp ? '（检查点 ' + R.cp + '）' : ''), '金币', R.coins, '芯片', R.chips, '掉落', R.items.length);
     stat[R.attack ? 'a' : 'd'][R.win ? 0 : 1]++;
     runs++;
@@ -214,6 +236,7 @@ while (runs < maxRuns) {
         if (!OFF.includes('quiz')) console.log(`    答题 ${quizEco.n} 张，拿到 金币 ${quizEco.coin} 零件 ${quizEco.parts} 燃料 ${quizEco.fuel} 芯片 ${quizEco.chips}，研发点 ${P.quiz.rp}`);
         const capT = (defs, t) => defs.filter(d => P[t][d.id]).map(d => `${d.id.slice(2)}${P[t][d.id]}/${M.upCap(P, d, t)}`).join(' ');
         console.log(`    研究 ${capT(M.RESEARCH, 'research')} | 城防 ${capT(M.DEFENSE, 'defense')} | 武器 ${M.curWeapon(P)} ${M.weaponState(P, M.curWeapon(P)).lv}★${M.weaponState(P, M.curWeapon(P)).star} 上限 ${JSON.stringify(M.weaponCaps(P))} | 载具 ${JSON.stringify(P.garage)}`);
+        console.log(`    幸存者 ${M.peopleOf(P).list.length}/${M.popCap(P)} 待安置 ${M.peopleOf(P).wait.length} 品质 ${M.peopleOf(P).list.map(p => p.rar).join('')}`);
         console.log(`    基地 指挥部 Lv${M.baseOf(P).hq} ${M.baseOf(P).tiles.map((t, i) => t ? t.b + t.lv : '').filter(Boolean).join(' ')} 电 ${M.powerUse(P)}/${M.powerSupply(P)}`);
       }
     }
@@ -238,5 +261,6 @@ console.log('基地:', M.baseOf(P).tiles.map((t, i) => t ? i + ':' + t.b + t.lv 
 console.log('指挥部:', baseLog.join('，'));
 console.log('深渊:', abyssLog.filter((x, i) => i % 5 === 0 || i === abyssLog.length - 1).join('\n      '));
 console.log('成就:', Object.keys(P.ach).join(','));
+if (P.people) console.log('幸存者:', `救回 ${pplLog.got}，遣散 ${pplLog.dismissed}，名单 ${P.people.list.length}/${M.popCap(P)}，待安置 ${P.people.wait.length}；`, P.people.list.map(p => M.JOBS[p.job].name + DATA.RARITY[p.rar].name + (p.post ? '@' + M.BUILDINGS[M.postSlots(P).find(s => s.key === p.post).b].name : '')).join(' '));
 if (P.quiz) console.log('答题:', JSON.stringify({ n: quizEco.n, coin: quizEco.coin, parts: quizEco.parts, fuel: quizEco.fuel, chips: quizEco.chips, rp: P.quiz.rp, box: Object.keys(P.quiz.box).length, mastered: P.quiz.mastered, stats: P.quiz.stats }));
 console.log('失守中:', Object.keys(P.nodes).filter(id => P.nodes[id].lost).join(',') || '无');

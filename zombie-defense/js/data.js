@@ -244,7 +244,7 @@
     return {
       dmg: 1, crit: 0, el: {}, vs: {}, wall: 1, armor: 1, regen: 0, turrets: 0, mines: 0,
       rerolls: 0, luck: 0, xp: 1, coin: 1, slots: 5, startSkill: false, skillEff: [],
-      medkit: 0, startPicks: 0, firstGreen: false, planes: 0, gunMul: 1, vehMul: 1, convoy: 1,
+      medkit: 0, startPicks: 0, firstGreen: false, planes: 0, gunMul: 1, vehMul: 1, vehCd: 1, convoy: 1,
     };
   }
   // 攻城：城防照样生效（城墙血量 = 车队血量，炮塔装在车头，地雷抛在车前），出战的载具再给车队加血（convoy）

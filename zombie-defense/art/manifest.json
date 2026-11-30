@@ -18,7 +18,8 @@
     "scene": "Dark semi-realistic digital matte painting for a mobile zombie survival game, painterly brush strokes, muted desaturated colors, moody cinematic lighting. {subject} No people in the foreground, no text, no letters, no watermark.",
     "uitex": "Seamless tileable texture, highly detailed macro photograph of a material surface seen straight on, uniform brightness across the whole image with no light gradient and no vignette. {subject} No objects, no text, no letters, no numbers, no logo, no watermark.",
     "organic": "Dark semi-realistic digital painting for a mobile zombie defense game, gritty survival horror mood. {subject} Realistic wet organic textures, detailed painterly brush strokes, muted desaturated colors, crisp dark edge outline for a clear silhouette. {view} Soft key light from the upper left. One subject only, centered, entirely inside the frame with empty margin. Plain flat white background, no ground, no cast shadow, no text, no watermark.",
-    "organic_strip": "Dark semi-realistic digital painting, sprite strip for a mobile zombie defense game, gritty survival horror mood. {subject} Realistic wet organic textures, detailed painterly brush strokes, muted desaturated colors, crisp dark edge outline. {view} Soft key light from the upper left. The object spans the full width of the image from the left edge to the right edge and repeats seamlessly left to right. Plain flat white background above and below it, no cast shadow, no text, no watermark."
+    "organic_strip": "Dark semi-realistic digital painting, sprite strip for a mobile zombie defense game, gritty survival horror mood. {subject} Realistic wet organic textures, detailed painterly brush strokes, muted desaturated colors, crisp dark edge outline. {view} Soft key light from the upper left. The object spans the full width of the image from the left edge to the right edge and repeats seamlessly left to right. Plain flat white background above and below it, no cast shadow, no text, no watermark.",
+    "face": "Dark semi-realistic digital painting, head-and-shoulders portrait of a survivor for a mobile zombie survival game roster, gritty post-apocalyptic mood. {subject} Realistic adult face with natural proportions, realistic small eyes, weathered skin with dirt and small scratches, detailed painterly brush strokes, muted desaturated colors. The person looks at the camera, head and shoulders fill the square frame, soft key light from the upper left. Plain dark smoky olive-grey background, no frame, no border, no text, no letters, no logo, no watermark."
   },
   "views": {
     "front": "Three-quarter top-down view, camera about 45 degrees above, the subject faces the camera.",
@@ -3415,6 +3416,289 @@
       ],
       "px": 192,
       "prompt": "An open empty olive canvas duffel bag lying unzipped, nothing inside, straps loose."
+    },
+    {
+      "id": "ui_p_res_m",
+      "name": "头像·研究员（男）",
+      "pri": "P1",
+      "group": "ui",
+      "style": "face",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        192,
+        192
+      ],
+      "prompt": "A middle-aged East Asian man research scientist in a stained lab coat over a dark sweater, short dark hair and stubble, safety glasses pushed up on the forehead, a pen in the breast pocket, tired but sharp expression."
+    },
+    {
+      "id": "ui_p_res_f",
+      "name": "头像·研究员（女）",
+      "pri": "P1",
+      "group": "ui",
+      "style": "face",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        192,
+        192
+      ],
+      "prompt": "A young East Asian woman research scientist in a stained lab coat over a dark sweater, short bob haircut, safety glasses pushed up on the forehead, a pen in the breast pocket, tired but sharp expression."
+    },
+    {
+      "id": "ui_p_eng_m",
+      "name": "头像·工程师（男）",
+      "pri": "P1",
+      "group": "ui",
+      "style": "face",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        192,
+        192
+      ],
+      "prompt": "A middle-aged East Asian man field engineer in a grimy orange work jacket with reflective stripes, short messy hair, clean-shaven, a hard hat with a scratched surface, ear protection around the neck, focused expression."
+    },
+    {
+      "id": "ui_p_eng_f",
+      "name": "头像·工程师（女）",
+      "pri": "P1",
+      "group": "ui",
+      "style": "face",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        192,
+        192
+      ],
+      "prompt": "A young East Asian woman field engineer in a grimy orange work jacket with reflective stripes, shoulder-length hair tucked behind the ears, a hard hat with a scratched surface, ear protection around the neck, focused expression."
+    },
+    {
+      "id": "ui_p_arm_m",
+      "name": "头像·军械师（男）",
+      "pri": "P1",
+      "group": "ui",
+      "style": "face",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        192,
+        192
+      ],
+      "prompt": "A middle-aged East Asian man weapons armorer in a dark canvas apron with oil stains over a rolled-sleeve shirt, short dark hair and stubble, a magnifying loupe on a strap, calm stern expression."
+    },
+    {
+      "id": "ui_p_arm_f",
+      "name": "头像·军械师（女）",
+      "pri": "P1",
+      "group": "ui",
+      "style": "face",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        192,
+        192
+      ],
+      "prompt": "A young East Asian woman weapons armorer in a dark canvas apron with oil stains over a rolled-sleeve shirt, short bob haircut, a magnifying loupe on a strap, calm stern expression."
+    },
+    {
+      "id": "ui_p_mec_m",
+      "name": "头像·机师（男）",
+      "pri": "P1",
+      "group": "ui",
+      "style": "face",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        192,
+        192
+      ],
+      "prompt": "A middle-aged East Asian man vehicle mechanic in a greasy navy coverall, short messy hair, clean-shaven, welding goggles hanging on the chest, a smear of engine oil on the cheek, confident expression."
+    },
+    {
+      "id": "ui_p_mec_f",
+      "name": "头像·机师（女）",
+      "pri": "P1",
+      "group": "ui",
+      "style": "face",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        192,
+        192
+      ],
+      "prompt": "A young East Asian woman vehicle mechanic in a greasy navy coverall, shoulder-length hair tucked behind the ears, welding goggles hanging on the chest, a smear of engine oil on the cheek, confident expression."
+    },
+    {
+      "id": "ui_p_med_m",
+      "name": "头像·医生（男）",
+      "pri": "P1",
+      "group": "ui",
+      "style": "face",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        192,
+        192
+      ],
+      "prompt": "A middle-aged East Asian man field medic in a worn white and grey jacket with a faded red cross armband, short dark hair and stubble, a stethoscope around the neck, surgical mask pulled down under the chin, gentle determined expression."
+    },
+    {
+      "id": "ui_p_med_f",
+      "name": "头像·医生（女）",
+      "pri": "P1",
+      "group": "ui",
+      "style": "face",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        192,
+        192
+      ],
+      "prompt": "A young East Asian woman field medic in a worn white and grey jacket with a faded red cross armband, short bob haircut, a stethoscope around the neck, surgical mask pulled down under the chin, gentle determined expression."
+    },
+    {
+      "id": "ui_p_sol_m",
+      "name": "头像·士兵（男）",
+      "pri": "P1",
+      "group": "ui",
+      "style": "face",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        192,
+        192
+      ],
+      "prompt": "A middle-aged East Asian man soldier in a battered olive combat helmet and tactical vest with radio, short messy hair, clean-shaven, a scarf around the neck, a small scar on the cheek, hard watchful expression."
+    },
+    {
+      "id": "ui_p_sol_f",
+      "name": "头像·士兵（女）",
+      "pri": "P1",
+      "group": "ui",
+      "style": "face",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        192,
+        192
+      ],
+      "prompt": "A young East Asian woman soldier in a battered olive combat helmet and tactical vest with radio, shoulder-length hair tucked behind the ears, a scarf around the neck, a small scar on the cheek, hard watchful expression."
+    },
+    {
+      "id": "ui_p_sca_m",
+      "name": "头像·拾荒者（男）",
+      "pri": "P1",
+      "group": "ui",
+      "style": "face",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        192,
+        192
+      ],
+      "prompt": "A middle-aged East Asian man scavenger in a patched hooded parka with a frayed scarf, short dark hair and stubble, a dusty respirator hanging below the chin, a backpack strap over the shoulder, wary resourceful expression."
+    },
+    {
+      "id": "ui_p_sca_f",
+      "name": "头像·拾荒者（女）",
+      "pri": "P1",
+      "group": "ui",
+      "style": "face",
+      "post": [
+        "full"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": [
+        192,
+        192
+      ],
+      "prompt": "A young East Asian woman scavenger in a patched hooded parka with a frayed scarf, short bob haircut, a dusty respirator hanging below the chin, a backpack strap over the shoulder, wary resourceful expression."
+    },
+    {
+      "id": "ui_b_dorm",
+      "name": "建筑·宿舍",
+      "pri": "P1",
+      "group": "ui",
+      "style": "icon",
+      "view": "front",
+      "post": [
+        "cutout"
+      ],
+      "gen": [
+        1024,
+        1024
+      ],
+      "px": 256,
+      "prompt": "A survivors' dormitory barracks: a long prefab container building with small curtained windows, laundry hanging on a line outside, a few bunk beds visible through an open door, a water tank on the roof, sandbags at the corners."
     }
   ]
 }

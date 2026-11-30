@@ -230,7 +230,7 @@
   const TRAITS = {
     wall:   { name: '靠墙',   fx: { workshop: '城防里城墙加固、装甲板、自动修复的效果 +10%' } },
     high:   { name: '高地',   fx: {} },
-    water:  { name: '水源',   fx: {} },
+    water:  { name: '水源',   fx: { dorm: '这座宿舍容量 +1' } },
     cellar: { name: '地下室', fx: { lab: '研究金币花费 -5%', store: '这座仓库上限再 +2 小时' } },
   };
   const WALL_DEF = 0.1, CELLAR_LAB = 0.05, CELLAR_STORE = 2;
@@ -251,16 +251,20 @@
       cost: [[2000, 0], [3000, 10], [8000, 30], [85000, 250], [400000, 900]] },
     store:    { name: '仓库',     kind: 'aux', multi: true, color: '#6c5c48', desc: '前哨离线产出上限 +2 小时 / 级。挨着补给站：制作花费 -4% / 级',
       cost: [[1500, 0], [3000, 10], [5000, 20], [35000, 100], [140000, 400]] },
+    dorm:     { name: '宿舍',     kind: 'aux', multi: true, color: '#5a6a7c', desc: '人口上限 +2 / 级。挨着发电机：吵，容量 -1',
+      cost: [[1500, 0], [3000, 10], [5000, 20], [35000, 100], [140000, 400]] },
   };
-  const B_ORDER = ['lab', 'workshop', 'armory', 'hangar', 'depot', 'gen', 'store'];
+  const B_ORDER = ['lab', 'workshop', 'armory', 'hangar', 'depot', 'gen', 'store', 'dorm'];
   // 指挥部：HQ_COST[lv] = 升到 lv 的花费；Lv N 要打过 N - 1 个区域 BOSS
   const HQ_COST = { 2: [6000, 20], 3: [20000, 60], 4: [280000, 600], 5: [1400000, 2000], 6: [5000000, 6000] };
   const GEN_POWER = 4, HQ_POWER0 = 6, HQ_POWER = 2, PLANT_POWER = 8, PLANT_ID = 'p5';
-  // 相邻加成：from 给挨着的 to；v = 每级多少
+  // 相邻加成：from 给挨着的 to；v = 每级多少（flat：不按等级）；bad = 减益
   const ADJ = [
     { from: 'gen', to: 'lab', v: 0.02, text: (v) => `研究金币 -${Math.round(v * 100)}%` },
     { from: 'store', to: 'depot', v: 0.04, text: (v) => `制作花费 -${Math.round(v * 100)}%` },
+    { from: 'gen', to: 'dorm', v: 1, flat: true, bad: true, text: (v) => `容量 -${v}` },
   ];
+  const adjV = (a, lv) => a.flat ? a.v : a.v * lv;
   const DISC_MAX = 0.6;   // 同一种折扣叠加的上限
   const VEH_HANGAR = { apc: 1, heli: 2, tank: 3 };
 
@@ -301,7 +305,7 @@
   function powerSupply(P) {
     const B = baseOf(P);
     let s = HQ_POWER0 + HQ_POWER * B.hq;
-    for (const t of B.tiles) if (t && t.b === 'gen') s += GEN_POWER * t.lv;
+    for (const t of B.tiles) if (t && t.b === 'gen') s += GEN_POWER * t.lv + Math.round(postAt(P, t.u, {}));   // 发电机不耗电、不会停工
     if (liberated(P, PLANT_ID)) s += PLANT_POWER;
     return s;
   }
@@ -331,8 +335,8 @@
     st = st || stoppedSet(P);
     let v = 0;
     for (const a of ADJ) {
-      if (a.to !== type) continue;
-      for (const n of neighbors(i)) { const t = B.tiles[n]; if (t && t.b === a.from && !st[t.u]) v += a.v * t.lv; }
+      if (a.to !== type || a.bad) continue;
+      for (const n of neighbors(i)) { const t = B.tiles[n]; if (t && t.b === a.from && !st[t.u]) v += adjV(a, t.lv); }
     }
     return v;
   }
@@ -355,7 +359,7 @@
   function collectCap(P) {
     const B = baseOf(P), st = stoppedSet(P);
     let h = COLLECT_CAP_H;
-    B.tiles.forEach((t, i) => { if (t && t.b === 'store' && !st[t.u]) h += 2 * t.lv + (traitOf(i) === 'cellar' ? CELLAR_STORE : 0); });
+    B.tiles.forEach((t, i) => { if (t && t.b === 'store' && !st[t.u]) h += 2 * t.lv + (traitOf(i) === 'cellar' ? CELLAR_STORE : 0) + Math.round(postAt(P, t.u, st) * 10) / 10; });
     return h;
   }
   // 放在 i 这块地（等级 lv）会得到 / 失去的加成：[{ good, text }]
@@ -368,8 +372,8 @@
         if (n === ignore) continue;
         const t = B.tiles[n];
         if (!t) continue;
-        if (a.from === type && t.b === a.to) out.push({ good: true, text: `挨着${BUILDINGS[a.to].name}：它的${a.text(a.v * lv)}` });
-        if (a.to === type && t.b === a.from) out.push({ good: true, text: `挨着${BUILDINGS[a.from].name} Lv${t.lv}：${a.text(a.v * t.lv)}` });
+        if (a.from === type && t.b === a.to) out.push({ good: !a.bad, text: `挨着${BUILDINGS[a.to].name}：它的${a.text(adjV(a, lv))}` });
+        if (a.to === type && t.b === a.from) out.push({ good: !a.bad, text: `挨着${BUILDINGS[a.from].name}${a.flat ? '' : ' Lv' + t.lv}：${a.text(adjV(a, t.lv))}` });
       }
     }
     return out;
@@ -384,7 +388,7 @@
         if (!x || !y) continue;
         for (const a of ADJ) {
           const g = (x.b === a.from && y.b === a.to) ? x : (y.b === a.from && x.b === a.to) ? y : null;
-          if (g) out.push({ a: i, b: n, good: true, on: !st[g.u] && !st[(g === x ? y : x).u] });
+          if (g) out.push({ a: i, b: n, good: !a.bad, on: !st[g.u] && !st[(g === x ? y : x).u] });
         }
       }
     }
@@ -492,7 +496,12 @@
   }
   function upCost(P, def, table, lv) {
     const c = costOf(def, lv);
-    if (table === 'research') { const d = labDisc(P); if (d) c.coin = Math.ceil(c.coin * (1 - d) / 10) * 10; }
+    if (table === 'research') {
+      const d = labDisc(P); if (d) c.coin = Math.ceil(c.coin * (1 - d) / 10) * 10;
+      const k = Math.min(DISC_MAX, postSum(P, 'lab')); if (k && c.chip) c.chip = Math.max(1, Math.ceil(c.chip * (1 - k)));
+    } else {
+      const k = Math.min(DISC_MAX, postSum(P, 'workshop')); if (k) c.coin = Math.ceil(c.coin * (1 - k) / 10) * 10;
+    }
     return c;
   }
   function weaponCaps(P) { const l = bLv(P, 'armory'); return { lv: capOf(WEAPON_LV_MAX, l), star: capOf(WEAPON_STAR_MAX, l) }; }
@@ -502,6 +511,222 @@
   function supplySlots(P) { const l = bLv(P, 'depot'); return l >= 3 ? 2 : l >= 1 ? 1 : 0; }
   function supplyOpen(P, d) { return bLv(P, 'depot') >= (d.depot || 1); }
   function craftCost(P, d) { const k = 1 - craftDisc(P); return { parts: Math.ceil(d.parts * k), coin: Math.ceil(d.coin * k / 10) * 10 }; }
+
+  // ---------- 幸存者 ----------
+  // 攻城第一次收复据点救回来；有职业、品质、特长，派到基地建筑的岗位上。没有等级，不会死
+  // 存档：P.people = { list 名单, wait 待安置, next 编号, pity 保底计数, init 老存档补发过 }
+  // 人：{ id, n 名字, job, rar 品质 0~4, tal 特长, sex 0 男 1 女, post 岗位 '建筑编号:第几个' 或 '' }
+  const JOBS = {
+    res: { name: '研究员', posts: ['lab'],             color: '#5aa0d8' },
+    eng: { name: '工程师', posts: ['workshop', 'gen'], color: '#d8a83a' },
+    arm: { name: '军械师', posts: ['armory'],          color: '#d0663c' },
+    mec: { name: '机师',   posts: ['hangar'],          color: '#7c98b0' },
+    med: { name: '医生',   posts: [],                  color: '#e8e8e0', later: '医疗站（阶段 12 开放）；随队派遣全队受伤率减半' },
+    sol: { name: '士兵',   posts: [],                  color: '#7aa050', later: '据点驻守、训练场、瞭望塔（阶段 12 开放）' },
+    sca: { name: '拾荒者', posts: ['depot', 'store'],  color: '#a08060' },
+  };
+  const JOB_ORDER = ['res', 'eng', 'arm', 'mec', 'med', 'sol', 'sca'];
+  const P_RAR_MUL = [1, 1.3, 1.7, 2.2, 3];
+  const P_RAR_P = [0.5, 0.3, 0.14, 0.05, 0.01];
+  const P_PITY = 10;          // 每 10 人保底 1 个紫以上
+  const WAIT_MAX = 5;
+  const OFF_JOB = 0.4;        // 不对口按 40% 算
+  const TALENTS = {
+    focus: { name: '专精',   text: '对口岗位效果 +30%' },
+    versa: { name: '多面手', text: '不对口的岗位按 70% 算（平时 40%）' },
+    dili:  { name: '勤快',   text: '岗位效果 +15%' },
+    vet:   { name: '老兵',   text: '在岗时，出战全部伤害 +1%' },
+  };
+  const TAL_N = [0, 0, 1, 1, 2];
+  const VET_DMG = 0.01;
+  // 岗位效果（白色、对口时）：v × 品质倍率 × 对口系数
+  const pctT = v => (Math.round(v * 1000) / 10) + '%';
+  const POSTS = {
+    lab:      { v: 0.05, text: v => `研究芯片花费 -${pctT(v)}` },
+    workshop: { v: 0.05, text: v => `城防金币花费 -${pctT(v)}` },
+    armory:   { v: 0.02, text: v => `主武器伤害 +${pctT(v)}` },
+    hangar:   { v: 0.03, text: v => `载具冷却 -${pctT(v)}` },
+    depot:    { v: 0.03, text: v => `每局金币 +${pctT(v)}` },
+    gen:      { v: 1,    text: v => `这座发电机电力 +${Math.round(v)}（取整）` },
+    store:    { v: 1,    text: v => `这座仓库上限 +${Math.round(v * 10) / 10} 小时` },
+  };
+  const DISMISS = [100, 250, 600, 1500, 4000];
+  const SURNAME = '王李张刘陈杨黄赵周吴徐孙马朱胡郭何林罗高郑梁谢宋唐许韩冯邓曹彭曾萧田董潘袁蔡蒋余于杜叶程魏苏吕丁任沈姚卢钟姜崔谭陆范汪廖石金韦贾夏付方邹熊白孟秦邱侯江尹薛闫段雷龙黎史陶贺毛郝顾龚邵万覃武钱戴严欧莫孔向常汤康易乔赖文';
+  const GIVEN = [
+    ['建国', '志强', '海涛', '大鹏', '国栋', '振华', '铁柱', '小军', '浩然', '子轩', '宇航', '明远', '立新', '永刚', '卫东', '晓峰', '俊杰', '天佑', '少华', '春生'],
+    ['秀英', '丽娟', '海燕', '小雪', '晓雯', '佳怡', '婉清', '春梅', '静怡', '雨桐', '红霞', '思琪', '丹丹', '玉兰', '慧敏', '若曦', '梦瑶', '晓燕', '桂芳', '欣然'],
+  ];
+
+  function peopleOf(P) {
+    const d = P.people || (P.people = { list: [], wait: [], next: 1, pity: 0, init: false });
+    if (!Array.isArray(d.list)) d.list = [];
+    if (!Array.isArray(d.wait)) d.wait = [];
+    if (!d.next) d.next = 1;
+    if (!d.pity) d.pity = 0;
+    return d;
+  }
+  // 人口上限 = 4 + 宿舍（2 / 级，水源 +1，每挨着一台发电机 -1；停工的宿舍不算）
+  const POP_BASE = 4;
+  function dormCap(P, i, t, st) {
+    if (!t || t.b !== 'dorm' || (st || stoppedSet(P))[t.u]) return 0;
+    const B = baseOf(P);
+    let c = 2 * t.lv + (traitOf(i) === 'water' ? 1 : 0);
+    for (const n of neighbors(i)) if (B.tiles[n] && B.tiles[n].b === 'gen') c -= 1;
+    return Math.max(0, c);
+  }
+  function popCap(P) {
+    const B = baseOf(P), st = stoppedSet(P);
+    let c = POP_BASE;
+    B.tiles.forEach((t, i) => { c += dormCap(P, i, t, st); });
+    return c;
+  }
+  // 一座建筑有几个岗位：功能建筑 Lv5 两个，其余一个；宿舍没有
+  function postCount(t) { return !t || !POSTS[t.b] ? 0 : BUILDINGS[t.b].kind === 'func' && t.lv >= B_MAX ? 2 : 1; }
+  function postSlots(P) {
+    const B = baseOf(P), out = [];
+    B.tiles.forEach((t, i) => { for (let k = 0; k < postCount(t); k++) out.push({ key: t.u + ':' + k, u: t.u, i, b: t.b, k }); });
+    return out;
+  }
+  function jobFits(job, b) { return JOBS[job].posts.indexOf(b) >= 0; }
+  // 这个人在 b 岗位上的系数（品质倍率 × 对口 × 特长）
+  function postMul(p, b) {
+    if (!POSTS[b]) return 0;
+    const fit = jobFits(p.job, b), tal = p.tal || [];
+    let f = fit ? 1 : (tal.indexOf('versa') >= 0 ? 0.7 : OFF_JOB);
+    if (fit && tal.indexOf('focus') >= 0) f *= 1.3;
+    if (tal.indexOf('dili') >= 0) f *= 1.15;
+    return f * P_RAR_MUL[p.rar];
+  }
+  function postVal(p, b) { return POSTS[b] ? POSTS[b].v * postMul(p, b) : 0; }
+  // 岗位上的人要对得上还在的建筑：建筑拆了、岗位没了，人就回到空闲
+  function postFix(P) {
+    const keys = {};
+    for (const s of postSlots(P)) keys[s.key] = s;
+    const used = {};
+    for (const p of peopleOf(P).list) {
+      if (p.post && (!keys[p.post] || used[p.post])) p.post = '';
+      if (p.post) used[p.post] = true;
+    }
+    for (const p of peopleOf(P).wait) p.post = '';
+    const D = peopleOf(P);
+    if (D.over) D.over = Math.min(D.over, D.wait.length);   // 补发多出来的待安置：只减不加
+    return keys;
+  }
+  // 待安置上限：平时 5；老存档补发那一次多出来的人不算超（遣散、住进去以后上限跟着降回 5）
+  function waitMax(P) { return Math.max(WAIT_MAX, peopleOf(P).over || 0); }
+  function personAt(P, key) { return peopleOf(P).list.find(p => p.post === key) || null; }
+  // 编号为 u 的建筑上岗位效果合计（停工不算）
+  function postAt(P, u, st) {
+    const B = baseOf(P), t = B.tiles.find(x => x && x.u === u);
+    if (!t || !P.people || (st || stoppedSet(P))[u]) return 0;
+    let v = 0;
+    for (const p of P.people.list) if (p.post && +p.post.split(':')[0] === u) v += postVal(p, t.b);
+    return v;
+  }
+  function postSum(P, type) {
+    if (!P.people || !P.people.list.length) return 0;
+    const f = findB(P, type);
+    return f ? postAt(P, f.t.u) : 0;
+  }
+  function vetCount(P) {
+    if (!P.people) return 0;
+    const st = stoppedSet(P), keys = {};
+    for (const s of postSlots(P)) keys[s.key] = s;
+    return P.people.list.filter(p => p.post && keys[p.post] && !st[keys[p.post].u] && (p.tal || []).indexOf('vet') >= 0).length;
+  }
+  function assign(P, pid, key) {
+    const D = peopleOf(P), p = D.list.find(x => x.id === pid), keys = postFix(P);
+    if (!p || (key && !keys[key])) return false;
+    if (key) { const o = personAt(P, key); if (o && o !== p) o.post = ''; }
+    p.post = key || '';
+    return true;
+  }
+  // 一键安排：所有人重新排，按（岗位权重 × 系数）从大到小配对
+  const POST_W = { lab: 1.2, armory: 1.2, workshop: 1, gen: 1.1, depot: 0.9, hangar: 0.8, store: 0.5 };
+  function autoAssign(P) {
+    const D = peopleOf(P), slots = postSlots(P), st = stoppedSet(P);
+    const pairs = [];
+    for (const p of D.list) for (const s of slots) pairs.push({ p, s, v: (POST_W[s.b] || 1) * postMul(p, s.b) * (st[s.u] ? 0.01 : 1) + (p.tal && p.tal.indexOf('vet') >= 0 ? 0.05 : 0) });
+    pairs.sort((a, b) => b.v - a.v);
+    const usedP = {}, usedS = {};
+    for (const p of D.list) p.post = '';
+    for (const x of pairs) {
+      if (usedP[x.p.id] || usedS[x.s.key]) continue;
+      usedP[x.p.id] = usedS[x.s.key] = true;
+      x.p.post = x.s.key;
+    }
+    return true;
+  }
+  function rollPersonRar(P, rand, min) {
+    const D = peopleOf(P);
+    let r = rand(), rar = 0;
+    for (let k = 0; k < P_RAR_P.length; k++) { if (r < P_RAR_P[k]) { rar = k; break; } r -= P_RAR_P[k]; rar = k; }
+    rar = Math.max(rar, min || 0);
+    D.pity++;
+    if (D.pity >= P_PITY && rar < 3) rar = 3;
+    if (rar >= 3) D.pity = 0;
+    return rar;
+  }
+  function makePerson(P, rand, min) {
+    const D = peopleOf(P), rar = rollPersonRar(P, rand, min), sex = rand() < 0.5 ? 0 : 1;
+    const job = JOB_ORDER[(rand() * JOB_ORDER.length) | 0];
+    const pool = Object.keys(TALENTS), tal = [];
+    for (let k = 0; k < TAL_N[rar]; k++) tal.push(pool.splice((rand() * pool.length) | 0, 1)[0]);
+    const n = SURNAME[(rand() * SURNAME.length) | 0] + GIVEN[sex][(rand() * GIVEN[sex].length) | 0];
+    return { id: D.next++, n, job, rar, tal, sex, post: '' };
+  }
+  // 新来的人：名单有空位进名单，否则进待安置（满了也先放着，界面上当场处理）
+  function addPerson(P, p) {
+    const D = peopleOf(P);
+    if (D.list.length < popCap(P)) { D.list.push(p); p.where = 'list'; }
+    else { D.wait.push(p); p.where = 'wait'; }
+    return p;
+  }
+  // 名单有空位：待安置的人自动住进去
+  function admit(P) {
+    const D = peopleOf(P), cap = popCap(P);
+    let n = 0;
+    while (D.wait.length && D.list.length < cap) { const p = D.wait.shift(); delete p.where; p.post = ''; D.list.push(p); n++; }
+    return n;
+  }
+  function dismissValue(P, p) { return Math.round(DISMISS[p.rar] * REGION_MUL[topRegionIdx(P)]); }
+  function dismiss(P, pid) {
+    const D = peopleOf(P);
+    for (const arr of [D.wait, D.list]) {
+      const k = arr.findIndex(p => p.id === pid);
+      if (k < 0) continue;
+      const p = arr.splice(k, 1)[0], c = dismissValue(P, p);
+      P.coins += c;
+      return c;
+    }
+    return 0;
+  }
+  // 替换：遣散名单里的 outId，让待安置的 inId 住进来（接手他的岗位）
+  function replacePerson(P, inId, outId) {
+    const D = peopleOf(P), ki = D.wait.findIndex(p => p.id === inId), ko = D.list.findIndex(p => p.id === outId);
+    if (ki < 0 || ko < 0) return 0;
+    const pin = D.wait.splice(ki, 1)[0], post = D.list[ko].post;
+    const c = dismiss(P, outId);
+    delete pin.where; pin.post = post; D.list.push(pin);
+    return c;
+  }
+  // 第一次收复据点救回来的人：普通 1 人；特殊据点 1 人至少蓝；BOSS 据点 2 人，1 人至少紫
+  function rescueFor(n) { return n.boss ? [3, 0] : n.buff ? [2] : [0]; }
+  function rescue(P, n, rand) { return rescueFor(n).map(min => addPerson(P, makePerson(P, rand, min))); }
+  const SIEGE_RESCUE = 0.2;
+  // 老存档：幸存者上线时按已收复过的据点补发（待安置这一次不设上限）
+  function peopleGrant(P, rand) {
+    const D = peopleOf(P);
+    if (D.init) return 0;
+    D.init = true;
+    rand = rand || Math.random;
+    let k = 0;
+    for (const id in NODES) if (P.nodes[id] && P.nodes[id].clears > 0) { rescue(P, NODES[id], rand); k += rescueFor(NODES[id]).length; }
+    for (const p of D.list.concat(D.wait)) delete p.where;
+    D.over = D.wait.length;
+    if (k) { autoAssign(P); P.notice = (P.notice ? P.notice + ',' : '') + 'p11'; P.grant = k; }
+    return k;
+  }
 
   // ---------- 每日任务 ----------
   const TASKS = [
@@ -536,6 +761,7 @@
       codex: { kills: {}, evos: {} }, ach: {}, cycle: 1,
       cps: {},              // 攻城检查点：据点 id → { sec, snap }
       abyssUnlocked: false, notice: '',
+      people: { list: [], wait: [], next: 1, pity: 0, init: false },   // 幸存者（见「幸存者」一节）
     };
   }
   function migrate(P) {
@@ -544,6 +770,8 @@
     if (P.v < 3) toV3(P);
     if (P.v < 4) toV4(P);
     baseOf(P);
+    peopleGrant(P);
+    postFix(P);
     return P;
   }
   // 按旧存档的等级算：要把实验室、城防工坊、武器库、机库盖回对应档位（不超过指挥部上限），再加够用的发电机，一共花多少
@@ -646,6 +874,13 @@
     for (const t in P.codex.kills) { const v = codexVs(P.codex.kills[t]); if (v) B.vs[t] = (B.vs[t] || 1) * (1 + v); }
     if (P.cycle > 1) { B.dmg *= 1 + CYCLE_DMG * (P.cycle - 1); B.wall *= 1 + CYCLE_WALL * (P.cycle - 1); }
     for (const r of RESEARCH) { const l = P.research[r.id] || 0; if (l) r.b(B, l); }
+    // 幸存者岗位：武器库主武器伤害、机库载具冷却、补给站每局金币；老兵在岗全部伤害 +1%
+    if (P.people && P.people.list.length) {
+      B.gunMul *= 1 + postSum(P, 'armory');
+      B.vehCd = 1 - Math.min(DISC_MAX, postSum(P, 'hangar'));
+      B.coin *= 1 + postSum(P, 'depot');
+      const nv = vetCount(P); if (nv) B.dmg *= 1 + VET_DMG * nv;
+    }
     // 攻城：出战的载具带队，每级车队血量 +2%
     B.convoy = veh ? 1 + VEH_CONVOY * P.garage[veh].lv : 1;
     // 城防工坊靠墙：城墙加固、装甲板、自动修复效果 +10%
@@ -688,7 +923,7 @@
     const d = B.dmg * el * (1 + B.crit * 0.6) * (1 + 0.11 * B.turrets) * (1 + 0.034 * B.mines) * (1 + 0.04 * B.rerolls)
       * (B.slots > 5 ? 1.1 : 1) * (B.startSkill ? 1.04 : 1) * Math.pow(B.xp, 0.3) * (1 + B.luck * 0.15)
       * (1 + 0.03 * B.skillEff.length) * (1 + vs * 0.06)
-      * (1 + 0.35 * (B.gunMul - 1)) * (B.vehOn ? 1 + 0.14 * B.vehMul : 1);
+      * (1 + 0.35 * (B.gunMul - 1)) * (B.vehOn ? 1 + 0.14 * B.vehMul / (B.vehCd || 1) : 1);
     const w = Math.pow(B.wall / B.armor, 0.5) * Math.pow(1 + B.regen * 200, 0.2);
     return Math.round(1000 * d * w);
   }
@@ -946,6 +1181,8 @@
         R.chips += R.newStars * 3 + (rec.clears === 0 && n.boss ? 20 : 0);
         R.tickets += rec.clears === 0 && n.boss ? 5 : 0;
         if (!P.lastCollect) P.lastCollect = now;   // 第一个前哨开始产出
+        // 第一次收复救回幸存者
+        if (rec.clears === 0) R.people = rescue(P, n, rand);
         rec.stars = Math.max(rec.stars, R.stars); rec.clears++;
         if (rec.lost) { rec.lost = false; R.siege = 'retaken'; }
         const sg = siegeOf(P, n.id);
@@ -953,6 +1190,7 @@
           P.sieges = P.sieges.filter(x => x !== sg);
           rec.boostUntil = now + 24 * H;
           R.coins = Math.floor(R.coins * 1.5); R.tickets += 2; R.siege = 'defended';
+          if (rand() < SIEGE_RESCUE) R.people = (R.people || []).concat([addPerson(P, makePerson(P, rand, 0))]);
         }
         rec.bestCoins = Math.max(rec.bestCoins || 0, R.coins);
         const wasLocked = Object.keys(DATA.WEAPONS).filter(w => !weaponUnlocked(P, w));
@@ -1171,6 +1409,43 @@
     return true;
   }
 
+  // ---------- 主武器克制 ----------
+  // 看这个据点的特色怪、地形、轮回词条，主武器打起来顺不顺：{ bad: [文字], good: [文字], score 粗略倍率 }
+  const W_EL = { bullet: 'ballistic', flame: 'fire', rail: 'energy' };
+  const EL_NAME = { ballistic: '子弹', fire: '火焰', energy: '激光', electric: '电', explosive: '爆炸', ice: '冰' };
+  function weaponFit(P, id, w) {
+    const n = NODES[id], region = REGIONS.find(r => r.id === n.region), W = DATA.WEAPONS[w], el = W_EL[W.kind], en = EL_NAME[el];
+    const out = { bad: [], good: [], score: 1 };
+    const foes = [region.special].concat(region.special === 'spitter' ? ['flyer'] : []);
+    for (const k of foes) {
+      const E = DATA.ENEMIES[k];
+      if (E.fly && W.kind === 'flame') { out.bad.push(`打不到${E.name}`); out.score *= 0.6; continue; }
+      const r = E.res[el] === undefined ? 1 : E.res[el];
+      if (r === 0) { out.bad.push(`${E.name}不怕${en}`); out.score *= 0.6; }
+      else if (r <= 0.75) { out.bad.push(`${E.name}抗${en}`); out.score *= 0.5 + 0.5 * r; }
+      else if (r >= 1.25) { out.good.push(`${E.name}怕${en}`); out.score *= 1 + 0.5 * (r - 1); }
+    }
+    const T = DATA.TERRAIN[n.terrain], md = nodeMod(P, id);
+    for (const [name, m] of [[T.name, T.el && T.el[el]], [md && md.name, md && md.mods.el && md.mods.el[el]]]) {
+      if (!m || m === 1) continue;
+      const t = `${name}：${en} ${m > 1 ? '+' : '-'}${Math.round(Math.abs(m - 1) * 100)}%`;
+      (m < 1 ? out.bad : out.good).push(t); out.score *= m;
+    }
+    return out;
+  }
+  // 手上有更合适的主武器：返回它的 id，没有返回 ''
+  function betterWeapon(P, id) {
+    const cur = curWeapon(P), f0 = weaponFit(P, id, cur);
+    if (!f0.bad.length || !bLv(P, 'armory')) return '';
+    let best = '', bv = f0.score * weaponMul(P, cur) * 1.1;
+    for (const w of Object.keys(DATA.WEAPONS)) {
+      if (w === cur || !weaponUnlocked(P, w)) continue;
+      const v = weaponFit(P, id, w).score * weaponMul(P, w);
+      if (v > bv) { bv = v; best = w; }
+    }
+    return best;
+  }
+
   // ---------- 开局参数（界面和模拟共用） ----------
   function nodeGame(P, id) {
     const n = NODES[id], region = REGIONS.find(r => r.id === n.region), md = nodeMod(P, id), mode = nodeMode(P, id);
@@ -1267,6 +1542,11 @@
     newBase, baseOf, neighbors, openTiles, tileOpen, tileUnlockLv, bCap, bossCount, bCost, bSpent, bUseOf, powerSupply, powerUse, stoppedSet, isOn,
     findB, bLv, bOn, bCount, adjBonus, traitOf, labDisc, craftDisc, defMul, collectCap, tileEffects, adjMarks,
     buildBlock, build, upBlock, bUpgrade, demolishBlock, demolish, moveB, prioUp, hqBlock, hqUp,
+    // 幸存者
+    JOBS, JOB_ORDER, P_RAR_MUL, P_RAR_P, WAIT_MAX, TALENTS, POSTS, POP_BASE, SIEGE_RESCUE,
+    peopleOf, waitMax, popCap, dormCap, postCount, postSlots, jobFits, postMul, postVal, postFix, personAt, postAt, postSum, vetCount,
+    assign, autoAssign, makePerson, addPerson, admit, dismissValue, dismiss, replacePerson, rescueFor, rescue, peopleGrant,
+    W_EL, EL_NAME, weaponFit, betterWeapon,
     upCap, upGate, upCost, weaponCaps, curWeapon, armGate, vehAllowed, vehLvCap, vehGate, supplySlots, supplyOpen, craftCost, craftBlock, toV4, rebuildCost,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = META;

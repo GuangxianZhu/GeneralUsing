@@ -273,6 +273,18 @@
   .prow { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 15px; }
   .prow > span:first-child { flex: 1; }
   .prow.off > span:first-child { opacity: 0.55; }
+  /* 人员 */
+  .pface { position: relative; width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 6px; overflow: hidden; }
+  .pface.big { width: 72px; height: 72px; }
+  .pface img { width: 100%; height: 100%; object-fit: cover; }
+  .pface b { font-size: 20px; } .pface.big b { font-size: 30px; }
+  .kv2 .pface { width: 24px; height: 24px; vertical-align: middle; display: inline-grid; } .kv2 .pface b { font-size: 12px; }
+  .up.pp { cursor: pointer; }
+  .prar, .ptal, .pmis { display: inline-block; font-size: 11px; padding: 0 5px; border-radius: 3px; margin-right: 4px; vertical-align: 1px; }
+  .phead { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+  .pbtns { display: flex; flex-direction: column; gap: 4px; flex: none; }
+  .prow[data-act], .pslot { cursor: pointer; }
+  .ld.warn::after { content: '!'; position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; border-radius: 50%; font-size: 12px; line-height: 16px; text-align: center; font-weight: 900; }
   body.desk .bmap { --th: 84px; --tg: 10px; max-width: 520px; margin-left: auto; margin-right: auto; }
   body.desk .bmap.gnd { --th: 104px; }
   body.desk .doll { max-width: 460px; margin-left: auto; margin-right: auto; }

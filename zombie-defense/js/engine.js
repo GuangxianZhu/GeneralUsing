@@ -62,7 +62,7 @@
       this.specials = opt.specials || [];
       this.weaponId = WEAPONS[opt.weapon] ? opt.weapon : 'rifle';
       this.weapon = WEAPONS[this.weaponId];
-      this.vehicle = VEHICLES[opt.vehicle] ? { id: opt.vehicle, def: VEHICLES[opt.vehicle], t: VEHICLES[opt.vehicle].cd * 0.5, run: null, active: 0, x: 0, y: 0, shotT: 0, aim: -Math.PI / 2 } : null;
+      this.vehicle = VEHICLES[opt.vehicle] ? { id: opt.vehicle, def: VEHICLES[opt.vehicle], t: VEHICLES[opt.vehicle].cd * this.B.vehCd * 0.5, run: null, active: 0, x: 0, y: 0, shotT: 0, aim: -Math.PI / 2 } : null;
       this.barrels = [];
       this.flameT = 0; this.flameAng = -Math.PI / 2; this.big = null;
       this.luck = (opt.luck || 0) + this.B.luck;   // 幸运：提高蓝卡以上的出现概率
@@ -736,7 +736,7 @@
           });
           if (R.y < this.targetY - 120) V.run = null;
         } else if (V.t <= 0 && this.front) {
-          V.t = D.cd;
+          V.t = D.cd * this.B.vehCd;
           const t = this.pickTarget(true) || this.front;
           V.run = { x: Math.max(this.T.road[0] + 30, Math.min(this.T.road[1] - 30, t.x)), y: this.wallY - 20, hit: [] };
         }
@@ -758,14 +758,14 @@
           }
           if (V.active <= 0) V.active = 0;
         } else if (V.t <= 0 && this.front) {
-          V.t = D.cd; V.active = D.dur; V.x = this.heroX - 120; V.y = this.heroY; V.shotT = 0.3;
+          V.t = D.cd * this.B.vehCd; V.active = D.dur; V.x = this.heroX - 120; V.y = this.heroY; V.shotT = 0.3;
         }
       } else if (V.id === 'tank') {
         const t = this.big && this.big.alive ? this.big : this.front;
         const p = this.vehiclePos();
         if (t) V.aim = Math.atan2(t.y - p.y, t.x - p.x);
         if (V.t <= 0 && t) {
-          V.t = D.cd;
+          V.t = D.cd * this.B.vehCd;
           this.fx.shells.push({ sx: p.x, sy: p.y - 20, tx: t.x, ty: t.y, t: 0, T: 0.35, kind: 'tank', dmg: unit * D.dmg, r: D.r });
         }
       }
