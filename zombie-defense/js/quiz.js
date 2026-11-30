@@ -2,7 +2,7 @@
 // 规则见 设计-答题工单.md。题库在 quiz/（不放 js/，字体子集只扫 js/）。Node 也能跑（tools/progress.js、tools/quiz_check.js）
 (function (root) {
   const M = root.ZD_META || (typeof require !== 'undefined' ? require('./meta.js') : null);
-  if (!root.ZD_QBANK && typeof require !== 'undefined') for (const f of ['bank_e', 'bank_m', 'bank_p', 'gen']) require('../quiz/' + f + '.js');
+  if (!root.ZD_QBANK && typeof require !== 'undefined') for (const f of ['bank_e', 'bank_m', 'bank_p', 'gen', 'fig']) require('../quiz/' + f + '.js');
   const BANK = root.ZD_QBANK || { items: [], gens: [] };
   const ITEMS = BANK.items.concat(BANK.gens), BY_ID = {};
   for (const q of ITEMS) BY_ID[q.id] = q;
@@ -127,7 +127,7 @@
     const r = rng(card.seed || 1), d = q.gen ? q.gen(r) : q;
     const order = [0, 1, 2, 3];
     for (let i = 3; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = order[i]; order[i] = order[j]; order[j] = t; }
-    return { id: q.id, sub: q.sub, top: q.top, lv: q.lv, who: q.who, scene: d.scene, q: d.q, opts: order.map(i => d.opts[i]), ans: order.indexOf(0), right: d.opts[0], why: d.why, gen: !!q.gen, src: srcInfo(card.src), rev: !!card.rev };
+    return { id: q.id, sub: q.sub, top: q.top, lv: q.lv, who: q.who, scene: d.scene, q: d.q, opts: order.map(i => d.opts[i]), ans: order.indexOf(0), right: d.opts[0], why: d.why, fig: d.fig || null, gen: !!q.gen, src: srcInfo(card.src), rev: !!card.rev };
   }
 
   // 全对能拿多少（还没乘连对翻倍）
@@ -175,6 +175,7 @@
         R.boost = { id: f.boost.id, name: M.NODES[f.boost.id].name, until: rec.boostUntil, h: f.boost.h * (dbl ? 2 : 1) };
       }
       if (++Qz.streak >= STREAK_N) { Qz.streak = 0; Qz.dbl = true; R.newDbl = true; }
+      if (M.track) M.track(P, now, 'quiz', 1);   // 每日任务「答对 n 张工单」
     } else Qz.streak = 0;
     R.streak = Qz.streak;
     const st = Qz.stats;

@@ -506,6 +506,7 @@
   // ---------- 每日任务 ----------
   const TASKS = [
     { id: 'runs',   t: '打 {n} 局',             ns: [3, 4, 5],     key: 'runs' },
+    { id: 'quiz',   t: '答对 {n} 张工单',       ns: [2, 3],        key: 'quiz', need: P => !!(P.quiz && P.quiz.on) },
     { id: 'wins',   t: '赢 {n} 局',             ns: [2, 3],        key: 'wins' },
     { id: 'kills',  t: '击杀 {n} 只僵尸',       ns: [2500, 4000],  key: 'kills' },
     { id: 'shield', t: '击杀 {n} 只持盾僵尸',   ns: [200, 350],    key: 'kill:shield' },
@@ -1111,6 +1112,10 @@
   const countLib = (P, region) => Object.keys(P.nodes).filter(id => P.nodes[id].stars > 0 && (!region || NODES[id].region === region)).length;
   const ACH = [
     { id: 'a_lib8',    t: '收复城郊农场全部 8 个据点', check: P => countLib(P, 'farm') >= 8, r: { tickets: 10 } },
+    { id: 'a_quiz50',  t: '答对 50 张工单',            check: P => !!P.quiz && P.quiz.stats.right >= 50, r: { tickets: 10, chips: 20 } },
+    { id: 'a_quiz200', t: '答对 200 张工单',           check: P => !!P.quiz && P.quiz.stats.right >= 200, r: { tickets: 20, chips: 60 } },
+    { id: 'a_quiz500', t: '答对 500 张工单',           check: P => !!P.quiz && P.quiz.stats.right >= 500, r: { tickets: 30, chips: 150 } },
+    { id: 'a_master30', t: '错题本里掌握 30 道题',     check: P => !!P.quiz && P.quiz.mastered >= 30, r: { tickets: 20, chips: 50 } },
     { id: 'a_lib16',   t: '收复 16 个据点',            check: P => countLib(P) >= 16, r: { tickets: 15, chips: 30 } },
     { id: 'a_lib40',   t: '收复全部 40 个据点',        check: P => countLib(P) >= 40, r: { tickets: 40, chips: 200 } },
     { id: 'a_k1e5',    t: '累计击杀 10 万只',          check: P => P.stats.kills >= 1e5, r: { tickets: 10 } },

@@ -623,6 +623,7 @@
       drawDecals(g);
       drawMines(g);
       drawFires(F, g);
+      drawFields(F, g);
       drawIces(F);
       drawBarrels(g);
       drawBursts();
@@ -631,6 +632,7 @@
       drawBullets(g);
       drawShells(F);
       drawBooms(F);
+      drawVacs(F);
       drawLances(F, g);
       drawLasers(F, g);
       drawParts(false);
@@ -762,6 +764,55 @@
         }
       }
       ctx.globalAlpha = 1;
+    }
+
+    // 技能形态：电场（沿电矛的一条）、冰面（圆）
+    function drawFields(F, g) {
+      const frost = A.img('dc_frost');
+      for (const f of F.fields) {
+        const a = Math.min(1, f.t / 0.5) * Math.min(1, (f.T - f.t) / 0.2 + 0.25);
+        if (f.k === 'elec') {
+          const L = 1700, x2 = f.ox + f.dx * L, y2 = f.oy + f.dy * L;
+          ctx.lineCap = 'round';
+          ctx.globalAlpha = a * 0.22; ctx.strokeStyle = '#4aa8ff'; ctx.lineWidth = f.w * 2;
+          ctx.beginPath(); ctx.moveTo(f.ox, f.oy); ctx.lineTo(x2, y2); ctx.stroke();
+          // 地上窜的电弧：每段随机抖，过几帧换一次形状
+          const k = (g.time * 10) | 0, seg = 26;
+          ctx.globalAlpha = a * 0.85; ctx.strokeStyle = '#cfe9ff'; ctx.lineWidth = 3;
+          for (let side = -1; side <= 1; side += 2) {
+            ctx.beginPath();
+            for (let i = 0; i <= seg; i++) {
+              const s2 = i / seg * L, j = side * f.w * 0.45 + (hash(k * 31 + i * 7 + side * 3 + (f.ox | 0)) - 0.5) * f.w * 0.9;
+              const x = f.ox + f.dx * s2 - f.dy * j, y = f.oy + f.dy * s2 + f.dx * j;
+              if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+            }
+            ctx.stroke();
+          }
+          ctx.lineCap = 'butt';
+        } else {
+          ctx.globalAlpha = a * 0.2; ctx.fillStyle = '#9fe6ff';
+          ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r, f.r * 0.82, 0, 0, TAU); ctx.fill();
+          if (frost) {
+            ctx.globalAlpha = a * 0.7;
+            const [w, h] = fit(frost, f.r * 2.1);
+            rimg(frost, f.x, f.y, w, h * 0.85, (f.x * 0.01) % TAU, 0.5, 0.5);
+          }
+          ctx.globalAlpha = a * 0.55; ctx.strokeStyle = '#e8fbff'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r, f.r * 0.82, 0, 0, TAU); ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1; ctx.lineWidth = 1; base();
+    }
+    // 真空吸附：一圈往里收的冲击环
+    function drawVacs(F) {
+      for (const o of F.vacs) {
+        const p = o.t / o.T, r = o.r * (1 - 0.8 * p);
+        ctx.globalAlpha = 0.7 * (1 - p); ctx.strokeStyle = '#d8ecff'; ctx.lineWidth = 6 * (1 - p) + 1;
+        ctx.beginPath(); ctx.arc(o.x, o.y, r, 0, TAU); ctx.stroke();
+        ctx.globalAlpha = 0.18 * (1 - p); ctx.fillStyle = '#9fc8ff';
+        ctx.beginPath(); ctx.arc(o.x, o.y, r, 0, TAU); ctx.fill();
+      }
+      ctx.globalAlpha = 1; ctx.lineWidth = 1;
     }
 
     function drawIces(F) {
@@ -1168,7 +1219,7 @@
       let x = e.x;
       const foot = e.y + e.r - (e.fly ? 28 : 0) + (e.boss && s.boss ? e.r * 0.35 : 0);   // BOSS 图脚底淡，往下压一点踩到影子上
       if (e.stunT > 0) x += (Math.random() - 0.5) * 4;
-      const flash = hit * 0.7, freeze = e.frozenT > 0 ? 0.85 : 0;
+      const flash = hit * 0.7, freeze = e.frozenT > 0 ? 0.85 : e.slowT > 0 ? 0.3 : 0;
       if (lod) {
         const w = b.W * sc, bob = Math.sin(s.walk * TAU * 2) * H * 0.015;
         ctx.drawImage(b.src, x - w / 2, foot - H + bob, w, H);
@@ -1318,7 +1369,11 @@
       for (const o of F.booms) {
         if (o.skip || (o.c === '#b0507a' && A.count('fx_bloodmist'))) continue;   // 尸巢吐怪、尸巢被打爆：特效在 spitFx / collapseFx 里
         const p = o.t / o.T;
-        const fire = !/^#(5fb8d8|7fd43a|6fe08a)/.test(o.c);
+        if (o.c === '#cdf3ff') {   // 冰晶碎裂
+          const fb = A.img('fx_frostburst');
+          if (fb) { const s = o.r * 2.2 * (0.5 + 0.5 * Math.sqrt(p)); add(fb, o.x, o.y, s, s, o.x % 6, 0.9 * (1 - p)); continue; }
+        }
+        const fire = !/^#(5fb8d8|7fd43a|6fe08a|cdf3ff)/.test(o.c);
         const im = fire && A.img('fx_fireball', (o.x * 7 + o.y) | 0);
         if (im) {
           const s = o.r * 2.4 * (0.55 + 0.45 * Math.sqrt(p));
@@ -1375,7 +1430,7 @@
       ctx.lineWidth = 3;
       for (const o of F.lasers) {
         const a = 1 - o.t / o.T;
-        if (o.c === '#c8ff7a' && laser) { vstrip(laser, o.x1, o.y1, o.x2, o.y2, 12, a); continue; }
+        if (o.c === '#c8ff7a' && laser) { vstrip(laser, o.x1, o.y1, o.x2, o.y2, 12 * Math.sqrt(o.w || 1), a); continue; }
         if (o.c === '#8cc8ff' && bolt) { strip(bolt, o.x1, o.y1, o.x2, o.y2, 26, a); continue; }
         ctx.globalAlpha = a; ctx.strokeStyle = o.c || '#c8ff7a';
         ctx.beginPath(); ctx.moveTo(o.x1, o.y1); ctx.lineTo(o.x2, o.y2); ctx.stroke();

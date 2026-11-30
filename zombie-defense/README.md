@@ -55,6 +55,21 @@
 | 碎冰 | 深度冻结 ≥1、冰爆增伤 ≥1 | 冻结中的僵尸受伤 +60% |
 | 激光弹射 | 无人机群 ≥1、激光增幅 ≥1 | 激光再弹 2 个目标 |
 
+### 技能形态
+
+每个技能 2 张形态卡（蓝卡起，卡片左上角标「形态」），二选一：拿了一个另一个不再出。拿到后卡池多出它的 2 张跟进卡（持续时间、强度、范围、个数）。
+
+| 技能 | 形态 A | 形态 B |
+|---|---|---|
+| 主武器（子弹类） | 燃烧弹头：命中点燃，持续掉血 | 冰霜弹头：附加冰伤害，命中减速 |
+| 电磁穿刺 | 电场残留：电矛的路径留电场，持续电伤 + 麻痹 | 链式闪电：被打中的再跳 2 个 |
+| 空投轰炸 | 燃烧弹：弹坑留火场 | 集束弹：每颗炸弹再分 3 颗 |
+| 温压弹 | 持久火场：燃烧区时间翻倍、火里减速 | 真空吸附：爆炸前把周围的怪吸到中心 |
+| 冰爆 | 冰霜地带：留冰面，减速 + 持续冰伤 | 冰晶碎裂：冻结结束时原地炸开 |
+| 无人机 | 聚焦光束：盯住一个目标越照越疼，最高 3 倍 | 微型导弹：每第 4 发换成范围爆炸 |
+
+数值见 设计-技能形态.md。
+
 ### 怪物克制
 
 | 怪物 | 出现 | 弱点 | 抗性 |
@@ -141,6 +156,8 @@
   - 答错拿 0，按「不会，看解析」拿 1/3；两种都进错题本，1 / 3 / 7 / 21 天后作为工单复习，连续答对 4 次算掌握
   - 连对 5 题，下一张奖励翻倍。难度跟着已开放的最高区域走（农场 1~2 星 … 市中心 3~5 星），设置里可以整体偏易 / 偏难一档，也可以关掉补单
   - 任务页「错题本」：答题统计、错题和解析；答完点「这题有问题」标记的题在这页复制出来
+  - 部分题目带配图（电路、时序图、梯形图、齿轮、皮带、杠杆、吊装、抛体、压力表），代码画的
+  - 地图上有工单的据点挂「!」，点它直接答题；每日任务里有「答对 n 张工单」；成就：答对 50 / 200 / 500 张、错题本里掌握 30 道
 
 ## 文件
 
@@ -157,7 +174,7 @@ js/sprites.js          贴图加载、染色副本、角色切件缓存
 js/audio.js            音效（WebAudio 现场合成）和震动
 js/ui.js               基地界面、选卡、结算、主循环、标题画面、界面动效
 js/quiz.js             答题工单：补单、报单方、出题、奖励、错题本和间隔复习，不依赖浏览器
-quiz/                  题库：bank_e.js（嵌入式与设备控制）、bank_m.js（机械与汽车）、bank_p.js（物理数学基础）、gen.js（参数化模板）
+quiz/                  题库：bank_e.js（嵌入式与设备控制）、bank_m.js（机械与汽车）、bank_p.js（物理数学基础）、gen.js（参数化模板）、fig.js（配图，代码画 SVG）
 js/changelog.js        更新记录（标题画面里看）
 tools/sim.js           局内平衡：node tools/sim.js 20 [balanced|gun|boom|elem]
 tools/calibrate.js     各区域、地形、波数下无养成 70% 胜率的血量倍率：node tools/calibrate.js 12 - [farm|highway|port|chem|city] [attack]
@@ -166,7 +183,9 @@ tools/abyss.js         深渊：不同战力能打到第几波、用时：node t
 tools/progress.js      养成节奏：虚拟玩家每天通勤两次各打 5 局（含 1 局深渊），按固定布局盖基地，从零打到市中心 BOSS：node tools/progress.js [种子]（ECO=1 打印每个 BOSS 时的累计收入和基地花费）
 tools/power_check.js   战力公式和实测对比：SNAP=目录 node tools/progress.js 存快照，再 node tools/power_check.js 目录/p300.json
 tools/browser_test.py  无头浏览器全流程测试（playwright）
-tools/quiz_check.js    题库检查（字段、选项、长度、参数化模板 200 个种子）和答题流程：node tools/quiz_check.js [--list]
+tools/quiz_check.js    题库检查（字段、选项、长度、配图、参数化模板 200 个种子）和答题流程：node tools/quiz_check.js [--list]
+tools/forms.js         技能形态和增伤卡的有效伤害对比：node tools/forms.js [秒数]（HPX=6 怪物血量倍率，BOSS=1 只算打 BOSS）
+tools/gate.js          卡关测试：同一份存档快照把 BOSS 关打 N 次：node tools/gate.js 快照.json 区域 [次数]（OFF=form 去掉形态）
 rig-editor.html        角色切件编辑器：调切件线、关节点、动画参数，导出 assets/rigs.js
 js/rig.js              角色切件动画（游戏和编辑器共用）
 assets/                战斗贴图（WebP）、index.js（贴图清单）、rigs.js（切件参数）

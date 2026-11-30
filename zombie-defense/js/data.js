@@ -13,12 +13,14 @@
 
   function baseStats() {
     return {
-      gun:    { dmg: 30, interval: 0.34, burst: 1, spread: 1, pierce: 0, crit: 0.08, critMul: 2.2, split: 0, splitDmg: 0.5, speed: 1500, boom: false, elec: false },
-      lance:  { dmg: 110, cd: 3.2, count: 1, stun: 0.6, width: 24, evo: false },
-      air:    { dmg: 70, cd: 6.5, bombs: 6, radius: 80, planes: 1, evo: false },
-      thermo: { dmg: 140, cd: 2.8, radius: 95, fireDps: 45, fireTime: 3, shells: 1, evo: false },
-      ice:    { dmg: 70, cd: 4.2, radius: 115, freeze: 1.2, count: 1, evo: false },
-      drone:  { dmg: 24, interval: 0.32, count: 1, evo: false },
+      // form = 形态（见 CARDS 的形态卡），后面跟的是各形态的参数
+      gun:    { dmg: 30, interval: 0.34, burst: 1, spread: 1, pierce: 0, crit: 0.08, critMul: 2.2, split: 0, splitDmg: 0.5, speed: 1500, boom: false, elec: false,
+        form: '', burnT: 2.5, burnK: 0, frostT: 0.6, frostK: 0 },
+      lance:  { dmg: 110, cd: 3.2, count: 1, stun: 0.6, width: 24, evo: false, form: '', fieldT: 2.5, fieldK: 0, chainN: 2, chainK: 0 },
+      air:    { dmg: 70, cd: 6.5, bombs: 6, radius: 80, planes: 1, evo: false, form: '', fireT: 2, fireK: 0, clusterN: 3, clusterK: 0 },
+      thermo: { dmg: 140, cd: 2.8, radius: 95, fireDps: 45, fireTime: 3, shells: 1, evo: false, form: '', fireR: 0.85, vacR: 1.3, vacStun: 0 },
+      ice:    { dmg: 70, cd: 4.2, radius: 115, freeze: 1.2, count: 1, evo: false, form: '', fieldT: 4, fieldK: 0, shatterK: 0, shatterN: 5, shatterR: 70 },
+      drone:  { dmg: 24, interval: 0.32, count: 1, evo: false, form: '', rampK: 0, beamMax: 3, missileK: 0, missileR: 60 },
     };
   }
 
@@ -37,7 +39,9 @@
   //   div  数值 ÷(1 + v·m)          显示 -X%（间隔、冷却）
   //   add  数值 + v（int: 金卡翻倍；否则 v·m）
   //   flag 打开开关（进化）
-  //   fixed: true 不受品质倍率影响
+  //   set  设成 v（形态）
+  //   fixed: true 不受品质倍率影响；bare: true 显示时不带 +
+  // form = 形态卡：同一技能的两个形态二选一；跟进卡 req 指向形态卡
   // text 里 {0} {1} 依次替换成各条效果的显示值
   // minR = 最低品质（机制卡至少蓝色）；mech = 机制卡（出现权重低）
   const E = (path, op, v, extra) => Object.assign({ path, op, v }, extra);
@@ -77,6 +81,61 @@
     { id: 'drone_n',    skill: 'drone', name: '无人机群', text: '无人机 {0}',   max: 3, mech: true, minR: 2, eff: [E('drone.count', 'add', 1, { int: true })] },
     { id: 'drone_dmg',  skill: 'drone', name: '激光增幅', text: '激光伤害 {0}', max: 5, eff: [E('drone.dmg', 'mul', 0.45)] },
     { id: 'drone_rate', skill: 'drone', name: '高频激光', text: '射击间隔 {0}', max: 3, eff: [E('drone.interval', 'div', 0.22)] },
+
+    // ---------- 形态（二选一，蓝卡起）和跟进卡 ----------
+    { id: 'gun_f_fire', skill: 'gun', kinds: ['bullet'], form: 'fire', name: '燃烧弹头', text: '子弹命中点燃 2.5 秒，每秒烧掉子弹伤害的 {1}（持盾僵尸、飞行尸不怕火）', max: 1, mech: true, minR: 2,
+      eff: [E('gun.form', 'set', 'fire'), E('gun.burnK', 'add', 0.95, { pct: true, bare: true })] },
+    { id: 'gun_burn_t', skill: 'gun', kinds: ['bullet'], req: 'gun_f_fire', name: '持久燃烧', text: '燃烧持续 {0}', max: 2, eff: [E('gun.burnT', 'add', 1.5, { unit: ' 秒' })] },
+    { id: 'gun_burn_k', skill: 'gun', kinds: ['bullet'], req: 'gun_f_fire', name: '高温弹芯', text: '燃烧伤害 {0}', max: 3, eff: [E('gun.burnK', 'mul', 0.6)] },
+    { id: 'gun_f_frost', skill: 'gun', kinds: ['bullet'], form: 'frost', name: '冰霜弹头', text: '子弹额外造成 {1} 冰伤害，命中减速 50% 持续 0.6 秒', max: 1, mech: true, minR: 2,
+      eff: [E('gun.form', 'set', 'frost'), E('gun.frostK', 'add', 0.2, { pct: true, bare: true })] },
+    { id: 'gun_frost_t', skill: 'gun', kinds: ['bullet'], req: 'gun_f_frost', name: '冻伤', text: '减速持续 {0}', max: 2, eff: [E('gun.frostT', 'add', 0.8, { unit: ' 秒' })] },
+    { id: 'gun_frost_k', skill: 'gun', kinds: ['bullet'], req: 'gun_f_frost', name: '寒芯', text: '冰伤害 {0}（按子弹伤害算）', max: 3, eff: [E('gun.frostK', 'add', 0.2, { pct: true })] },
+
+    { id: 'lance_f_field', skill: 'lance', form: 'field', name: '电场残留', text: '电矛走过的路留下电场 2.5 秒，每秒造成电矛伤害的 {1} 并短暂麻痹', max: 1, mech: true, minR: 2,
+      eff: [E('lance.form', 'set', 'field'), E('lance.fieldK', 'add', 0.1, { pct: true, bare: true })] },
+    { id: 'lance_field_t', skill: 'lance', req: 'lance_f_field', name: '电场稳压', text: '电场持续 {0}', max: 2, eff: [E('lance.fieldT', 'add', 1, { unit: ' 秒' })] },
+    { id: 'lance_field_k', skill: 'lance', req: 'lance_f_field', name: '高压电场', text: '电场伤害 {0}', max: 3, eff: [E('lance.fieldK', 'mul', 0.45)] },
+    { id: 'lance_f_chain', skill: 'lance', form: 'chain', name: '链式闪电', text: '被电矛打中的僵尸（每发最多 6 个）再跳向 2 个敌人，造成 {1} 伤害并麻痹', max: 1, mech: true, minR: 2,
+      eff: [E('lance.form', 'set', 'chain'), E('lance.chainK', 'add', 0.3, { pct: true, bare: true })] },
+    { id: 'lance_chain_n', skill: 'lance', req: 'lance_f_chain', name: '多重跳跃', text: '每次多跳 {0} 个', max: 2, eff: [E('lance.chainN', 'add', 1, { int: true })] },
+    { id: 'lance_chain_k', skill: 'lance', req: 'lance_f_chain', name: '跳跃增幅', text: '跳跃伤害 {0}', max: 3, eff: [E('lance.chainK', 'mul', 0.6)] },
+
+    { id: 'air_f_fire', skill: 'air', form: 'fire', name: '燃烧弹', text: '每颗炸弹留下火场 2 秒，每秒造成轰炸伤害的 {1}', max: 1, mech: true, minR: 2,
+      eff: [E('air.form', 'set', 'fire'), E('air.fireK', 'add', 0.5, { pct: true, bare: true })] },
+    { id: 'air_fire_t', skill: 'air', req: 'air_f_fire', name: '凝固汽油', text: '火场持续 {0}', max: 2, eff: [E('air.fireT', 'add', 1, { unit: ' 秒' })] },
+    { id: 'air_fire_k', skill: 'air', req: 'air_f_fire', name: '高热燃料', text: '火场伤害 {0}', max: 3, eff: [E('air.fireK', 'mul', 0.6)] },
+    { id: 'air_f_cluster', skill: 'air', form: 'cluster', name: '集束弹', text: '每颗炸弹落地再分出 3 颗子炸弹，各造成 {1} 伤害', max: 1, mech: true, minR: 2,
+      eff: [E('air.form', 'set', 'cluster'), E('air.clusterK', 'add', 0.6, { pct: true, bare: true })] },
+    { id: 'air_cl_n', skill: 'air', req: 'air_f_cluster', name: '多弹头', text: '每颗多分出 {0} 颗子炸弹', max: 2, eff: [E('air.clusterN', 'add', 1, { int: true })] },
+    { id: 'air_cl_k', skill: 'air', req: 'air_f_cluster', name: '子弹装药', text: '子炸弹伤害 {0}', max: 3, eff: [E('air.clusterK', 'mul', 0.6)] },
+
+    { id: 'th_f_burn', skill: 'thermo', form: 'burn', name: '持久火场', text: '燃烧区持续时间翻倍，火里的僵尸减速 50%', max: 1, mech: true, minR: 2,
+      eff: [E('thermo.form', 'set', 'burn'), E('thermo.fireTime', 'mul', 1, { fixed: true })] },
+    { id: 'th_burn_t', skill: 'thermo', req: 'th_f_burn', name: '缓燃剂', text: '燃烧区持续 {0}', max: 2, eff: [E('thermo.fireTime', 'add', 1.5, { unit: ' 秒' })] },
+    { id: 'th_burn_r', skill: 'thermo', req: 'th_f_burn', name: '火海', text: '燃烧区范围 {0}', max: 2, eff: [E('thermo.fireR', 'mul', 0.2)] },
+    { id: 'th_f_vac', skill: 'thermo', form: 'vac', name: '真空吸附', text: '爆炸前把周围 1.3 倍范围内的僵尸吸向中心；爆炸伤害 {1}', max: 1, mech: true, minR: 2,
+      eff: [E('thermo.form', 'set', 'vac'), E('thermo.dmg', 'mul', 0.1)] },
+    { id: 'th_vac_r', skill: 'thermo', req: 'th_f_vac', name: '强力负压', text: '吸附范围 {0}', max: 2, eff: [E('thermo.vacR', 'mul', 0.15)] },
+    { id: 'th_vac_s', skill: 'thermo', req: 'th_f_vac', name: '震荡', text: '被吸过来的僵尸晕眩 {0}', max: 2, eff: [E('thermo.vacStun', 'add', 0.4, { unit: ' 秒' })] },
+
+    { id: 'ice_f_field', skill: 'ice', form: 'field', name: '冰霜地带', text: '冰爆留下冰面 4 秒，上面的僵尸减速 50%，每秒受冰爆伤害的 {1}', max: 1, mech: true, minR: 2,
+      eff: [E('ice.form', 'set', 'field'), E('ice.fieldK', 'add', 0.22, { pct: true, bare: true })] },
+    { id: 'ice_field_t', skill: 'ice', req: 'ice_f_field', name: '永冻层', text: '冰面持续 {0}', max: 2, eff: [E('ice.fieldT', 'add', 1.5, { unit: ' 秒' })] },
+    { id: 'ice_field_k', skill: 'ice', req: 'ice_f_field', name: '刺骨寒冰', text: '冰面伤害 {0}', max: 3, eff: [E('ice.fieldK', 'mul', 0.6)] },
+    { id: 'ice_f_shatter', skill: 'ice', form: 'shatter', name: '冰晶碎裂', text: '冻结结束时，被冻住的僵尸（每次最多 5 个）原地碎裂，对周围造成 {1} 冰爆伤害', max: 1, mech: true, minR: 2,
+      eff: [E('ice.form', 'set', 'shatter'), E('ice.shatterK', 'add', 0.4, { pct: true, bare: true })] },
+    { id: 'ice_sh_k', skill: 'ice', req: 'ice_f_shatter', name: '锋利冰晶', text: '碎裂伤害 {0}', max: 3, eff: [E('ice.shatterK', 'mul', 0.6)] },
+    { id: 'ice_sh_n', skill: 'ice', req: 'ice_f_shatter', name: '连锁碎裂', text: '每次多碎 {0} 个', max: 2, eff: [E('ice.shatterN', 'add', 2, { int: true })] },
+
+    { id: 'drone_f_beam', skill: 'drone', form: 'beam', name: '聚焦光束', text: '无人机盯住一个目标连续照射，每照一次伤害再 {1}，最高 3 倍', max: 1, mech: true, minR: 2,
+      eff: [E('drone.form', 'set', 'beam'), E('drone.rampK', 'add', 0.3, { pct: true })] },
+    { id: 'drone_beam_m', skill: 'drone', req: 'drone_f_beam', name: '过载透镜', text: '聚焦上限 {0}，叠加速度 {1}', max: 2, eff: [E('drone.beamMax', 'add', 0.5, { unit: ' 倍' }), E('drone.rampK', 'mul', 0.25)] },
+    { id: 'drone_beam_k', skill: 'drone', req: 'drone_f_beam', name: '聚焦透镜', text: '激光伤害 {0}', max: 3, eff: [E('drone.dmg', 'mul', 0.4)] },
+    { id: 'drone_f_missile', skill: 'drone', form: 'missile', name: '微型导弹', text: '每 4 次射击换成一发导弹，小范围爆炸造成 {1}激光伤害（飞行尸不受爆炸伤害）', max: 1, mech: true, minR: 2,
+      eff: [E('drone.form', 'set', 'missile'), E('drone.missileK', 'add', 0.3, { bare: true, unit: ' 倍' })] },
+    { id: 'drone_mis_k', skill: 'drone', req: 'drone_f_missile', name: '高爆弹头', text: '导弹伤害 {0}', max: 3, eff: [E('drone.missileK', 'mul', 0.6)] },
+    { id: 'drone_mis_r', skill: 'drone', req: 'drone_f_missile', name: '破片', text: '导弹爆炸范围 {0}', max: 2, eff: [E('drone.missileR', 'mul', 0.25)] },
   ];
 
   // 进化卡：只出金色。need(g) = 出现条件；excl = 互斥的进化
@@ -98,6 +157,8 @@
       need: g => lv(g, 'drone_n') >= 1 && lv(g, 'drone_dmg') >= 1, eff: [E('drone.evo', 'flag')] },
   ];
   for (const e of EVOS) { e.evo = true; e.max = 1; e.minR = GOLD; }
+  // 形态的跟进卡（req 指向形态卡）
+  for (const c of CARDS) if (c.req && CARDS.some(f => f.id === c.req && f.form)) c.follow = true;
 
   // 学习新技能（枪开局就有）：品质越高，初始伤害越高
   const LEARN = [];

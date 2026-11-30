@@ -3,6 +3,8 @@
 const path = require('path');
 const M = require(path.join(__dirname, '../js/meta.js'));
 const Q = require(path.join(__dirname, '../js/quiz.js'));
+const FIG = require(path.join(__dirname, '../quiz/fig.js'));
+let nFig = 0;
 
 const LIM = { stem: 90, opt: 16, why: 120 };
 const TOPS = { E: ['dev', 'mcu', 'elec'], M: ['mech', 'eng', 'car'], P: ['calc', 'mot', 'pel'] };
@@ -19,6 +21,14 @@ function checkFace(id, d) {
     else if (len(o) > LIM.opt) errs.push(`${id}: 选项「${o}」${len(o)} 字 > ${LIM.opt}`);
   }
   if (/NaN|undefined|Infinity/.test(d.scene + d.q + d.why + d.opts.join())) errs.push(`${id}: 出现 NaN / undefined / Infinity`);
+  if (d.fig) {
+    if (FIG.KINDS.indexOf(d.fig.k) < 0) errs.push(`${id}: 配图种类 ${d.fig.k} 不存在`);
+    else {
+      const svg = FIG.draw(d.fig);
+      if (!/^<svg [^>]*viewBox="0 0 \d+ \d+"/.test(svg) || /NaN|undefined|Infinity/.test(svg)) errs.push(`${id}: 配图画不出来`);
+      nFig++;
+    }
+  }
 }
 
 const seen = {};
@@ -81,6 +91,6 @@ if (process.argv.includes('--list')) {
     console.log(`${sub} ${t.padEnd(4)} ${String(qs.length).padStart(3)} 题（手写 ${qs.filter(q => !q.gen).length}） 难度 1~5: ${lv.join(' / ')}`);
   }
 }
-console.log(`题库 ${Q.ITEMS.length}（手写 ${Q.ITEMS.filter(q => !q.gen).length}，模板 ${Q.ITEMS.filter(q => q.gen).length}）`);
+console.log(`题库 ${Q.ITEMS.length}（手写 ${Q.ITEMS.filter(q => !q.gen).length}，模板 ${Q.ITEMS.filter(q => q.gen).length}），带图 ${Q.ITEMS.filter(q => q.fig).length} 道手写题 + ${Q.ITEMS.filter(q => q.gen && q.gen(Q.rng(1)).fig).length} 个模板`);
 if (errs.length) { console.log('errors:\n  ' + errs.join('\n  ')); process.exit(1); }
 console.log('errors: none');

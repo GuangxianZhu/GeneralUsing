@@ -144,6 +144,20 @@ with sync_playwright() as p:
     if q['box'] != 2 or q['right'] != 1 or q['wrong'] != 1 or q['skip'] != 1 or q['flag'] != 1 or not q['t']: errors.append('工单状态不对: ' + str(q))
     pg.screenshot(path=str(OUT / '2e_quiz_empty.png'))
     pg.tap('#sheet [data-act=close]'); pg.wait_for_timeout(150)
+    # 配图题：时序图、仪表；据点上的「!」
+    pg.evaluate("window.__zd.P.quiz.cards.push({ src: 'n:f1', qid: 'e_i2c_start', seed: 5, rev: false }, { src: 'b:gen', qid: 'g_divider', seed: 9, rev: false }); window.__zd.renderBase()"); pg.wait_for_timeout(200)
+    print('地图上的工单「!」:', pg.locator('.goMid [data-act=openQuiz]').count())
+    if not pg.locator('.goMid [data-act=openQuiz]').count(): errors.append('地图上没有工单标记')
+    pg.locator('.goMid [data-act=openQuiz]').first.tap(force=True); pg.wait_for_timeout(300)
+    pg.screenshot(path=str(OUT / '2g_quiz_fig.png'))
+    print('配图:', pg.locator('#sheetBody .qfig svg').count())
+    if not pg.locator('#sheetBody .qfig svg').count(): errors.append('配图没画出来')
+    a = pg.evaluate(QV)[0]; pg.tap(f'#sheet [data-act=qAns][data-c="{a}"]'); pg.wait_for_timeout(800)
+    pg.tap('#sheet [data-act=qNext]'); pg.wait_for_timeout(300)
+    pg.screenshot(path=str(OUT / '2h_quiz_fig2.png'))
+    a = pg.evaluate(QV)[0]; pg.tap(f'#sheet [data-act=qAns][data-c="{a}"]'); pg.wait_for_timeout(800)
+    print('每日任务里的答题:', pg.evaluate("JSON.stringify(window.__zd.P.daily.tasks.map(t => t.text + ' ' + t.prog))"))
+    pg.tap('#sheet [data-act=close]'); pg.wait_for_timeout(150)
     pg.tap('#tabs [data-tab=task]'); pg.wait_for_timeout(150)
     pg.tap('[data-act=taskTab][data-v=quiz]'); pg.wait_for_timeout(200)
     pg.evaluate("document.querySelectorAll('details.qbook')[0].open = true")
@@ -328,6 +342,29 @@ with sync_playwright() as p:
     pg.evaluate(GOD); pg.evaluate(FAST, 4); pg.wait_for_timeout(1000)
     pg.screenshot(path=str(OUT / '16_city_rail.png'))
     pg.evaluate(PAUSE); pg.tap('#btnGiveUp'); pg.wait_for_selector('#end.show'); pg.tap('#btnEndMenu'); pg.wait_for_timeout(200)
+
+    # 技能形态：自由挑战里直接给 6 个技能，各选一个形态，看画面；再弹一次带形态卡的选卡
+    FORMS = """(ids) => { const g = window.__zd.game, D = window.ZD_DATA;
+      for (const k of ['lance', 'air', 'thermo', 'ice', 'drone']) if (!g.has(k)) { g.owned.push(k); g.cardLv['learn_' + k] = 1; }
+      g.maxSlots = 6; g.xpMult = 0;
+      for (const id of ids) { const c = D.CARDS.find(x => x.id === id); g.applyDef(c, 2); g.cardLv[id] = 1; }
+      return ['gun', 'lance', 'air', 'thermo', 'ice', 'drone'].map(k => k + ':' + g.S[k].form).join(' '); }"""
+    for tag, ids in [('a', ['gun_f_fire', 'lance_f_field', 'air_f_fire', 'th_f_vac', 'ice_f_field', 'drone_f_missile']), ('b', ['gun_f_frost', 'lance_f_chain', 'air_f_cluster', 'th_f_burn', 'ice_f_shatter', 'drone_f_beam'])]:
+        pg.evaluate("window.__zd.settings.auto = false")
+        pg.tap('[data-act=openFree]'); pg.wait_for_timeout(200); pg.tap('#sheet [data-act=free]'); pg.wait_for_timeout(300)
+        print('形态 ' + tag + ':', pg.evaluate(FORMS, ids))
+        pg.evaluate(GOD); pg.evaluate(FAST, 6); pg.wait_for_timeout(1800)
+        pg.screenshot(path=str(OUT / f'26{tag}_forms.png'))
+        print('形态 ' + tag + ' 伤害:', pg.evaluate("JSON.stringify(Object.fromEntries(Object.entries(window.__zd.game.dmgBySkill).map(([k, v]) => [k, Math.round(v)])))"), '| 场上电场/冰面', pg.evaluate("window.__zd.game.fx.fields.length"))
+        if tag == 'a':
+            pg.evaluate("""() => { const g = window.__zd.game, D = window.ZD_DATA;
+              g.cards = [g.makeCard(D.CARDS.find(c => c.id === 'lance_field_t'), 2), g.makeCard(D.CARDS.find(c => c.id === 'ice_f_shatter'), 3), g.makeCard(D.CARDS.find(c => c.id === 'drone_mis_r'), 1)];
+              g.pickQueue.push(0); g.state = 'choose'; }""")
+            pg.wait_for_timeout(900)
+            pg.screenshot(path=str(OUT / '26c_follow_cards.png'))
+            pg.tap('#cardRow .card >> nth=0'); pg.wait_for_timeout(300)
+        pg.evaluate("window.__zd.settings.auto = true")
+        pg.evaluate(PAUSE); pg.tap('#btnGiveUp'); pg.wait_for_selector('#end.show'); pg.tap('#btnEndMenu'); pg.wait_for_timeout(200)
 
     # 成就 / 图鉴
     pg.tap('#tabs [data-tab=task]'); pg.wait_for_timeout(150)

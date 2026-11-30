@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const DATA = window.ZD_DATA, { Game } = window.ZD_ENGINE, M = window.ZD_META;
-  const Q = window.ZD_QUIZ;   // 答题工单
+  const Q = window.ZD_QUIZ, QFIG = window.ZD_QFIG || { draw: () => '' };   // 答题工单、配图
   // 新旧文件混在缓存里时 audio.js 可能还没有：用空实现兜底
   const AUD = window.ZD_AUDIO || { unlock() {}, play() {}, loop() {}, stopAll() {}, vibe() {}, set() {} };
   const { SKILLS, RARITY, BUILDS, TERRAIN, WEAPONS, VEHICLES, ENEMIES } = DATA;
@@ -413,6 +413,7 @@
 
   function mapSvg(region, now) {
     let lines = '', nodes = '';
+    const qNodes = {}; for (const c of Q.ensure(P).cards) if (c.src.indexOf('n:') === 0) qNodes[c.src.slice(2)] = 1;   // 有工单的据点挂「!」
     const done = id => P.nodes[id] && P.nodes[id].stars > 0;
     for (const n of region.nodes) {
       for (const l of n.links) {
@@ -439,6 +440,7 @@
         ${face ? `<clipPath id="bc${n.id}"><circle cx="${n.x}" cy="${n.y}" r="${r - 2}"/></clipPath><image href="${bossImg}" x="${n.x - r}" y="${n.y - r + 3}" width="${r * 2}" height="${r * 2}" preserveAspectRatio="xMidYMin slice" clip-path="url(#bc${n.id})"${open ? '' : ' opacity="0.45"'}/>`
           : `<text x="${n.x}" y="${n.y + 6}" text-anchor="middle" font-size="18" class="nn" fill="${open ? '#fff' : '#b9b9a4'}">${n.boss ? '王' : n.tier}</text>`}
         ${n.buff ? `<text x="${n.x + r - 1}" y="${n.y - r + 7}" text-anchor="middle" font-size="15" class="nl" fill="#ffd34a">★</text>` : ''}
+        ${qNodes[n.id] ? `<g data-act="openQuiz"><circle cx="${n.x - r + 2}" cy="${n.y - r + 2}" r="10" fill="#ffcb4a" stroke="#2a1e05" stroke-width="2"><animate attributeName="r" values="9;11;9" dur="1.4s" repeatCount="indefinite"/></circle><text x="${n.x - r + 2}" y="${n.y - r + 7}" text-anchor="middle" font-size="14" font-weight="900" fill="#221a06">!</text></g>` : ''}
         <text x="${n.x}" y="${n.y + r + 15}" text-anchor="middle" font-size="12.5" class="nl" fill="${open ? '#fff' : '#c4c4b0'}">${n.name}</text>
         <text x="${n.x}" y="${n.y + r + 29}" text-anchor="middle" font-size="11.5" class="nl" fill="${lost ? '#ff7a6a' : '#ffd34a'}">${lost ? '失守' : open ? starText(st) : ''}</text>
       </g>`;
@@ -909,6 +911,7 @@
     if (pv.boost) parts.push(`${esc(M.NODES[pv.boost.id].name)}双倍 ${pv.boost.h} 小时`);
     return parts.join(' · ') || '暂时没有产出可拿（先收复据点）';
   }
+  const qFig = v => v.fig ? `<div class="qfig">${QFIG.draw(v.fig)}</div>` : '';
   function quizHead(v) {
     return `<div class="qhead"><span class="qkind ${v.src.kind}">${v.src.kind === 'prod' ? '生产工单' : '研发工单'} · ${esc(v.src.name)}</span>${v.rev ? '<span class="qrev">复习</span>' : ''}`
       + `<span class="qsub">${SUB_TAG[v.sub]}</span><span class="qlv stars">${lvStars(v.lv)}</span></div>`;
@@ -923,7 +926,7 @@
     if (qRes) {
       const R = qRes, v = R.v;
       let h = `<div class="qstamp ${R.ok ? 'ok' : R.skip ? 'skip' : 'no'}">${R.ok ? '答对' : R.skip ? '看解析' : '答错'}</div>` + quizHead(v)
-        + `<div class="qtxt qscene">${esc(v.scene)}</div><div class="qtxt qq">${esc(v.q)}</div>`;
+        + `<div class="qtxt qscene">${esc(v.scene)}</div>${qFig(v)}<div class="qtxt qq">${esc(v.q)}</div>`;
       h += '<div class="qopts done">' + v.opts.map((o, i) => `<div class="qopt ${i === v.ans ? 'right' : i === R.choice ? 'wrong' : ''}"><i>${LETTERS[i]}</i><span>${esc(o)}</span></div>`).join('') + '</div>';
       h += `<div class="qwhy qtxt"><b>解析</b>${esc(v.why)}</div>`;
       const lines = qRewardLines(R.res, R.rp, R.boost);
@@ -944,7 +947,7 @@
         + (Object.keys(Qz.box).length ? '<button class="alt" data-act="qBook">看错题本</button>' : '') + CLOSE;
     }
     const v = Q.view(Qz.cards[0]), pv = Q.preview(P, Qz.cards[0]);
-    let h = quizHead(v) + `<div class="qwho">${esc(v.who)}：</div><div class="qtxt qscene">${esc(v.scene)}</div><div class="qtxt qq">${esc(v.q)}</div>`;
+    let h = quizHead(v) + `<div class="qwho">${esc(v.who)}：</div><div class="qtxt qscene">${esc(v.scene)}</div>${qFig(v)}<div class="qtxt qq">${esc(v.q)}</div>`;
     h += '<div class="qopts">' + v.opts.map((o, i) => `<button class="qopt" data-act="qAns" data-c="${i}"><i>${LETTERS[i]}</i><span>${esc(o)}</span></button>`).join('') + '</div>';
     h += `<div class="qpre">${pv.dbl ? '<b>×2</b>' : ''}答对：${qPreviewText(pv)}</div>`;
     h += `<div class="qbtns"><button class="small alt" data-act="qSkip">不会，看解析</button>${Qz.streak ? `<span class="qstreak">连对 ${Qz.streak}</span>` : ''}</div>`;
@@ -977,7 +980,7 @@
     for (const q of list) {
       const due = q.box.due <= now ? '已到期，等下一张工单' : `${Math.max(1, Math.round((q.box.due - now) / 864e5))} 天后复习`;
       h += `<details class="qbook"><summary><span class="qsub">${SUB_TAG[q.sub]}</span><span class="qtxt qs">${esc(q.q)}</span><small class="qtxt">第 ${q.box.lv} 档 · ${due}</small></summary>
-        <div class="qtxt qscene">${esc(q.scene)}${q.gen ? '（数字每次不同，这是一道示例）' : ''}</div><div class="qtxt"><b>答案：</b>${esc(q.right)}</div><div class="qwhy qtxt"><b>解析</b>${esc(q.why)}</div></details>`;
+        <div class="qtxt qscene">${esc(q.scene)}${q.gen ? '（数字每次不同，这是一道示例）' : ''}</div>${qFig(q)}<div class="qtxt"><b>答案：</b>${esc(q.right)}</div><div class="qwhy qtxt"><b>解析</b>${esc(q.why)}</div></details>`;
     }
     if (Qz.flag.length) {
       h += `<h3>标记有问题的题（${Qz.flag.length}）</h3><div class="muted">复制下面的文字发给维护的人。</div>
@@ -1299,6 +1302,7 @@
     updateSides(true);
   });
   let sideT = 0;
+  const formName = (k, f) => { const c = DATA.CARDS.find(x => x.skill === k && x.form === f); return c ? c.name : f; };
   function updateSides(force) {
     const on = !!game && sideOk;
     show('sideL', on); show('sideR', on);
@@ -1312,7 +1316,7 @@
       const sk = SKILLS[k], lv = skillLv(g, k);
       const name = k === 'gun' ? g.weapon.name : sk.name;
       const cd = g.cd[k] !== undefined && g.S[k] && g.S[k].cd ? 1 - Math.max(0, Math.min(1, g.cd[k] / g.S[k].cd)) : -1;
-      h += `<div class="sk">${ico(k === 'gun' ? 'ui_w_' + g.weaponId : 'ui_sk_' + k, '', 'uico')}<div style="flex:1;min-width:0"><div class="nm">${name}${lv ? `<small>+${lv}</small>` : ''}${g.evolved(k) ? '<span class="evo">进化</span>' : ''}</div>
+      h += `<div class="sk">${ico(k === 'gun' ? 'ui_w_' + g.weaponId : 'ui_sk_' + k, '', 'uico')}<div style="flex:1;min-width:0"><div class="nm">${name}${lv ? `<small>+${lv}</small>` : ''}${g.S[k].form ? `<span class="evo frm">${formName(k, g.S[k].form)}</span>` : ''}${g.evolved(k) ? '<span class="evo">进化</span>' : ''}</div>
         ${cd >= 0 ? `<div class="cdb"><div style="width:${cd * 100}%"></div></div>` : ''}</div></div>`;
     }
     const tot = Object.values(g.dmgBySkill).reduce((a, b) => a + b, 0);
@@ -1425,7 +1429,7 @@
       const d = document.createElement('div');
       d.className = 'card' + (c.rar === DATA.GOLD ? ' gold' : '');
       d.style.borderColor = R.color;
-      d.innerHTML = `${c.learn ? '<div class="tag">新</div>' : c.evo ? '<div class="tag evo">进化</div>' : ''}
+      d.innerHTML = `${c.learn ? '<div class="tag">新</div>' : c.evo ? '<div class="tag evo">进化</div>' : c.form ? '<div class="tag form">形态</div>' : ''}
         <div class="key">${i + 1}</div><div class="name" style="background:${R.dark}">${c.name}</div>
         <div class="icon${cardImg(c) ? ' img' : ''}${cardImg(c) && c.skill === 'gun' ? ' wide' : ''}" style="${cardImg(c) ? `--ring:${sk ? sk.color : (c.id === 'repair' ? '#7fd17f' : '#ffd34a')}` : `background:${sk ? sk.color : (c.id === 'repair' ? '#7fd17f' : '#ffd34a')}`};${c.evo ? 'border-color:#ffc23a;border-width:5px' : ''}">${cardImg(c) ? `<img src="${cardImg(c)}" alt="">` : sk ? (c.skill === 'gun' ? game.weapon.short : sk.short) : (c.id === 'repair' ? '修' : '金')}</div>
         <div class="desc">${c.text}</div>

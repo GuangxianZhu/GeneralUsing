@@ -3,13 +3,15 @@
 // 用法：node tools/progress.js [种子] [最多局数]
 const path = require('path');
 const DATA = require(path.join(__dirname, '../js/data.js'));
+// 调试：OFF=form 去掉技能形态和它的后续卡（要在载入 engine 之前删）
+if ((process.env.OFF || '').split(',').includes('form')) for (let i = DATA.CARDS.length - 1; i >= 0; i--) if (DATA.CARDS[i].form || DATA.CARDS[i].follow) DATA.CARDS.splice(i, 1);
 const { Game } = require(path.join(__dirname, '../js/engine.js'));
 const M = require(path.join(__dirname, '../js/meta.js'));
 const Q = require(path.join(__dirname, '../js/quiz.js'));
 
 let seed = Number(process.argv[2] || 1);
 const maxRuns = Number(process.argv[3] || 400);
-const OFF = (process.env.OFF || '').split(',');   // 调试：OFF=abyss,weap,veh 关掉对应系统
+const OFF = (process.env.OFF || '').split(',');   // 调试：OFF=abyss,weap,veh,form 关掉对应系统
 const STOP = process.env.STOP || 'city';
 const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 // 答题用另一条随机数，关掉答题（OFF=quiz）时其它随机过程和原来完全一样

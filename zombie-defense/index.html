@@ -217,6 +217,8 @@
   details.qbook summary .qsub { font-size: 12px; vertical-align: 2px; }
   details.qbook .qtxt { font-size: 14px; line-height: 1.6; margin-top: 6px; }
   #flagTxt { height: 96px; }
+  .qfig { margin: 8px 0 2px; padding: 6px 8px; border-radius: 4px; }
+  .qfig svg { display: block; width: 100%; height: auto; max-height: 210px; }
   /* 基地页：电力条、3 × 5 地块、相邻加成标记、建筑面板 */
   .boxCard { display: flex; align-items: center; gap: 10px; margin-top: 0; }
   .boxCard .boxMini { width: 64px; height: 64px; object-fit: contain; flex: none; }
@@ -301,6 +303,7 @@
   .card.gold { animation: goldGlow 1.2s ease-in-out infinite alternate; }
   @keyframes goldGlow { from { box-shadow: 0 0 6px 1px rgba(255,194,58,0.5); } to { box-shadow: 0 0 22px 6px rgba(255,194,58,0.95); } }
   .card .tag.evo { background: #e0a100; }
+  .card .tag.form { background: #3d7fd6; }
   .card.chosen { transform: scale(1.06); outline: 4px solid #fff; }
   #autoBar { height: 4px; background: #333; margin-top: 10px; border-radius: 2px; overflow: hidden; }
   #autoBar div { height: 100%; width: 0; background: #ffd34a; }
@@ -375,6 +378,7 @@
   .side .sk .uico { width: 44px; height: 44px; }
   .side .sk .nm { font-weight: 800; } .side .sk .nm small { color: #ffe17a; margin-left: 6px; font-weight: 700; }
   .side .sk .evo { color: #ffc23a; font-size: 12px; font-weight: 900; margin-left: 4px; }
+  .side .sk .evo.frm { color: #7fb8ff; }
   .side .sk .cdb { height: 5px; background: #23272c; border-radius: 3px; overflow: hidden; margin-top: 5px; }
   .side .sk .cdb div { height: 100%; background: #ffd34a; }
   .side .kv2 { font-size: 14px; }
@@ -489,6 +493,7 @@
 <script src="quiz/bank_m.js"></script>
 <script src="quiz/bank_p.js"></script>
 <script src="quiz/gen.js"></script>
+<script src="quiz/fig.js"></script>
 <script src="js/quiz.js"></script>
 <script src="js/ui.js"></script>
 </body>
