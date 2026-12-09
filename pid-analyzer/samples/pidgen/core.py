@@ -672,8 +672,8 @@ class Doc:
                 self._ids.add(cid)
                 return cid
 
-    def sheet(self, name) -> Sheet:
-        s = Sheet(self, len(self.sheets), name)
+    def sheet(self, name, size=A3) -> Sheet:
+        s = Sheet(self, len(self.sheets), name, size)
         self.sheets.append(s)
         return s
 
@@ -709,6 +709,7 @@ class Doc:
                        "crossings": [[round(x, 2), round(y, 2)] for x, y in getattr(s, "crossings", [])]}
                       for s in self.sheets],
             "nodes": nodes, "edges": edges,
+            "regions": [r for sh in self.sheets for r in getattr(sh, "regions", [])],
             "offpage_links": [{"link": k, "nodes": v} for k, v in sorted(links.items())],
         }
 

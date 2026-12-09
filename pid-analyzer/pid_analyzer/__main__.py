@@ -5,6 +5,7 @@
 
 输出（默认放在图纸旁边的 <图纸名>_pid/ 目录）:
     index.html     网页：搜索、追踪、关阀影响、对表、识别检查
+    tiles/         放大用的高清底图小块（和 index.html 放在一起，拷走时带上）
     graph.json     管网图（节点和边）
     devices.csv    设备清单
     netlist.md     文字版管网，给 Copilot 之类不能看图的 AI 读
@@ -38,6 +39,8 @@ def main(argv=None):
     ap.add_argument("--pages", help="只分析这些页，例如 1-3,5")
     ap.add_argument("--config", help="配置文件（JSON）")
     ap.add_argument("--fix", help="修正文件（JSON，网页里可以导出）")
+    ap.add_argument("--sharp", type=float, default=24.0,
+                    help="网页放到最大时一行字有多少像素高（默认 24；越大越清楚、输出越大；0 = 不出高清小块）")
     a = ap.parse_args(argv)
 
     t0 = time.time()
@@ -54,19 +57,19 @@ def main(argv=None):
     out = a.out or os.path.splitext(a.pdf)[0] + "_pid"
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "graph.json"), "w", encoding="utf-8") as f:
-        json.dump({k: res[k] for k in ("file", "pages", "nodes", "edges", "issues", "fonts")}, f, ensure_ascii=False, indent=1)
+        json.dump({k: res[k] for k in ("file", "pages", "nodes", "edges", "regions", "issues", "fonts")}, f, ensure_ascii=False, indent=1)
     write_devices_csv(res, table, os.path.join(out, "devices.csv"))
     write_netlist_md(res, table, dif, os.path.join(out, "netlist.md"))
     with open(os.path.join(out, "issues.txt"), "w", encoding="utf-8") as f:
         for i in res["issues"]:
             f.write(f"第 {i['page'] + 1} 页 ({i['bbox'][0]:.0f},{i['bbox'][1]:.0f})  {i['msg']}\n")
-    write_html(doc, res, table, dif, cfg, os.path.join(out, "index.html"))
+    ntiles = write_html(doc, res, table, dif, cfg, os.path.join(out, "index.html"), a.sharp)
 
     devs = [n for n in res["nodes"] if n["type"] in ("device", "equipment")]
     tagged = [n for n in devs if n.get("tag")]
     src = {p["text_source"] for p in res["pages"]}
     print(f"页数 {len(res['pages'])}，设备 {len(devs)}（有位号 {len(tagged)}），管段 {len(res['edges'])}，"
-          f"待确认 {len(res['issues'])}，用时 {time.time() - t0:.1f} 秒")
+          f"虚线框 {len(res['regions'])}，待确认 {len(res['issues'])}，高清小块 {ntiles}，用时 {time.time() - t0:.1f} 秒")
     print(f"文字来源: {'、'.join(sorted(src))}" + (f"；用到的字体模板: {', '.join(res['fonts'])}" if res["fonts"] else ""))
     if nfix:
         print(f"套用了 {nfix} 条人工修正（{fix}）")

@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 from .geom import (Grid, PointIndex, UF, bbox_gap, bbox_inside, bbox_of, bbox_union, dist_pt_seg, pt_in_bbox, seg_dist)
 from .glyphs import lines_from_words, to_glyphs
+from .regions import build_regions, find_dashes, name_regions
 
 
 @dataclass
@@ -65,20 +66,20 @@ def _fill_shape(f):
     return None, None
 
 
-def _merge(wires):
+def _merge(wires, gap):
     out = []
     for o in ("h", "v"):
         ws = sorted((w for w in wires if w.o == o), key=lambda w: (w.c, w.lo))
         i = 0
         while i < len(ws):
             j = i
-            while j + 1 < len(ws) and ws[j + 1].c - ws[i].c <= 0.35:
+            while j + 1 < len(ws) and ws[j + 1].c - ws[i].c <= gap:
                 j += 1
             grp = sorted(ws[i:j + 1], key=lambda w: w.lo)
             cur = grp[0]
             cur = Wire(o, cur.c, cur.lo, cur.hi, cur.w, cur.frame, list(cur.ids))
             for w in grp[1:]:
-                if w.lo <= cur.hi + 0.35:
+                if w.lo <= cur.hi + gap:
                     cur.hi = max(cur.hi, w.hi)
                     cur.w = max(cur.w, w.w)
                     cur.frame = cur.frame or w.frame
@@ -111,9 +112,9 @@ def _prepare_strokes(pd, tol):
     S = pd.strokes
     seen = set()
     for s in S:
-        key = (s.kind,) + tuple(sorted((round(s.a[0], 1), round(s.a[1], 1), round(s.b[0], 1), round(s.b[1], 1))))
+        key = (s.kind,) + tuple(sorted((round(s.a[0], 2), round(s.a[1], 2), round(s.b[0], 2), round(s.b[1], 2))))
         if s.kind == "c":
-            key += (round(s.poly[len(s.poly) // 2][0], 1), round(s.poly[len(s.poly) // 2][1], 1))
+            key += (round(s.poly[len(s.poly) // 2][0], 2), round(s.poly[len(s.poly) // 2][1], 2))
         if key in seen:
             s.role = "dup"
         seen.add(key)
@@ -123,7 +124,7 @@ def _prepare_strokes(pd, tol):
         kind, vs = _fill_shape(f)
         if kind == "tri":
             tris.append((f, vs))
-    idx = PointIndex(max(tol, 0.5))
+    idx = PointIndex(tol)
     owner = {}
     for k, (f, vs) in enumerate(tris):
         for p in vs:
@@ -147,7 +148,7 @@ def _prepare_strokes(pd, tol):
         pd.subs.append(Sub(si, ids, True, bbox_of(vs), False, True, False, True, False))
     # 封闭图形：把描线的端点当顶点、描线当边。不在任何回路上的边（桥、悬挂的枝）去掉以后，
     # 剩下的连通块如果每个顶点都连着偶数条边，就是首尾相接的封闭图形。
-    ep = PointIndex(0.3)
+    ep = PointIndex(0.45 * tol)
     ends, adjv = {}, {}
     for s in S:
         if s.dashed or s.role == "dup":
@@ -221,7 +222,7 @@ def _analyze(pd, u, cfg, unions, final=False):
                 raw.append(Wire("h", (s.a[1] + s.b[1]) / 2, min(s.a[0], s.b[0]), max(s.a[0], s.b[0]), s.w, s.role == "frame", [s.i]))
             else:
                 raw.append(Wire("v", (s.a[0] + s.b[0]) / 2, min(s.a[1], s.b[1]), max(s.a[1], s.b[1]), s.w, s.role == "frame", [s.i]))
-    wires = _merge(raw)
+    wires = _merge(raw, 0.5 * tol)
     ends = PointIndex(tol)
     end_info = {}
     for wi, w in enumerate(wires):
@@ -242,10 +243,10 @@ def _analyze(pd, u, cfg, unions, final=False):
                 a, b = run[0].a, run[-1].b
                 pts = [p for r in run for p in r.poly]
                 for o, ax in (("h", 0), ("v", 1)):
-                    if abs(a[1 - ax] - b[1 - ax]) <= 0.3:
+                    if abs(a[1 - ax] - b[1 - ax]) <= 0.45 * tol:
                         L = abs(a[ax] - b[ax])
                         sag = max(abs(p[1 - ax] - a[1 - ax]) for p in pts)
-                        if 1.0 < L <= hop_max and 0.15 * L <= sag <= hop_max:
+                        if 1.5 * tol < L <= hop_max and 0.15 * L <= sag <= hop_max:
                             va, vb = ends.find(a), ends.find(b)
                             ok = va is not None and vb is not None and \
                                 any(wires[k].o == o for k in end_info.get(va, [])) and \
@@ -255,8 +256,26 @@ def _analyze(pd, u, cfg, unions, final=False):
                                 for r in run:
                                     r.role = "hop"
                 run = []
+    # 断开式交叉：一根线在另一根线经过的地方断开一小段（不画圆弧）。缺口里正好穿过一根垂直的线，就把缺口补上
+    brk = cfg["break_u"] * u
+    if brk > 0:
+        wg = Grid(max(8 * u, 16.0))
+        for wi, w in enumerate(wires):
+            wg.add(wi, w.bbox)
+        for o in ("h", "v"):
+            ws = sorted((w for w in wires if w.o == o and not w.frame), key=lambda w: (round(w.c / tol), w.lo))
+            for a, b in zip(ws, ws[1:]):
+                g = b.lo - a.hi
+                if abs(b.c - a.c) > 0.5 * tol or not (1.5 * tol < g <= brk) or abs(a.w - b.w) > 0.3 * max(a.w, b.w, 0.1):
+                    continue
+                box = (a.hi, a.c - tol, b.lo, a.c + tol) if o == "h" else (a.c - tol, a.hi, a.c + tol, b.lo)
+                for k in wg.query(box):
+                    p = wires[k]
+                    if p.o != o and a.hi + 0.3 * tol < p.c < b.lo - 0.3 * tol and p.lo < a.c - tol and p.hi > a.c + tol:
+                        extra.append(Wire(o, a.c, a.hi, b.lo, a.w, False, []))
+                        break
     if extra:
-        wires = _merge(wires + extra)
+        wires = _merge(wires + extra, 0.5 * tol)
     if final:
         wires = [w for w in wires if not w.frame]      # 图框和标题栏的线不进管网
 
@@ -317,17 +336,17 @@ def _analyze(pd, u, cfg, unions, final=False):
                 if w.lo + tol < t < w.hi - tol:
                     cross.setdefault(cid_of[i], []).append(t)
         cuts = sorted((min(ts), max(ts), c) for c, ts in cross.items()
-                      if len(ts) >= 2 and 1.0 < max(ts) - min(ts) <= 2 * sym_max)
+                      if len(ts) >= 2 and 1.5 * tol < max(ts) - min(ts) <= 2 * sym_max)
         if not cuts:
             new_wires.append(w)
             continue
         lo = w.lo
         for a, b, c in cuts:
             cut_cids.add(c)
-            if a - lo > 0.3:
+            if a - lo > 0.45 * tol:
                 new_wires.append(Wire(w.o, w.c, lo, a, w.w, False, w.ids))
             lo = max(lo, b)
-        if w.hi - lo > 0.3:
+        if w.hi - lo > 0.45 * tol:
             new_wires.append(Wire(w.o, w.c, lo, w.hi, w.w, False, w.ids))
     wires = new_wires
 
@@ -351,10 +370,10 @@ def _analyze(pd, u, cfg, unions, final=False):
                 if c is not None:
                     splits[wj].add(c)
     for d in st_dots(pd, u, cfg):
-        hs = [wj for wj in wgrid.query((d[0], d[1], d[0], d[1])) if _on_wire(d, wires[wj], tol + 0.5) is not None]
+        hs = [wj for wj in wgrid.query((d[0], d[1], d[0], d[1])) if _on_wire(d, wires[wj], 1.7 * tol) is not None]
         if any(wires[k].o == "h" for k in hs) and any(wires[k].o == "v" for k in hs):
             for wj in hs:
-                splits[wj].add(_on_wire(d, wires[wj], tol + 0.5))
+                splits[wj].add(_on_wire(d, wires[wj], 1.7 * tol))
     V = PointIndex(tol)
     edges = []
     wire_verts = []
@@ -480,7 +499,7 @@ def _rules(pd, st, u, cfg):
             c = next(iter(cids))
             b = clusters[c]["bbox"]
             m = min(0.6 * max(b[2] - b[0], b[3] - b[1]), margin)
-            if (maxlen <= long_w and bbox_inside(cb, _expand(b, max(m, 2.0)))) or \
+            if (maxlen <= long_w and bbox_inside(cb, _expand(b, max(m, 3 * tol)))) or \
                     (clusters[c]["closed"] and bbox_inside(cb, b, tol)):
                 for w in ws:
                     to_sym.update(w.ids)
@@ -537,7 +556,7 @@ def _rules(pd, st, u, cfg):
                     break
                 nxt = [k for k in end_wires.get(end, []) if k != cur]
                 if not nxt:
-                    ok = st.deg[end] == 1 and not any(math.dist(st.V.pts[end], a) <= 2.0 for a in arrow_pts)
+                    ok = st.deg[end] == 1 and not any(math.dist(st.V.pts[end], a) <= 3 * tol for a in arrow_pts)
                     break
                 if len(nxt) != 1:
                     break
@@ -737,8 +756,11 @@ def recognize_page(pd, cfg, reader, dictionary=None):
         lines = []
     hs = [ln.h for ln in lines if len(ln.text) >= 2 and ln.conf >= 0.6 and ln.h > 0]
     u = cfg["unit"] or (statistics.median(hs) if hs else 4.5)
+    cfg = dict(cfg)
+    cfg["tol"] = tol = cfg.get("tol") or cfg["tol_u"] * u      # “碰到”的距离跟着文字大小走
 
     # 初始角色
+    dash_runs = find_dashes(pd, u, tol, cfg)
     _prepare_strokes(pd, tol)
     area = pd.w * pd.h
     sym_max = cfg["symbol_max_u"] * u
@@ -851,7 +873,7 @@ def recognize_page(pd, cfg, reader, dictionary=None):
             if c["fid"] in marker_fids:
                 continue
             ctr = ((c["bbox"][0] + c["bbox"][2]) / 2, (c["bbox"][1] + c["bbox"][3]) / 2)
-            if any(math.dist(ctr, d) < 0.3 for d in dot_pts) and V.find(ctr) is not None:
+            if any(math.dist(ctr, d) < 0.45 * tol for d in dot_pts) and V.find(ctr) is not None:
                 continue
             if ln.conf < 0.6:
                 continue
@@ -887,6 +909,11 @@ def recognize_page(pd, cfg, reader, dictionary=None):
             n["tag"] = tag
         for li in lis:
             used_words.update((li, k) for k in range(len(texts[li].words)))
+    # 虚线框 = 区域。框的名字先占掉，免得被当成设备旁边的说明
+    regions = build_regions(pd, dash_runs, u, tol, cfg, pfx)
+    for li in name_regions(regions, texts, lambda li: not any((li, k) in used_words for k in range(len(texts[li].words))),
+                           u, lambda t: _is_tag(t, cfg)):
+        used_words.update((li, k) for k in range(len(texts[li].words)))
     fgrid, floating = Grid(60.0), []
     for ci, c in enumerate(clusters):
         b = c["bbox"]
@@ -1043,16 +1070,18 @@ def recognize_page(pd, cfg, reader, dictionary=None):
     for n in nodes:
         n.pop("_c", None)
         n.pop("_v", None)
+        if n["type"] in ("device", "equipment", "terminal"):
+            n["region"] = regions.locate(n["x"], n["y"])
     for e in out_edges:
         e.pop("_va", None)
         e.pop("_vb", None)
     return {
         "page": {"index": pd.index, "width": pd.w, "height": pd.h, "unit": round(u, 2),
                  "text_source": "pdf" if len(pd.words) >= 5 else ("glyph" if lines else "none")},
-        "nodes": nodes, "edges": out_edges, "issues": issues,
+        "nodes": nodes, "edges": out_edges, "issues": issues, "regions": regions.items,
         "texts": [{"page": pd.index, "bbox": [round(x, 2) for x in ln.bbox], "text": ln.text,
                    "conf": round(ln.conf, 2), "rot": ln.rot} for ln in texts],
-        "stats": {"wires": len(wires), "symbols": len(clusters), "crossings": 0},
+        "stats": {"wires": len(wires), "symbols": len(clusters), "dashes": sum(1 for s in S if s.dashed)},
     }
 
 
@@ -1064,11 +1093,11 @@ def recognize(path, cfg, dictionary=None, pages=None):
     reader = None
     if any(len(pd.words) < 5 for pd in pds):
         reader = Reader(cfg)
-    res = {"file": str(path), "pages": [], "nodes": [], "edges": [], "texts": [], "issues": [], "fonts": []}
+    res = {"file": str(path), "pages": [], "nodes": [], "edges": [], "texts": [], "issues": [], "regions": [], "fonts": []}
     for pd in pds:
         r = recognize_page(pd, cfg, reader, dictionary)
         res["pages"].append(r["page"])
-        for k in ("nodes", "edges", "texts", "issues"):
+        for k in ("nodes", "edges", "texts", "issues", "regions"):
             res[k] += r[k]
     if reader is not None:
         res["fonts"] = reader.fonts_used
@@ -1087,6 +1116,10 @@ def recognize(path, cfg, dictionary=None, pages=None):
             for n in ns:
                 res["issues"].append({"type": "offpage", "page": n["page"], "node": n["id"], "bbox": n["bbox"],
                                       "msg": f"跨页编号 {code} 没配成对（找到 {len(ns)} 个）"})
+    for r in res["regions"]:
+        if r.get("unnamed"):
+            res["issues"].append({"type": "region", "page": r["page"], "region": r["id"], "bbox": r["bbox"],
+                                  "msg": f"虚线框没读出名字，暂时叫「{r['name']}」"})
     known = {n.get("tag") for n in res["nodes"] if n.get("tag")}
     res["issues"] = [i for i in res["issues"] if not (i["type"] == "orphan_tag" and i["tag"] in known)]
     res["issues"] = [i for i in res["issues"]

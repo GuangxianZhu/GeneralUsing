@@ -7,6 +7,7 @@ import csv
 import json
 import math
 import os
+import shutil
 
 import pymupdf
 
@@ -17,13 +18,24 @@ CLS_NAME = {"valve": "阀", "check_valve": "单向阀", "pump": "泵", "sensor":
 def apply_fixes(res, fixes):
     """套用人工修正。fixes: [{"at": [页, x, y], "tag"/"cls"/"role"/"label"/"ignore": ...}]，页从 1 开始。"""
     done = 0
+    unit = {p["index"]: p.get("unit") or 4.5 for p in res["pages"]}
     for fx in fixes:
+        if "region" in fx:                             # {"region": [页, x0, y0, x1, y1], "name": "名字"}
+            pg, *b = fx["region"]
+            lim = 1.0 * unit.get(pg - 1, 4.5)
+            for r in res.get("regions", []):
+                if r["page"] == pg - 1 and all(abs(r["bbox"][k] - b[k]) <= lim for k in range(4)):
+                    r["name"] = fx["name"]
+                    r.pop("unnamed", None)
+                    r["fixed"] = True
+                    done += 1
+            continue
         pg, x, y = fx["at"]
         best = None
         for n in res["nodes"]:
             if n["page"] == pg - 1 and n["type"] != "junction":
                 d = math.dist((x, y), (n["x"], n["y"]))
-                if d <= 10 and (best is None or d < best[0]):
+                if d <= 2.4 * unit.get(pg - 1, 4.5) and (best is None or d < best[0]):
                     best = (d, n)
         if not best:
             res["issues"].append({"type": "fix", "page": pg - 1, "bbox": [x - 4, y - 4, x + 4, y + 4],
@@ -37,9 +49,22 @@ def apply_fixes(res, fixes):
             n["ignore"] = True
         n["fixed"] = True
         done += 1
-    res["issues"] = [i for i in res["issues"]
-                     if not any(n.get("fixed") and n["id"] == i.get("node") for n in res["nodes"])]
+    fixed = {n["id"] for n in res["nodes"] if n.get("fixed")} | {r["id"] for r in res.get("regions", []) if r.get("fixed")}
+    res["issues"] = [i for i in res["issues"] if i.get("node") not in fixed and i.get("region") not in fixed]
     return done
+
+
+def region_paths(res):
+    """区域号 -> 从外到里的名字，例如 "SYSTEM 1 / UNIT B1"。"""
+    by = {r["id"]: r for r in res.get("regions", [])}
+    out = {}
+    for rid in by:
+        names, cur = [], rid
+        while cur:
+            names.append(by[cur]["name"])
+            cur = by[cur]["parent"]
+        out[rid] = " / ".join(reversed(names))
+    return out
 
 
 def neighbors(res):
@@ -83,7 +108,8 @@ def node_name(n):
 def write_devices_csv(res, table, path):
     nb = neighbors(res)
     by = {n["id"]: n for n in res["nodes"]}
-    head = ["位号", "类别", "类型", "页", "x", "y", "接口数", "相邻设备"]
+    rp = region_paths(res)
+    head = ["位号", "类别", "类型", "页", "区域", "x", "y", "接口数", "相邻设备"]
     if table:
         head += ["对象表"]
     with open(path, "w", newline="", encoding="utf-8-sig") as f:
@@ -92,7 +118,7 @@ def write_devices_csv(res, table, path):
         for n in sorted((n for n in res["nodes"] if n["type"] in ("device", "equipment")),
                         key=lambda n: (n.get("tag") is None, n.get("tag") or "", n["page"], n["y"], n["x"])):
             row = [n.get("tag") or "", CLS_NAME.get(n.get("cls"), n.get("cls")), n["type"], n["page"] + 1,
-                   n["x"], n["y"], n.get("ports", ""), " ".join(node_name(by[k]) for k in nb.get(n["id"], []))]
+                   rp.get(n.get("region"), ""), n["x"], n["y"], n.get("ports", ""), " ".join(node_name(by[k]) for k in nb.get(n["id"], []))]
             if table:
                 r = table["rows"].get(n.get("tag") or "")
                 row.append(" | ".join(r["cells"]) if r else "")
@@ -105,6 +131,7 @@ def write_netlist_md(res, table, dif, path):
     by = {n["id"]: n for n in res["nodes"]}
     L = ["# 管网连接表", "",
          "每行是一个设备，以及隔着管线和它直接相邻的设备（中间不经过别的设备）。阀关闭时，流体不能通过这个阀。", ""]
+    rp = region_paths(res)
     groups = collections.defaultdict(list)
     for n in res["nodes"]:
         if n["type"] in ("device", "equipment") and not n.get("ignore"):
@@ -116,7 +143,17 @@ def write_netlist_md(res, table, dif, path):
             extra = ""
             if table and n.get("tag") in table["rows"]:
                 extra = "；对象表: " + " | ".join(table["rows"][n["tag"]]["cells"])
-            L.append(f"- {node_name(n)}（第 {n['page'] + 1} 页）相邻: {near}{extra}")
+            where = f"，区域 {rp[n['region']]}" if n.get("region") in rp else ""
+            L.append(f"- {node_name(n)}（第 {n['page'] + 1} 页{where}）相邻: {near}{extra}")
+        L.append("")
+    if rp:
+        L += ["## 区域（图上用虚线或点划线框出来的范围）"]
+        inside = collections.defaultdict(list)
+        for n in res["nodes"]:
+            if n["type"] in ("device", "equipment") and n.get("region") in rp:
+                inside[n["region"]].append(node_name(n))
+        for rid, rname in sorted(rp.items(), key=lambda kv: kv[1]):
+            L.append(f"- {rname}: {'、'.join(sorted(inside[rid])) or '（设备都在更里面的框里）'}")
         L.append("")
     L.append("## 来源和去向")
     for n in res["nodes"]:
@@ -130,17 +167,59 @@ def write_netlist_md(res, table, dif, path):
         f.write("\n".join(L) + "\n")
 
 
-def write_html(doc, res, table, dif, cfg, path, zoom=2.0):
+TILE = 1024
+
+
+def _render(doc, res, out_dir, sharp):
+    """底图。整页先出一张概览图嵌进网页；再按几档倍率切成小块存到 tiles/，网页放大到哪儿才读哪儿的小块。
+
+    sharp: 放到最大时一行字的高度要有多少像素。图幅大、字小的图靠这个保证放大后不糊。0 = 不切小块。
+    """
+    images, ntiles = [], 0
+    tdir = os.path.join(out_dir, "tiles")
+    if os.path.isdir(tdir):
+        shutil.rmtree(tdir)
+    for p in res["pages"]:
+        page = doc[p["index"]]
+        w, h, u = p["width"], p["height"], p.get("unit") or 4.5
+        dl = page.get_displaylist()
+        z0 = max(0.2, min(2.0, 3600.0 / max(w, h)))
+        pix = dl.get_pixmap(matrix=pymupdf.Matrix(z0, z0), alpha=False)
+        images.append("data:image/png;base64," + base64.b64encode(pix.tobytes("png")).decode())
+        ztop = min(sharp / u, 32.0, math.sqrt(6e8 / (w * h))) if sharp else 0
+        if ztop < z0 * 1.3:
+            continue
+        nlev = max(1, math.ceil(math.log2(ztop / z0) - 1e-9))
+        levels = []
+        os.makedirs(tdir, exist_ok=True)
+        for k in range(nlev):
+            z = ztop / 2 ** (nlev - 1 - k)
+            t = TILE / z
+            nx, ny = math.ceil(w / t - 1e-9), math.ceil(h / t - 1e-9)
+            skip = []
+            for i in range(nx):
+                for j in range(ny):
+                    clip = pymupdf.Rect(i * t, j * t, min(w, (i + 1) * t), min(h, (j + 1) * t))
+                    pm = dl.get_pixmap(matrix=pymupdf.Matrix(z, z), clip=clip, alpha=False)
+                    if pm.is_unicolor:
+                        skip.append(f"{i}_{j}")
+                        continue
+                    pm.save(os.path.join(tdir, f"p{p['index'] + 1}_{k}_{i}_{j}.png"))
+                    ntiles += 1
+            levels.append({"z": round(z, 4), "nx": nx, "ny": ny, "skip": skip})
+        p["tiles"] = {"dir": "tiles", "size": TILE, "z0": round(z0, 4), "levels": levels}
+    return images, ntiles
+
+
+def write_html(doc, res, table, dif, cfg, path, sharp=24.0):
     here = os.path.dirname(__file__)
     tpl = open(os.path.join(here, "viewer.html"), encoding="utf-8").read()
-    images = []
-    for p in res["pages"]:
-        pix = doc[p["index"]].get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
-        images.append("data:image/png;base64," + base64.b64encode(pix.tobytes("png")).decode())
+    images, ntiles = _render(doc, res, os.path.dirname(os.path.abspath(path)), sharp)
     data = {"file": os.path.basename(res["file"]), "pages": res["pages"], "nodes": res["nodes"], "edges": res["edges"],
-            "issues": res["issues"], "texts": res["texts"], "fonts": res.get("fonts", []),
+            "issues": res["issues"], "texts": res["texts"], "fonts": res.get("fonts", []), "regions": res.get("regions", []),
             "table": table, "diff": dif, "closable": cfg["closable"], "cls_name": {str(k): v for k, v in CLS_NAME.items()}}
     html = tpl.replace("/*DATA*/null", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
     html = html.replace("/*IMAGES*/[]", json.dumps(images))
     with open(path, "w", encoding="utf-8") as f:
         f.write(html)
+    return ntiles

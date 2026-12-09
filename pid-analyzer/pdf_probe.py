@@ -109,6 +109,7 @@ def probe_page(page, no):
     seg_len = []
     items_per_path, closed_stroke = [], 0
     fill_h, fill_sub, fill_curve = [], [], 0
+    hv_segs, n_zero, thin_fill = [], 0, 0
     for d in dr:
         subs = subpaths(d["items"])
         nseg = sum(len(pts) - 1 for pts, _ in subs)
@@ -131,15 +132,20 @@ def probe_page(page, no):
                 for a, b in zip(pts, pts[1:]):
                     L = math.hypot(b.x - a.x, b.y - a.y)
                     if L < 0.01:
+                        n_zero += 1
                         continue
                     seg_len.append(L)
                     w_len[w] += L
                     if abs(a.y - b.y) < 0.05:
                         n_h += 1
                         w_hv[w] += L
+                        if not ds or ds.replace(" ", "").startswith("[]"):
+                            hv_segs.append(("h", a.y, min(a.x, b.x), max(a.x, b.x), w))
                     elif abs(a.x - b.x) < 0.05:
                         n_v += 1
                         w_hv[w] += L
+                        if not ds or ds.replace(" ", "").startswith("[]"):
+                            hv_segs.append(("v", a.x, min(a.y, b.y), max(a.y, b.y), w))
                     else:
                         n_diag += 1
                     if L < 3:
@@ -147,6 +153,9 @@ def probe_page(page, no):
         if d["type"] == "f":
             fill_h.append(d["rect"].height)
             fill_sub.append(len(subs))
+            r = d["rect"]
+            if len(subs) == 1 and nseg <= 4 and min(r.width, r.height) <= max(r.width, r.height) / 6:
+                thin_fill += 1
             fill_curve += any(c for _, c in subs)
 
     P("描线线宽 (线宽pt: 路径数, 直线总长pt, 横竖线占比):")
@@ -157,12 +166,47 @@ def probe_page(page, no):
     P(f"直线段长度: {hist(seg_len, [1, 3, 6, 12, 25, 50, 100, 300], 'pt')}")
     P(f"每条描线路径的线段数: {hist(items_per_path, [2, 3, 5, 9, 21])}")
     P(f"虚线路径: {sum(dash.values())} 条, 样式 {len(dash)} 种 {list(dash.items())[:4]}")
+    # 共线、等间隔的短线段串：虚线或点划线被打散成一小段一小段时会这样；另外数一数“线在交叉处断开”的地方
+    med_h = sorted(fill_h)[len(fill_h) // 2] if fill_h else 5.0
+    gmax = max(1.5, 1.2 * med_h)
+    groups = collections.defaultdict(list)
+    for o, c, lo, hi, w in hv_segs:
+        groups[(o, round(c, 1), w)].append((lo, hi))
+    long_lines = collections.defaultdict(list)
+    for (o, c, w), g in groups.items():
+        for lo, hi in g:
+            if hi - lo > 4 * gmax:
+                long_lines[o].append((c, lo, hi))
+    n_runs = n_run_segs = n_break = 0
+    run_len, run_gap = [], []
+    for (o, c, w), g in groups.items():
+        g = sorted(set(g))
+        run = [g[0]]
+        for seg in g[1:] + [None]:
+            gap = seg[0] - run[-1][1] if seg else None
+            if seg and 0.05 < gap <= gmax:
+                other = long_lines["v" if o == "h" else "h"]
+                if any(run[-1][1] < c2 < seg[0] and lo2 < c < hi2 for c2, lo2, hi2 in other[:20000]):
+                    n_break += 1
+                run.append(seg)
+                continue
+            if len(run) >= 4:
+                n_runs += 1
+                n_run_segs += len(run)
+                run_len += [b - a for a, b in run]
+                run_gap += [run[k + 1][0] - run[k][1] for k in range(len(run) - 1)]
+            run = [seg] if seg else []
+    P(f"共线的短线段串（4 段以上）: {n_runs} 串, 共 {n_run_segs} 段")
+    if run_len:
+        P(f"   段长: {hist(run_len, [0.5, 1, 2, 4, 8, 16, 32], 'pt')}")
+        P(f"   间隙: {hist(run_gap, [0.25, 0.5, 1, 2, 4], 'pt')}")
+    P(f"缺口里穿过一根垂直长线的地方: {n_break} 处;  零长度线段: {n_zero};  细长的填充矩形: {thin_fill}")
     P(f"描线颜色 (前 5): {colors.most_common(5)}")
     if fill_h:
         P(f"只填充路径: {len(fill_h)} 个, 含曲线的 {fill_curve} 个")
-        P(f"   高度: {hist(fill_h, [2, 4, 6, 8, 12, 20, 40], 'pt')}")
+        P(f"   高度: {hist(fill_h, [0.5, 1, 2, 4, 6, 8, 12, 20, 40], 'pt')}")
         P(f"   每个路径的子路径数: {hist(fill_sub, [2, 3, 5, 10, 30])}")
-    small_fill = sum(1 for h in fill_h if 2 <= h <= 20)
+    small_fill = sum(1 for h in fill_h if 0.5 <= h <= 20)
     if len(words) > 20:
         verdict = "文字可以直接读取"
     elif cover > 0.5 and len(dr) < 50:

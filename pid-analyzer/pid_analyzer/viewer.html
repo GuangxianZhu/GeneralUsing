@@ -41,15 +41,17 @@ h3{margin:0 0 4px;font-size:16px}h4{margin:14px 0 4px;font-size:13px;color:#3b46
 .hint{color:#687487;font-size:12px}
 input.f,select.f{font:inherit;padding:3px 6px;border:1px solid #c3cad5;border-radius:5px;width:100%}
 .dev{fill:transparent;stroke:none;cursor:pointer;pointer-events:all}
-.insp .dev{stroke:#1a9c4b;stroke-width:.8;fill:#1a9c4b14}.insp .dev.untag{stroke:#e07b00;fill:#e07b0018}
+.insp .dev{stroke:#1a9c4b;stroke-width:calc(.8px*var(--k,1));fill:#1a9c4b14}.insp .dev.untag{stroke:#e07b00;fill:#e07b0018}
 .insp .dev.term{stroke:#7a3fd1;fill:#7a3fd118}
-.pipe{fill:none;stroke:none;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.pipe{fill:none;stroke:none;stroke-width:calc(1.6px*var(--k,1));stroke-linejoin:round;stroke-linecap:round}
 .insp .pipe{stroke:#1f6fe0aa}
 .jn{fill:none}.insp .jn{fill:#1f6fe0}
-.open{fill:none;stroke:none;cursor:pointer;pointer-events:all}.insp .open{stroke:#d21f1f;stroke-width:1;fill:#d21f1f33}
-.tx{display:none;font-size:4px;fill:#b3006b}.insp.showtx .tx{display:block}
-.hl{fill:none;stroke-width:3.2;stroke-linejoin:round;stroke-linecap:round;opacity:.78;pointer-events:none}
-.hlbox{fill:none;stroke-width:1.6;pointer-events:none}
+.open{fill:none;stroke:none;cursor:pointer;pointer-events:all}.insp .open{stroke:#d21f1f;stroke-width:calc(1px*var(--k,1));fill:#d21f1f33}
+.tx{display:none;font-size:calc(4px*var(--k,1));fill:#b3006b}.insp.showtx .tx{display:block}
+.hl{fill:none;stroke-width:calc(3.2px*var(--k,1));stroke-linejoin:round;stroke-linecap:round;opacity:.78;pointer-events:none}
+.hlbox{fill:none;stroke-width:calc(1.6px*var(--k,1));pointer-events:none}
+.reg{fill:none;stroke:transparent;stroke-width:calc(2.4px*var(--k,1));pointer-events:stroke;cursor:pointer}.insp .reg{stroke:#00897b99}
+.regsel{fill:#00897b14;stroke:#00897b;stroke-width:calc(2px*var(--k,1));pointer-events:none}
 </style>
 </head>
 <body>
@@ -94,6 +96,10 @@ function name(n) {
   if (isEnd(n)) return (n.label || "无名管头");
   return "未命名" + (n.cls ? clsName(n.cls) : "符号");
 }
+const regById = {}; (D.regions || []).forEach(r => regById[r.id] = r);
+function regChain(rid) { const out = []; while (rid && regById[rid]) { out.unshift(regById[rid]); rid = regById[rid].parent; } return out; }
+const regPath = rid => regChain(rid).map(r => r.name).join(" › ");
+const inRegion = (n, rid) => regChain(n.region).some(r => r.id === rid);
 const canClose = n => isDev(n) && D.closable.includes(n.cls);
 const sources = () => D.nodes.filter(n => isEnd(n) && n.role === "source" && !n.ignore);
 const sinks = () => D.nodes.filter(n => isEnd(n) && n.role === "sink" && !n.ignore);
@@ -165,16 +171,22 @@ function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); f
 function drawPage() {
   const p = D.pages[S.pg];
   svg.innerHTML = "";
-  el("image", {href: IMG[S.pg], x: 0, y: 0, width: p.width, height: p.height});
+  const K = (p.unit || 4.5) / 4.5; S.K = K; svg.style.setProperty("--k", K);
+  el("image", {href: IMG[S.pg], x: 0, y: 0, width: p.width, height: p.height, preserveAspectRatio: "none"});
+  el("g", {id: "tiles"}); tileEls.clear();
   const g = el("g", {id: "ov"});
+  (D.regions || []).filter(r => r.page === p.index).forEach(r => { const b = r.bbox;
+    const t = el("rect", {class: "reg", x: b[0], y: b[1], width: b[2] - b[0], height: b[3] - b[1]}, g);
+    el("title", {}, t).textContent = "区域 " + regPath(r.id);
+    t.addEventListener("click", ev => { ev.stopPropagation(); selectRegion(r.id); }); });
   D.edges.filter(e => e.page === p.index).forEach(e => el("polyline", {class: "pipe", points: e.points.map(q => q.join(",")).join(" ")}, g));
   D.texts.filter(t => t.page === p.index).forEach(t => { const x = el("text", {class: "tx", x: t.bbox[0], y: t.bbox[1] - 0.6}, g); x.textContent = t.text; });
   D.nodes.filter(n => n.page === p.index).forEach(n => {
     let s;
-    if (n.type === "junction") s = el("circle", {class: "jn", cx: n.x, cy: n.y, r: 1.6}, g);
-    else if (n.type === "open") s = el("circle", {class: "open", cx: n.x, cy: n.y, r: 3.2}, g);
+    if (n.type === "junction") s = el("circle", {class: "jn", cx: n.x, cy: n.y, r: 1.6 * K}, g);
+    else if (n.type === "open") s = el("circle", {class: "open", cx: n.x, cy: n.y, r: 3.2 * K}, g);
     else if (n.type === "label") return;
-    else { const b = n.bbox; s = el("rect", {class: "dev" + (n.type === "terminal" ? " term" : n.tag ? "" : " untag"), x: b[0] - 1, y: b[1] - 1, width: b[2] - b[0] + 2, height: b[3] - b[1] + 2, rx: 1.5}, g); }
+    else { const b = n.bbox; s = el("rect", {class: "dev" + (n.type === "terminal" ? " term" : n.tag ? "" : " untag"), x: b[0] - K, y: b[1] - K, width: b[2] - b[0] + 2 * K, height: b[3] - b[1] + 2 * K, rx: 1.5 * K}, g); }
     if (n.type !== "junction") { s.addEventListener("click", ev => { ev.stopPropagation(); select(n.id, ev.shiftKey); }); const t = el("title", {}, s); t.textContent = name(n); }
   });
   el("g", {id: "hl"});
@@ -188,13 +200,45 @@ function drawHL() {
   for (const h of S.hl) for (const e of h.edges) if (e.page === p && e.points.length)
     el("polyline", {class: "hl", stroke: h.color, points: e.points.map(q => q.join(",")).join(" "), "stroke-dasharray": h.dash || ""}, g);
   for (const b of S.boxes) { const n = byId[b.id]; if (n.page !== p) continue;
-    const bb = n.bbox; el("rect", {class: "hlbox", stroke: b.color, x: bb[0] - 2.5, y: bb[1] - 2.5, width: bb[2] - bb[0] + 5, height: bb[3] - bb[1] + 5, rx: 2}, g); }
+    const k = S.K || 1, bb = n.bbox; el("rect", {class: "hlbox", stroke: b.color, x: bb[0] - 2.5 * k, y: bb[1] - 2.5 * k, width: bb[2] - bb[0] + 5 * k, height: bb[3] - bb[1] + 5 * k, rx: 2 * k}, g); }
+  const r = regById[S.reg]; if (r && r.page === p) { const b = r.bbox; el("rect", {class: "regsel", x: b[0], y: b[1], width: b[2] - b[0], height: b[3] - b[1]}, g); }
 }
-function setVB() { const v = S.vb; svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`); }
+// ---------- 高清底图：放大到哪儿，才去读那一块的小图
+const tileEls = new Map(); let tileTimer = null, pruneTimer = null;
+function updateTiles() {
+  const p = D.pages[S.pg], T = p.tiles, g = $("tiles"); if (!T || !g) return;
+  const r = svg.getBoundingClientRect(); if (!r.width) return;
+  const m = svg.getScreenCTM(); if (!m) return;
+  const s = m.a * (window.devicePixelRatio || 1);                       // 屏幕上 1pt 占多少像素
+  let lv = -1;
+  if (s > T.z0 * 1.15) { lv = T.levels.findIndex(L => L.z >= s * 0.8); if (lv < 0) lv = T.levels.length - 1; }
+  const want = new Set();
+  if (lv >= 0) {
+    const L = T.levels[lv], t = T.size / L.z, inv = m.inverse();
+    const a = new DOMPoint(r.left, r.top).matrixTransform(inv), b = new DOMPoint(r.right, r.bottom).matrixTransform(inv);
+    const i0 = Math.max(0, Math.floor(a.x / t)), i1 = Math.min(L.nx - 1, Math.floor(b.x / t));
+    const j0 = Math.max(0, Math.floor(a.y / t)), j1 = Math.min(L.ny - 1, Math.floor(b.y / t));
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      if (L.skip.includes(i + "_" + j)) continue;
+      const key = `${lv}_${i}_${j}`; want.add(key);
+      if (!tileEls.has(key)) tileEls.set(key, el("image", {href: `${T.dir}/p${p.index + 1}_${key}.png`, x: i * t, y: j * t,
+        width: Math.min(t, p.width - i * t) + 0.02, height: Math.min(t, p.height - j * t) + 0.02, preserveAspectRatio: "none"}, g));
+    }
+  }
+  S.tileLevel = lv; S.tileWant = want;
+  clearTimeout(pruneTimer);                                             // 换档后稍等一下再撤旧的小块，免得闪一下糊图
+  pruneTimer = setTimeout(() => { for (const [k, im] of tileEls) if (!S.tileWant.has(k) && (+k.split("_")[0] !== S.tileLevel || tileEls.size > 80)) { im.remove(); tileEls.delete(k); } }, 400);
+}
+function scheduleTiles() { clearTimeout(tileTimer); tileTimer = setTimeout(updateTiles, 90); }
+function setVB() { const v = S.vb; svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`); scheduleTiles(); }
 function fit() { const p = D.pages[S.pg]; S.vb = {x: -10, y: -10, w: p.width + 20, h: p.height + 20, pg: S.pg}; setVB(); }
+function fitBox(b, page) { const i = D.pages.findIndex(p => p.index === page); if (i !== S.pg) { S.pg = i; $("page").value = i; S.vb = null; drawPage(); }
+  const r = svg.getBoundingClientRect(), m = 0.12 * Math.max(b[2] - b[0], b[3] - b[1]) + 8 * (S.K || 1);
+  let w = b[2] - b[0] + 2 * m, h = b[3] - b[1] + 2 * m; if (w / h < r.width / r.height) w = h * r.width / r.height; else h = w * r.height / r.width;
+  S.vb = {x: (b[0] + b[2]) / 2 - w / 2, y: (b[1] + b[3]) / 2 - h / 2, w, h, pg: S.pg}; setVB(); }
 function center(n) {
   const r = svg.getBoundingClientRect(), p = D.pages[S.pg];
-  const w = Math.min(p.width, 420), h = w * r.height / r.width;
+  const w = Math.min(p.width, 420 * (S.K || 1)), h = w * r.height / r.width;
   S.vb = {x: n.x - w / 2, y: n.y - h / 2, w, h, pg: S.pg}; setVB();
 }
 function toSvg(ev) { const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
@@ -205,6 +249,7 @@ svg.addEventListener("mousedown", ev => { drag = {x: ev.clientX, y: ev.clientY, 
 window.addEventListener("mousemove", ev => { if (!drag) return; const r = svg.getBoundingClientRect(), s = Math.max(S.vb.w / r.width, S.vb.h / r.height);
   S.vb.x = drag.vx - (ev.clientX - drag.x) * s; S.vb.y = drag.vy - (ev.clientY - drag.y) * s; setVB(); });
 window.addEventListener("mouseup", () => { drag = null; svg.classList.remove("drag"); });
+window.addEventListener("resize", scheduleTiles);
 
 // ---------- 选中和右侧面板
 function go(id) { const n = byId[id]; if (!n) return; const i = D.pages.findIndex(p => p.index === n.page);
@@ -212,7 +257,7 @@ function go(id) { const n = byId[id]; if (!n) return; const i = D.pages.findInde
 function select(id, shift) {
   const n = byId[id];
   if (shift && S.sel && S.sel !== id) { S.start = S.sel; S.sel = id; showPath(); renderList(); return; }
-  S.sel = id; S.hl = S.hl.filter(h => h.keep); S.boxes = [{id, color: "#0b57b5"}]; refreshImpact(false);
+  S.sel = id; S.reg = null; S.hl = S.hl.filter(h => h.keep); S.boxes = [{id, color: "#0b57b5"}]; refreshImpact(false);
   renderDetail(); renderList(); drawHL();
 }
 function showPath() {
@@ -233,11 +278,40 @@ function refreshImpact(redraw) {
   ci.textContent = S.closed.size ? `已关闭 ${S.closed.size} 个阀` + (im ? `，断开 ${im.lost.filter(id => isDev(byId[id]) || isEnd(byId[id])).length} 个设备` : "") : "";
   if (redraw !== false) { drawHL(); renderDetail(); }
 }
+function selectRegion(rid) {
+  const r = regById[rid]; if (!r) return;
+  S.reg = rid; S.sel = null; S.hl = S.hl.filter(h => h.keep); S.boxes = S.boxes.filter(b => b.keep);
+  fitBox(r.bbox, r.page); renderRegion(); renderList(); drawHL();
+}
+function renderRegion() {
+  const r = regById[S.reg], box = $("detail");
+  const mem = D.nodes.filter(n => isDev(n) && inRegion(n, r.id)).sort((a, b) => name(a).localeCompare(name(b), undefined, {numeric: true}));
+  const kids = (D.regions || []).filter(x => x.parent === r.id);
+  const links = [];
+  for (const n of mem) for (const m of neighbors(n)) if (!inRegion(m, r.id)) links.push([n, m]);
+  const a = m => `<a data-go="${m.id}">${esc(name(m))}</a>`;
+  let h = `<h3>${esc(r.name)}</h3><div class="kv"><span>类别</span><span>虚线框出来的区域</span><span>页</span><span>${r.page + 1}</span>
+    <span>上一层</span><span>${r.parent ? `<a class="lnk" data-reg="${r.parent}">${esc(regPath(r.parent))}</a>` : "无"}</span>
+    <span>里面的框</span><span>${kids.length ? kids.map(k => `<a class="lnk" data-reg="${k.id}">${esc(k.name)}</a>`).join("、") : "无"}</span></div>
+    <h4>框里的设备（${mem.length}）</h4><div class="path">${mem.length ? mem.map(a).join("、") : "无"}</div>
+    <h4>和框外相连的地方（${links.length}）</h4>${links.length ? links.map(l => `<div class="path">${a(l[0])} ↔ ${a(l[1])}</div>`).join("") : '<p class="hint">没有管线通到框外。</p>'}
+    <p class="hint">左边是框里的设备，右边是它隔着管线直接连到的框外设备或管头。</p>
+    <h4>修正</h4><div class="kv"><span>名字</span><input class="f" id="fxReg" value="${esc(r.name)}"></div>
+    <div class="btns"><button class="b" id="fxRegBtn">记下这条修正</button><button class="b" id="fxExp">导出修正文件 (${S.fixes.length})</button></div>`;
+  box.innerHTML = h; bindGo();
+  box.querySelectorAll("[data-reg]").forEach(x => x.addEventListener("click", () => selectRegion(x.dataset.reg)));
+  $("fxRegBtn").addEventListener("click", () => { const t = $("fxReg").value.trim(); if (!t || t === r.name) return;
+    r.name = t; delete r.unnamed; S.fixes.push({region: [r.page + 1, ...r.bbox], name: t});
+    D.issues = D.issues.filter(i => i.region !== r.id); renderTabs(); drawPage(); renderRegion(); renderList(); });
+  $("fxExp").addEventListener("click", () => act("export"));
+}
 function renderDetail() {
+  if (S.reg && !S.sel) { renderRegion(); return; }
   const n = byId[S.sel]; const box = $("detail");
   if (!n) { box.innerHTML = intro(); return; }
   const kv = [["类别", isDev(n) ? clsName(n.cls) : (n.type === "terminal" ? "管头" : "悬空的管头")], ["页", n.page + 1], ["接口", n.ports == null ? "-" : n.ports]];
   if (isEnd(n)) kv.push(["角色", {source: "来源", sink: "去向", offpage: "跨页连接" + (n.code ? " " + n.code : "")}[n.role] || "未确定"]);
+  if (n.region && regById[n.region]) kv.push(["区域", regPath(n.region)]);
   if (n.labels && n.labels.length) kv.push(["里面的字", n.labels.join(" / ")]);
   if (n.fixed) kv.push(["人工修正", "是"]);
   let h = `<h3>${esc(name(n))}${S.closed.has(n.id) ? ' <span class="badge cls">已关闭</span>' : ""}</h3><div class="kv">${kv.map(r => `<span>${r[0]}</span><span>${esc(r[1])}</span>`).join("")}</div>`;
@@ -292,23 +366,28 @@ function bindGo() { document.querySelectorAll("#detail [data-go]").forEach(a => 
 function intro() {
   const devs = D.nodes.filter(isDev);
   return `<h3>怎么用</h3><p>点图上的设备，或在左边列表里点一行。</p>
-  <p><b>追踪</b>：选中设备后点「追到来源」「追到去向」。<br><b>两点之间</b>：选中一个，按住 Shift 点另一个。<br><b>关阀影响</b>：选中阀后点「关闭这个阀」，断开的部分变红。<br><b>检查识别</b>：勾上左上角「显示识别结果」。</p>
+  <p><b>追踪</b>：选中设备后点「追到来源」「追到去向」。<br><b>两点之间</b>：选中一个，按住 Shift 点另一个。<br><b>关阀影响</b>：选中阀后点「关闭这个阀」，断开的部分变红。<br><b>区域</b>：点虚线框的边，或在左边「区域」里点一行，看框里有什么、和框外哪里相连。<br><b>检查识别</b>：勾上左上角「显示识别结果」。</p>
   <h4>这份图</h4><div class="kv"><span>设备</span><span>${devs.length}（有位号 ${devs.filter(n => n.tag).length}）</span>
   <span>来源</span><span>${sources().length}</span><span>去向</span><span>${sinks().length}</span><span>待确认</span><span>${D.issues.length}</span>
   <span>文字</span><span>${D.pages.map(p => ({pdf: "直接读取", glyph: "按字形识别", none: "无"}[p.text_source])).filter((v, i, a) => a.indexOf(v) === i).join("、")}${D.fonts.length ? "（" + D.fonts.join(", ") + "）" : ""}</span></div>`;
 }
 
 // ---------- 左侧列表
-const TABS = [["dev", "设备"], ["end", "管头"], ["iss", "待确认"], ["tab", "对表"]];
+const TABS = [["dev", "设备"], ["reg", "区域"], ["end", "管头"], ["iss", "待确认"], ["tab", "对表"]];
 function renderTabs() { $("tabs").innerHTML = TABS.map(t => `<button data-t="${t[0]}" class="${S.tab === t[0] ? "on" : ""}">${t[1]}${t[0] === "iss" ? " " + D.issues.length : ""}</button>`).join("");
   $("tabs").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { S.tab = b.dataset.t; renderTabs(); renderList(); })); }
 function renderList() {
   const q = $("q").value.trim().toLowerCase(), box = $("list"); let h = "";
   const hit = s => !q || String(s || "").toLowerCase().includes(q);
   if (S.tab === "dev") {
-    const ds = D.nodes.filter(isDev).filter(n => hit(n.tag) || hit(clsName(n.cls)) || hit((n.labels || []).join(" ")))
+    const ds = D.nodes.filter(isDev).filter(n => hit(n.tag) || hit(clsName(n.cls)) || hit((n.labels || []).join(" ")) || hit(regPath(n.region)))
       .sort((a, b) => (!a.tag - !b.tag) || name(a).localeCompare(name(b), undefined, {numeric: true}));
     h = ds.map(n => `<div class="row ${S.sel === n.id ? "sel" : ""}" data-id="${n.id}"><span class="t">${esc(name(n))}</span><span class="s">${esc(clsName(n.cls))} · 第 ${n.page + 1} 页</span>${S.closed.has(n.id) ? '<span class="badge cls">关</span>' : ""}${D.diff && n.tag && D.diff.only_drawing.includes(n.tag) ? '<span class="badge warn">表外</span>' : ""}</div>`).join("");
+  } else if (S.tab === "reg") {
+    const rs = (D.regions || []).slice().sort((a, b) => regPath(a.id).localeCompare(regPath(b.id), undefined, {numeric: true}));
+    const cnt = {}; D.nodes.filter(isDev).forEach(n => regChain(n.region).forEach(r => cnt[r.id] = (cnt[r.id] || 0) + 1));
+    h = rs.filter(r => hit(regPath(r.id))).map(r => `<div class="row ${S.reg === r.id ? "sel" : ""}" data-reg="${r.id}"><span class="t" style="padding-left:${(regChain(r.id).length - 1) * 12}px">${esc(r.name)}</span><span class="s">${cnt[r.id] || 0} 个设备 · 第 ${r.page + 1} 页</span>${r.unnamed ? '<span class="badge warn">没名字</span>' : ""}</div>`).join("")
+      || '<div class="sec">图上没有虚线或点划线围成的框</div>';
   } else if (S.tab === "end") {
     const es = D.nodes.filter(isEnd).filter(n => hit(n.label) || hit(n.role));
     const b = n => n.role === "source" ? '<span class="badge src">来源</span>' : n.role === "sink" ? '<span class="badge snk">去向</span>' : n.role === "offpage" ? `<span class="badge off">跨页 ${esc(n.code || "")}</span>` : '<span class="badge warn">未确定</span>';
@@ -322,8 +401,9 @@ function renderList() {
   }
   box.innerHTML = h;
   box.querySelectorAll("[data-id]").forEach(r => r.addEventListener("click", () => { go(r.dataset.id); select(r.dataset.id); }));
+  box.querySelectorAll("[data-reg]").forEach(r => r.addEventListener("click", () => selectRegion(r.dataset.reg)));
   box.querySelectorAll("[data-iss]").forEach(r => r.addEventListener("click", () => { const i = D.issues[r.dataset.iss];
-    if (i.node) { go(i.node); select(i.node); } else { const pi = D.pages.findIndex(p => p.index === i.page); if (pi !== S.pg) { S.pg = pi; $("page").value = pi; S.vb = null; drawPage(); }
+    if (i.region) selectRegion(i.region); else if (i.node) { go(i.node); select(i.node); } else { const pi = D.pages.findIndex(p => p.index === i.page); if (pi !== S.pg) { S.pg = pi; $("page").value = pi; S.vb = null; drawPage(); }
       center({x: (i.bbox[0] + i.bbox[2]) / 2, y: (i.bbox[1] + i.bbox[3]) / 2}); } }));
   box.querySelectorAll("[data-tag]").forEach(r => r.addEventListener("click", () => { const n = D.nodes.find(m => m.tag === r.dataset.tag); if (n) { go(n.id); select(n.id); } }));
 }
@@ -336,10 +416,10 @@ $("page").addEventListener("change", ev => { S.pg = +ev.target.value; S.vb = nul
 $("q").addEventListener("input", renderList);
 $("insp").addEventListener("change", applyClasses); $("showtx").addEventListener("change", () => { if ($("showtx").checked) $("insp").checked = true; applyClasses(); });
 $("fit").addEventListener("click", fit);
-$("clear").addEventListener("click", () => { S.hl = S.hl.filter(h => h.keep); S.boxes = S.boxes.filter(b => b.keep); S.sel = null; S.start = null; renderDetail(); renderList(); drawHL(); });
+$("clear").addEventListener("click", () => { S.hl = S.hl.filter(h => h.keep); S.boxes = S.boxes.filter(b => b.keep); S.sel = null; S.reg = null; S.start = null; renderDetail(); renderList(); drawHL(); });
 svg.addEventListener("click", () => {});
 renderTabs(); renderList(); drawPage(); renderDetail();
-window.PID = {S, D, select, act, go, byId, trace, impact};
+window.PID = {S, D, select, selectRegion, act, go, byId, trace, impact, updateTiles, tileEls};
 </script>
 </body>
 </html>

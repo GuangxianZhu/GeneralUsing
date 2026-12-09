@@ -366,4 +366,114 @@ def scene_c(text_mode="text", explode=False) -> Doc:
     return d
 
 
-SCENES = {"A_hmi": scene_a, "B_pfd": scene_b, "C_pid": scene_c}
+# =====================================================================
+# D：压力测试。大图幅、小字、管线很密，到处是拐弯和交叉，外加点划线框
+# =====================================================================
+def chain_rect(s, x0, y0, x1, y1, mode="segments", pat=(12.0, 2.0, 1.0, 2.0), w=None):
+    """点划线（一长一短）画的矩形框。mode=pattern 用 PDF 的虚线属性；segments 把每一小段单独画出来。"""
+    w = w or s.style.thin_w
+    if mode == "pattern":
+        s.rect(x0, y0, x1, y1, w=w, dashes="[%g %g %g %g] 0" % pat)
+        return
+    for a, b in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))):
+        L = abs(b[0] - a[0]) + abs(b[1] - a[1])
+        ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+        t, k = 0.0, 0
+        while t < L - 1e-6:
+            seg = pat[k % 4]
+            if k % 2 == 0:
+                e = min(L, t + seg)
+                s.line((a[0] + ux * t, a[1] + uy * t), (a[0] + ux * e, a[1] + uy * e), w=w)
+            t += seg
+            k += 1
+
+
+def scene_d(text_mode="text", explode=False, rows=45, cols=4, tees=12, seed=7, dash="segments") -> Doc:
+    import random
+    rnd = random.Random(seed)
+    st = Style("pid", pipe_w=0.9, sym_w=0.5, thin_w=0.35, dots=True, stroke="polyline", actuator="dome",
+               pump_base=False, tag_size=6, label_size=6, terminal="opc")
+    d = Doc(st, "sample_D_dense", text_mode, explode)
+    SP, RH, BG, M = 5.0, 34.0, 32.0, 32.0            # 管间距、行距、区块之间多留的空、走线区离设备列的距离
+    nblk = 3
+    per = rows // nblk
+    gw = 2 * M + (2 * rows + 2 * tees - 1) * SP
+    X0, Y0 = 150.0, 110.0
+    W = X0 + (cols - 1) * gw + 150
+    H = Y0 + rows * RH + nblk * BG + 60
+    s = d.sheet("DENSE-001", size=(W, H))
+    s.regions = []
+    s.rect(20, 20, W - 20, H - 20, w=1.2)
+    cx = [X0 + i * gw for i in range(cols)]
+    blk = [min(j // per, nblk - 1) for j in range(rows)]
+    cy = [Y0 + j * RH + blk[j] * BG for j in range(rows)]
+    last = {max(j for j in range(rows) if blk[j] == b) for b in range(nblk)}
+    kinds = ["av", "av", "av", "mv", "valve", "cv", "fs", "pump", "heater"]
+    pre = {"av": "AV", "mv": "MV", "valve": "HV", "cv": "CV", "fs": "FS", "pump": "P", "heater": "H"}
+    cnt = {}
+    dev = {}
+    for i in range(cols):
+        for j in range(rows):
+            k = rnd.choice(kinds)
+            cnt[k] = cnt.get(k, 0) + 1
+            dev[i, j] = s.add(k, f"{pre[k]}-{(i + 1) * 1000 + cnt[k]}", cx[i], cy[j])
+    for j in range(rows):
+        s.run(s.add("source", None, cx[0] - 40, cy[j], label=f"UT-{j + 1:03d}"), dev[0, j])
+        s.run(dev[cols - 1, j], s.add("sink", None, cx[-1] + 40, cy[j], label=f"DR-{j + 1:03d}"))
+
+    for g in range(cols - 1):
+        gx = cx[g] + M
+        lane = [gx + k * SP for k in range(2 * rows + 2 * tees)]
+        tee_l, out_l = lane[:tees], lane[tees:tees + rows]
+        in_l, mrg_l = lane[tees + rows:tees + 2 * rows], lane[tees + 2 * rows:]
+        rnd.shuffle(tee_l); rnd.shuffle(out_l); rnd.shuffle(in_l); rnd.shuffle(mrg_l)
+        slots = []
+        for j in range(rows - 1):
+            offs = (9, 14, 27.5, 40, 46, 52, 58) if j in last else (9, 14, 19, 24)
+            slots += [cy[j] + o for o in offs]
+        rnd.shuffle(slots)
+        perm = list(range(rows))
+        rnd.shuffle(perm)                         # 第 j 行的出口接到下一列的第 perm[j] 行
+        tj = {}                                   # 行 -> 这一行出线上的三通
+        mj = {}                                   # 行 -> 这一行进线上的三通
+        branches = []
+        for k in range(tees):
+            a, b = rnd.randrange(rows), rnd.randrange(rows)
+            j1, j2 = s.J(tee_l[k], cy[a]), s.J(mrg_l[k], cy[b])
+            tj.setdefault(a, []).append(j1)
+            mj.setdefault(b, []).append(j2)
+            branches.append((j1, j2))
+        for j in range(rows):
+            t = perm[j]
+            xl, xr, ym = out_l[j], in_l[t], slots.pop()
+            seq = [dev[g, j]] + sorted(tj.get(j, []), key=lambda c: c.x)
+            seq += [(xl, cy[j]), (xl, ym), (xr, ym), (xr, cy[t])]
+            seq += sorted(mj.get(t, []), key=lambda c: c.x) + [dev[g + 1, t]]
+            s.run(*seq)
+        for j1, j2 in branches:
+            ym = slots.pop()
+            s.run(j1, (j1.x, ym), (j2.x, ym), j2)
+
+    # 点划线框：每列每个区块一个小框，中间两列的每个区块再套一个大框
+    def members(i0, i1, b):
+        return [dev[i, j].id for i in range(i0, i1 + 1) for j in range(rows) if blk[j] == b]
+
+    for b in range(nblk):
+        js = [j for j in range(rows) if blk[j] == b]
+        top, bot = cy[js[0]], cy[js[-1]]
+        for i in range(cols):
+            name = f"UNIT {chr(65 + i)}{b + 1}"
+            box = (cx[i] - 19, top - 27, cx[i] + 19, bot + 15.7)
+            chain_rect(s, *box, mode=dash)
+            s.text(box[0] + 2, top - 21.5, name, 6, "l")
+            s.regions.append({"name": name, "page": s.index, "bbox": list(box), "members": members(i, i, b)})
+        if cols >= 4:
+            name = f"SYSTEM {b + 1}"
+            box = (cx[1] - 26, top - 32, cx[2] + 26, bot + 21)
+            chain_rect(s, *box, mode=dash)
+            s.text(box[0] + 2, top - 38.5, name, 6, "l")
+            s.regions.append({"name": name, "page": s.index, "bbox": list(box), "members": members(1, 2, b)})
+    return d
+
+
+SCENES = {"A_hmi": scene_a, "B_pfd": scene_b, "C_pid": scene_c, "D_dense": scene_d}

@@ -31,10 +31,24 @@ def nets(nodes, edges, boundary):
     return collections.Counter(frozenset(c.items()) for c in out.values() if c)
 
 
-def score(pdf, truth_path, cfg, dictionary=None, verbose=True):
+def scaled_copy(pdf, k, out):
+    """把图纸整体缩放 k 倍另存（模拟“整张很大、细节很小”或反过来的图）。"""
+    import pymupdf
+    src = pymupdf.open(pdf)
+    dst = pymupdf.open()
+    for pg in src:
+        page = dst.new_page(width=pg.rect.width * k, height=pg.rect.height * k)
+        page.show_pdf_page(page.rect, src, pg.number)
+    dst.save(out, deflate=True)
+    return out
+
+
+def score(pdf, truth_path, cfg, dictionary=None, verbose=True, scale=1.0):
     if not os.path.exists(pdf):
         return None
     truth = json.load(open(truth_path, encoding="utf-8"))
+    for n in truth["nodes"]:
+        n["bbox"] = [v * scale for v in n["bbox"]]
     doc, res = recognize(pdf, cfg, dictionary)
     tn = [n for n in truth["nodes"] if n["kind"] != "junction"]
     rn = [n for n in res["nodes"] if n["type"] not in ("junction", "label")]
@@ -47,8 +61,9 @@ def score(pdf, truth_path, cfg, dictionary=None, verbose=True):
             if r["page"] != t["page"]:
                 continue
             d = math.dist(tc, (r["x"], r["y"]))
-            inside = b[0] - 3 <= r["x"] <= b[2] + 3 and b[1] - 3 <= r["y"] <= b[3] + 3
-            if inside or d <= 16:
+            m = 3 * scale
+            inside = b[0] - m <= r["x"] <= b[2] + m and b[1] - m <= r["y"] <= b[3] + m
+            if inside or d <= 16 * scale:
                 cand.append((0 if inside else 1, d, t["id"], r["id"]))
     cand.sort()
     t2r, r2t = {}, {}
@@ -73,7 +88,29 @@ def score(pdf, truth_path, cfg, dictionary=None, verbose=True):
     missing = [t["id"] for t in tn if t["id"] not in t2r]
     extra = [r for r in rn if r["id"] not in r2t]
     name = os.path.basename(pdf)
-    print(f"{name}: 管网 {ok}/{total}  位号 {len(tag_ok)}/{len(tagged)}  设备配上 {len(t2r)}/{len(tn)}  "
+    # 虚线框：名字对、框里的设备也对，才算对
+    reg = ""
+    if truth.get("regions"):
+        rname = {r["id"]: r for r in res.get("regions", [])}
+
+        def chain(rid):
+            out = set()
+            while rid:
+                out.add(rname[rid]["name"])
+                rid = rname[rid]["parent"]
+            return out
+
+        got = collections.defaultdict(set)
+        for r in rn:
+            if r["id"] in r2t:
+                for nm in chain(r.get("region")):
+                    got[nm].add(r2t[r["id"]])
+        rok = sum(1 for r in truth["regions"] if got.get(r["name"]) == set(r["members"]))
+        reg = f"  虚线框 {rok}/{len(truth['regions'])}"
+        if verbose and rok < len(truth["regions"]):
+            print("   框没对上:", [r["name"] for r in truth["regions"] if got.get(r["name"]) != set(r["members"])][:10],
+                  "认出来的框名:", sorted({r["name"] for r in res.get("regions", [])})[:20])
+    print(f"{name}: 管网 {ok}/{total}  位号 {len(tag_ok)}/{len(tagged)}  设备配上 {len(t2r)}/{len(tn)}{reg}  "
           f"多出来的节点 {len(extra)}  待确认 {len(res['issues'])}  字体 {res['fonts']}")
     if verbose:
         if missing:
@@ -90,6 +127,42 @@ def score(pdf, truth_path, cfg, dictionary=None, verbose=True):
     return ok, total, len(tag_ok), len(tagged), res
 
 
+def special_cases():
+    """几种容易认错的画法，现场造一张小图来验。"""
+    import collections as C
+    import tempfile
+    import pymupdf
+    from pid_analyzer.extract import load
+
+    doc = pymupdf.open()
+    pg = doc.new_page(width=600, height=400)
+    sh = pg.new_shape()
+    xs = [100 + 6 * i for i in range(12)]
+    for x in xs:                                   # 12 根竖管
+        sh.draw_line((x, 50), (x, 300))
+        sh.finish(width=0.9, color=(0, 0, 0), closePath=False)
+    cuts = [80] + [v for x in xs for v in (x - 1.5, x + 1.5)] + [300]
+    for a, b in zip(cuts[0::2], cuts[1::2]):       # 一根横管，在每根竖管处断开（断开式交叉）
+        sh.draw_line((a, 150), (b, 150))
+        sh.finish(width=0.9, color=(0, 0, 0), closePath=False)
+    x = 60
+    while x < 400:                                 # 一条打散的虚线，每一小段还画了两遍
+        sh.draw_line((x, 220), (min(x + 5, 400), 220))
+        sh.finish(width=0.35, color=(0, 0, 0))
+        x += 7.5
+    sh.commit()
+    tw = pymupdf.TextWriter(pg.rect)
+    tw.append((300, 350), "AV-101 TEST LINE", fontsize=6)
+    tw.write_text(pg)
+    path = os.path.join(tempfile.gettempdir(), "pid_special.pdf")
+    doc.save(path)
+    _, res = recognize(path, load_config())
+    kinds = C.Counter(n["type"] for n in res["nodes"])
+    ok = kinds == {"open": 26} and len(res["edges"]) == 13
+    print(f"断开式交叉 + 打散的虚线: {'对' if ok else '不对'}（管头 {kinds.get('open', 0)}/26，管段 {len(res['edges'])}/13）")
+    return ok
+
+
 if __name__ == "__main__":
     d = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "samples", "out")
     only = sys.argv[2] if len(sys.argv) > 2 else ""
@@ -101,6 +174,23 @@ if __name__ == "__main__":
             if key == "A_hmi":
                 cfg["tag_patterns"] = ["^[0-9]{2}$", "^[A-Z]{1,4}-?[0-9]{1,4}[A-Z]?$"]
             score(os.path.join(d, f"sample_{key}{suffix}.pdf"), os.path.join(d, f"sample_{key}.truth.json"), cfg)
+    if not only or only in "special":
+        special_cases()
+    # 压力测试：大图幅、密集管线、点划线框
+    for suffix in ("", "_dashpat"):
+        if only and only not in "D_dense" + suffix:
+            continue
+        score(os.path.join(d, f"sample_D_dense{suffix}.pdf"), os.path.join(d, "sample_D_dense.truth.json"), load_config())
+    # 整张图缩放后再认：阈值都应该跟着文字大小走，结果不该变
+    import tempfile
+    for key in ("C_pid", "B_pfd", "D_dense"):
+        for k in (0.2, 0.4, 3.0):
+            if only and only not in "scale":
+                continue
+            src = os.path.join(d, f"sample_{key}.pdf")
+            tmp = os.path.join(tempfile.gettempdir(), f"sample_{key}_x{k}.pdf")
+            print(f"缩放 {k} 倍", end="  ")
+            score(scaled_copy(src, k, tmp), os.path.join(d, f"sample_{key}.truth.json"), load_config(), scale=k)
     # 带上对象表当位号词典再跑一遍；另外故意不给本机没有的那套字体，看换字体后还能读对多少
     from pid_analyzer.tablejoin import load_table
     cfg = load_config()

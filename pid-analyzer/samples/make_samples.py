@@ -6,6 +6,9 @@
   sample_X_stroke.pdf   文字是单线笔画（CAD 线字体那种，鼠标选不中）
   sample_X_seltext.pdf  文字可选中
   sample_X_explode.pdf  文字是轮廓，而且每条线段单独成一条路径（图块被打散的导出方式）
+D 是压力测试用的大图（图幅大、字小、管线很密、到处拐弯交叉、带点划线框），只出两个版本：
+  sample_D_dense.pdf          点划线是一小段一小段单独画出来的
+  sample_D_dense_dashpat.pdf  点划线用的是 PDF 的虚线属性
 另外：
   sample_X.truth.json            标准答案（节点、连接、交叉点、跨页连接）
   sample_C_control_table.pdf/csv 配套的控制对象表（文字可选中）
@@ -77,8 +80,11 @@ def control_table(truth, out_pdf, out_csv):
 def main(out="out"):
     os.makedirs(out, exist_ok=True)
     for key, fn in SCENES.items():
-        for mode, suffix in VARIANTS:
-            doc = fn(mode, explode=(suffix == "_explode"))
+        for mode, suffix in (VARIANTS if key != "D_dense" else (("outline", ""), ("outline", "_dashpat"))):
+            if suffix == "_dashpat":
+                doc = fn(mode, dash="pattern")
+            else:
+                doc = fn(mode, explode=(suffix == "_explode"))
             pdf = os.path.join(out, f"sample_{key}{suffix}.pdf")
             doc.save(pdf)
             if suffix == "":
