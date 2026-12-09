@@ -661,10 +661,27 @@ def classify_group(mask, w, h, area, u, t=2.0):
     ha = cv2.contourArea(hull) / max(1.0, (w - 1) * (h - 1))
     if big <= 1.9 * u and small >= 0.7 * big and 0.66 <= ha <= 0.9 and small >= 0.4 * u:
         return "dot"
-    if 0.7 * u <= big <= 2.8 * u and small >= 0.45 * big and 0.38 <= ha <= 0.64 and len(hull) >= 3:
+    if 0.7 * u <= big <= 2.8 * u and small >= 0.45 * big and 0.38 <= ha <= 0.7 and len(hull) >= 3:
         _, tri = cv2.minEnclosingTriangle(hull.astype(np.float32))
         if tri is not None and cv2.contourArea(tri) <= 1.25 * max(cv2.contourArea(hull), 1.0):
             return "arrow"
+    # 箭头尖上还带着一小截管（管在箭头处被切断后剩下的）：把细的那几行、几列去掉再看是不是三角
+    m8 = mask.astype(np.uint8)
+    for axis in (1, 0):
+        wide = m8.sum(axis=axis) > t + 2
+        if wide.any() and not wide.all():
+            core = m8[wide, :] if axis == 1 else m8[:, wide]
+            ys, xs = np.nonzero(core)
+            if len(ys) < 12:
+                continue
+            ch_, cw_ = ys.max() - ys.min() + 1, xs.max() - xs.min() + 1
+            cb, cs = max(ch_, cw_), min(ch_, cw_)
+            hull2 = cv2.convexHull(cv2.findNonZero(core))
+            ha2 = cv2.contourArea(hull2) / max(1.0, (cw_ - 1) * (ch_ - 1))
+            if 0.7 * u <= cb <= 2.8 * u and cs >= 0.45 * cb and 0.38 <= ha2 <= 0.7 and len(hull2) >= 3 and core.sum() >= 0.6 * area:
+                _, tri = cv2.minEnclosingTriangle(hull2.astype(np.float32))
+                if tri is not None and cv2.contourArea(tri) <= 1.25 * max(cv2.contourArea(hull2), 1.0):
+                    return "arrow"
     return "sym"
 
 
@@ -1180,6 +1197,50 @@ def analyze(gray, cfg=None, font=None):
         dead_e.add(e["id"])
         dead_n.update((e["a"], e["b"]))
         n_bound += 1
+    # 断开式交叉正好落在拐角上：线头隔着一根横穿的管，对着另一根垂直的线的线头——这两个线头是同一根管的拐角
+    live = [e for e in edges if e["id"] not in dead_e]
+    deg = {}
+    for e in live:
+        deg[e["a"]] = deg.get(e["a"], 0) + 1
+        deg[e["b"]] = deg.get(e["b"], 0) + 1
+    otips = []
+    for e in live:
+        for nid, seq in ((e["a"], e["points"]), (e["b"], e["points"][::-1])):
+            d = byid[nid]
+            if d["type"] != "open" or deg[nid] != 1 or d.get("cap") or e["a"] == e["b"]:
+                continue
+            q = next((q for q in seq[1:] if abs(q[0] - seq[0][0]) + abs(q[1] - seq[0][1]) >= 2), None)
+            if q is None:
+                continue
+            dx, dy = seq[0][0] - q[0], seq[0][1] - q[1]
+            otips.append((seq[0][0], seq[0][1], "h" if abs(dx) >= abs(dy) else "v", 1 if dx + dy > 0 else -1, e, nid))
+    n_corner, used_e = 0, set()
+    for (x, y, o, sgn, e, nid) in otips:
+        if e["id"] in used_e:
+            continue
+        best = None
+        for (x2, y2, o2, sgn2, e2, nid2) in otips:
+            if e2 is e or o2 == o or e2["id"] in used_e:
+                continue
+            ahead, side = ((x2 - x) * sgn, abs(y2 - y)) if o == "h" else ((y2 - y) * sgn, abs(x2 - x))
+            if not (0.3 * u <= ahead <= 2 * cfg.get("break_u", 1.6) * u and side <= 0.5 * u):
+                continue
+            lo_, hi_ = (min(x, x2), max(x, x2)) if o == "h" else (min(y, y2), max(y, y2))
+            c_ = y if o == "h" else x
+            if any(p.o != o and lo_ < p.c < hi_ and p.lo < c_ - tol and p.hi > c_ + tol for p in pipes):
+                if best is None or ahead < best[0]:
+                    best = (ahead, x2, y2, e2, nid2)
+        if best is None:
+            continue
+        _, x2, y2, e2, nid2 = best
+        pa = e["points"] if e["b"] == nid else e["points"][::-1]          # 另一头 → 这个线头
+        pb = e2["points"] if e2["a"] == nid2 else e2["points"][::-1]      # 对面的线头 → 它的另一头
+        edges.append({"id": f"c{n_corner}", "a": e["a"] if e["b"] == nid else e["b"], "b": e2["b"] if e2["a"] == nid2 else e2["a"],
+                      "points": [list(q) for q in pa] + [[x2, y2]] + [list(q) for q in pb]})
+        used_e.update((e["id"], e2["id"]))
+        dead_e.update((e["id"], e2["id"]))
+        dead_n.update((nid, nid2))
+        n_corner += 1
     nodes = [d for d in nodes if d["id"] not in dead_n]
     edges = [e for e in edges if e["id"] not in dead_e]
     left = {}
@@ -1197,5 +1258,5 @@ def analyze(gray, cfg=None, font=None):
                      "markers": len(markers), "groups": {k: sum(1 for g in groups.values() if g["kind"] == k) for k in ("stub", "arrow", "sym", "bigframe", "merged", "noise")}, "units": sum(1 for g in groups.values() if g.get("unit")),
                      "devices": sum(1 for d in nodes if d["type"] == "device"), "junctions": sum(1 for d in nodes if d["type"] == "junction"),
                      "open": sum(1 for d in nodes if d["type"] == "open"), "edges": len(edges), "dropped_bits": dropped,
-                     "underlines": n_under, "caps": n_cap, "thick_parts": len(equip), "circle_rows": n_rows, "round": n_round, "shadow_pipes": n_shadow, "boundary_lines": n_bound, "opened_boxes": n_boxes, "handles": n_handle}}
+                     "underlines": n_under, "caps": n_cap, "thick_parts": len(equip), "circle_rows": n_rows, "round": n_round, "shadow_pipes": n_shadow, "boundary_lines": n_bound, "opened_boxes": n_boxes, "handles": n_handle, "corner_breaks": n_corner}}
     return res
