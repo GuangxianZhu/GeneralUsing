@@ -1,0 +1,3 @@
+img2pdf>=0.5
+pikepdf
+Pillow
