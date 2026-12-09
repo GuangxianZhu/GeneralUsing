@@ -22,15 +22,17 @@ def string_glyphs(o, blobs):
     else:
         bl = sorted(blobs, key=lambda b: -b.bbox[3])           # 从下往上读
         top, bot = min(b.bbox[0] for b in bl), max(b.bbox[2] for b in bl)   # 转正以后的“上、下”= 原图的左、右
-    lh = max(bot - top + 1, 4)
+    lh0 = max(bot - top + 1, 4)
     out = []
     for b in bl:
-        m = b.mask.astype(np.uint8)
+        f = getattr(b, "hi_f", 1)                              # 有高清版的字形就用高清的（矢量页面认字时多画一遍放大的）
+        m = (b.mask_hi if f > 1 else b.mask).astype(np.uint8)
+        lh = lh0 * f
         if o == "h":
-            off = b.bbox[1] - top
+            off = (b.bbox[1] - top) * f
         else:
             m = cv2.rotate(m, cv2.ROTATE_90_CLOCKWISE)
-            off = b.bbox[0] - top
+            off = (b.bbox[0] - top) * f
         canvas = np.zeros((lh, max(m.shape[1], 1)), np.uint8)
         canvas[off:off + m.shape[0], :m.shape[1]] = m[:lh - off]
         s = GH / lh

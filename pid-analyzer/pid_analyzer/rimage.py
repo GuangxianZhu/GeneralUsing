@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from types import SimpleNamespace
 
+import cv2
 import numpy as np
 import pymupdf
 
@@ -163,6 +164,19 @@ def recognize_page_image(page, index, cfg, font, zoom=None):
                 gray = page_gray(page, z)
     res = R.analyze(gray, cfg.get("raster", {}), font=font)
     u = res["u"]
+    if not _is_scan(page) and res["strings"]:
+        # 认字用放大一倍的画面：管线、符号在小图上认得稳，字要大一点才分得清 5 6 8、0 O Q
+        f = 2
+        hi = R.binarize(page_gray(page, z * f))[0]
+        k3 = np.ones((3, 3), np.uint8)
+        for _, blobs in res["strings"]:
+            for b in blobs:
+                x0, y0, x1, y1 = b.bbox
+                sub = hi[y0 * f:(y1 + 1) * f, x0 * f:(x1 + 1) * f]
+                near = cv2.resize(cv2.dilate(b.mask.astype(np.uint8), k3), (sub.shape[1], sub.shape[0]), interpolation=cv2.INTER_NEAREST)
+                if sub.shape[0] == (y1 - y0 + 1) * f and sub.shape[1] == (x1 - x0 + 1) * f and (sub & near).any():
+                    b.mask_hi = (sub & near).astype(bool)
+                    b.hi_f = f
     s = 1.0 / z
     pfx = f"p{index + 1}"
     texts = T.read_strings(res["strings"], font, u) if font is not None else []
