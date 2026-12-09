@@ -115,7 +115,11 @@ def score(pdf, truth_path, cfg, dictionary=None, verbose=True, scale=1.0, image=
             if r["id"] in r2t:
                 for nm in chain(r.get("region")):
                     got[nm].add(r2t[r["id"]])
-        rok = sum(1 for r in truth["regions"] if got.get(r["name"]) == set(r["members"]))
+        if image:                                              # 按图片认时，框名里的空格不一定分得出来
+            got = {k.replace(" ", ""): v for k, v in got.items()}
+            rok = sum(1 for r in truth["regions"] if got.get(r["name"].replace(" ", "")) == set(r["members"]))
+        else:
+            rok = sum(1 for r in truth["regions"] if got.get(r["name"]) == set(r["members"]))
         reg = f"  虚线框 {rok}/{len(truth['regions'])}"
         if verbose and rok < len(truth["regions"]):
             print("   框没对上:", [r["name"] for r in truth["regions"] if got.get(r["name"]) != set(r["members"])][:10],
@@ -191,6 +195,11 @@ if __name__ == "__main__":
         if only and only not in "D_dense" + suffix:
             continue
         score(os.path.join(d, f"sample_D_dense{suffix}.pdf"), os.path.join(d, "sample_D_dense.truth.json"), load_config())
+    # 同一批样图当成图片来认（不用 PDF 里的线和字）。跨页的连接、PFD 里带内件的大设备这种方式还不认，所以不是满分
+    if not only or only in "image":
+        for key in ("C_pid", "D_dense", "B_pfd"):
+            print("按图片认", end="  ")
+            score(os.path.join(d, f"sample_{key}.pdf"), os.path.join(d, f"sample_{key}.truth.json"), load_config(), verbose=False, image=True)
     # 整张图缩放后再认：阈值都应该跟着文字大小走，结果不该变
     import tempfile
     for key in ("C_pid", "B_pfd", "D_dense"):

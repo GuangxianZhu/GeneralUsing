@@ -300,9 +300,14 @@ def recognize_page_image(page, index, cfg, font, zoom=None):
         edges[:] = [e for e in edges if e["id"] not in gone_e]
     # 虚线框 → 区域
     pd_like = SimpleNamespace(index=index)
-    rcfg = dict(cfg, dash_gap_u=12.0, region_bridge_u=60.0, region_comb=True)   # 图片里的虚线常常认不全，围框时放宽
-    regions = build_regions(pd_like, res["dash_runs"], u, res["tol"], rcfg, pfx)
-    lines = [SimpleNamespace(text=t["text"], bbox=t["bbox"]) for t in texts]
+    # 先按正常的尺度围框；围不出几个（糊的图上虚线常常认不全）再放宽重围，取围出来多的那一次
+    regions = build_regions(pd_like, res["dash_runs"], u, res["tol"], cfg, pfx)
+    if res["dash_runs"]:
+        rcfg = dict(cfg, dash_gap_u=12.0, region_bridge_u=60.0, region_comb=True)
+        loose = build_regions(pd_like, res["dash_runs"], u, res["tol"], rcfg, pfx)
+        if len(loose.items) > 1.5 * len(regions.items) + 2:
+            regions = loose
+    lines = [SimpleNamespace(text=" ".join(w["text"] for w in t["words"]) or t["text"], bbox=t["bbox"]) for t in texts]
     name_regions(regions, lines, lambda li: not any((li, k) in used for k in range(len(texts[li]["words"]))), u, lambda t: is_tag(t, cfg))
     for d in nodes:
         if d["type"] in ("device", "equipment", "terminal"):

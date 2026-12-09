@@ -110,7 +110,8 @@ def read_strings(strings, font, u, min_score=0.72):
         for (a, _, _), (b, _, _) in zip(chars, chars[1:]):
             gaps.append(b.bbox[0] - a.bbox[2] if o == "h" else a.bbox[1] - b.bbox[3])
         med = sorted(gaps)[len(gaps) // 2] if gaps else 0
-        cut = max(1.75 * med, 0.75 * u)
+        # 字排得紧的字体（印刷体、比例字体）空格本身就窄；字距本来就大的等宽 CAD 字，空格要更宽才算
+        cut = max(1.75 * med, (0.3 if med < 0.15 * u else 0.75) * u)
         words, cur = [], [chars[0]]
         for g, c in zip(gaps, chars[1:]):
             if g > cut:
