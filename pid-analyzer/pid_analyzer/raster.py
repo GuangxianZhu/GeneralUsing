@@ -431,7 +431,10 @@ def symbol_strokes(ink, segs, u, hole_max_u=16.0):
                 if k:
                     sg = segs[k - 1]
                     sel = sl[ry, rx] == k
-                    if len(np.unique(rx[sel] if sg.o == "h" else ry[sel])) < 0.7 * sg.length:
+                    n_adj = len(np.unique(rx[sel] if sg.o == "h" else ry[sel]))
+                    if n_adj <= sg.t + 0.5 * u:
+                        continue                               # 只是线头顶在框上：接在框上的管，不算框的边
+                    if n_adj < 0.7 * sg.length:
                         holds_text = False
                         break
             if holds_text:

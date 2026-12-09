@@ -141,9 +141,26 @@ def _arrow_role(lab, ink, gid, bbox, labs, u):
     return None
 
 
+def _is_scan(page):
+    return any((i_["bbox"][2] - i_["bbox"][0]) * (i_["bbox"][3] - i_["bbox"][1]) >= 0.6 * page.rect.width * page.rect.height
+               for i_ in page.get_image_info())
+
+
+TEXT_PX = 16.0                                                 # 画成图片时把图上的字调到这么高（像素）：规则是在这个大小附近调出来的
+
+
 def recognize_page_image(page, index, cfg, font, zoom=None):
-    z = page_zoom(page, zoom or cfg.get("zoom"))
+    want = zoom or cfg.get("zoom")
+    z = page_zoom(page, want)
     gray = page_gray(page, z)
+    if not want and not _is_scan(page):
+        # 矢量页面可以任意放大：先画一遍量出字高，再按字高定倍率重画，这样图幅大小、字号大小都不影响结果
+        u0 = R.text_height(R.binarize(gray)[0])
+        if u0 and abs(u0 - TEXT_PX) > 1.0:
+            z2 = min(max(z * TEXT_PX / u0, 1.0), 16.0, (160e6 / max(page.rect.width * page.rect.height, 1.0)) ** 0.5)
+            if abs(z2 - z) > 0.05 * z:
+                z = z2
+                gray = page_gray(page, z)
     res = R.analyze(gray, cfg.get("raster", {}), font=font)
     u = res["u"]
     s = 1.0 / z
