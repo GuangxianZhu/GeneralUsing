@@ -74,6 +74,30 @@ def _split_glued(w, cfg):
     return out
 
 
+def _split_by_boxes(w, box_at):
+    """一串字横跨几个紧挨着的符号（一排带字的圆圈）：按每个字落在哪个符号里拆开。"""
+    chars = w.get("chars")
+    if not chars or len(chars) < 2:
+        return [w]
+    own = [box_at((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) for (_, b) in chars]
+    if len({o for o in own if o is not None}) < 2:
+        return [w]
+    parts, cur, cur_o = [], [], None
+    for c, o in zip(chars, own):
+        if cur and o is not None and cur_o is not None and o != cur_o:
+            parts.append(cur)
+            cur, cur_o = [], None
+        cur.append(c)
+        if o is not None:
+            cur_o = o
+    parts.append(cur)
+    out = []
+    for part in parts:
+        bb = [min(c[1][0] for c in part), min(c[1][1] for c in part), max(c[1][2] for c in part), max(c[1][3] for c in part)]
+        out.append({"text": "".join(c[0] for c in part), "bbox": bb, "conf": w["conf"], "chars": part})
+    return out
+
+
 def _arrow_role(lab, ink, gid, bbox, labs, u):
     """带字的圆圈旁边连着一个三角箭头：箭头尖朝外 = 从这里流出来（来源），尖朝着圆圈 = 流进去（去向）。"""
     x0, y0, x1, y1 = (int(v) for v in bbox)
@@ -135,33 +159,55 @@ def recognize_page_image(page, index, cfg, font, zoom=None):
         for gx in range(int((x0 - 3 * u) // cell), int((x1 + 3 * u) // cell) + 1):
             for gy in range(int((y0 - 3 * u) // cell), int((y1 + 3 * u) // cell) + 1):
                 grid.setdefault((gx, gy), []).append(i)
+    def box_at(x, y):
+        for i in grid.get((int(x // cell), int(y // cell)), ()):
+            x0, y0, x1, y1 = devs[i]["_px"]
+            if x0 <= x <= x1 and y0 <= y <= y1:
+                return i
+        return None
+
     words = []
     for ti, t in enumerate(texts):
         split = []
         for w in t["words"]:
-            split += _split_glued(w, cfg)
+            for w2 in _split_by_boxes(w, box_at):
+                split += _split_glued(w2, cfg)
         t["words"] = split
         for wi, w in enumerate(t["words"]):
-            w["fixed"] = fix_tag(w["text"], cfg)
+            w["fixed"] = fix_tag(w["text"].strip("-.?'`"), cfg)      # 词两头沾上的小短线、没认出来的碎片不算
             words.append((ti, wi, w))
     pairs = []
+    lim, slack = cfg.get("tag_gap_u", 2.2) * u, 0.5 * u
     for ti, wi, w in words:
         b = w["bbox"]
         cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+        cand = []
         for i in grid.get((int(cx // cell), int(cy // cell)), ()):
             x0, y0, x1, y1 = devs[i]["_px"]
             if x0 <= cx <= x1 and y0 <= cy <= y1:
                 pairs.append((-1.0, ti, wi, i))
                 continue
             gap = max(x0 - b[2], b[0] - x1, 0) + max(y0 - b[3], b[1] - y1, 0)
-            if gap <= cfg.get("tag_gap_u", 2.2) * u and is_tag(w["fixed"], cfg):
-                pairs.append((gap, ti, wi, i))
+            if gap <= lim and is_tag(w["fixed"], cfg):
+                # 符号在这个词的哪一头：起笔那头（横排在左、竖排从下往上读所以在下）、收笔那头，还是并排在旁边
+                mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+                if texts[ti]["o"] == "h":
+                    inline = y0 <= b[3] + slack and y1 >= b[1] - slack
+                    pos = "lead" if inline and mx <= b[0] + slack else "tail" if inline and mx >= b[2] - slack else "side"
+                else:
+                    inline = x0 <= b[2] + slack and x1 >= b[0] - slack
+                    pos = "lead" if inline and my >= b[3] - slack else "tail" if inline and my <= b[1] + slack else "side"
+                cand.append((gap, i, pos))
+        # 一个位号夹在前后两个符号中间时，它属于起笔那头的符号
+        squeezed = any(pos == "lead" for (_, _, pos) in cand)
+        for gap, i, pos in cand:
+            pairs.append((gap + (lim if squeezed and pos == "tail" else 0.0), ti, wi, i))
     pairs.sort()
     for gap, ti, wi, i in pairs:
         w = texts[ti]["words"][wi]
         d = devs[i]
         if gap < 0:
-            d["labels"].append(w["text"])
+            d["labels"].append(w["text"].strip("-.?'`") or w["text"])
             d["_lab"].append(w["bbox"])
             used.add((ti, wi))
             if d["tag"] is None and is_tag(w["fixed"], cfg):
@@ -209,8 +255,11 @@ def recognize_page_image(page, index, cfg, font, zoom=None):
         if (ti, wi) not in used and is_tag(w["fixed"], cfg):
             issues.append({"type": "orphan_tag", "page": index, "bbox": [round(v * s, 2) for v in w["bbox"]], "tag": w["fixed"],
                            "msg": f"位号 {w['fixed']} 旁边没找到符号"})
-    out_texts = [{"page": index, "bbox": [round(v * s, 2) for v in t["bbox"]], "text": t["text"], "conf": round(t["conf"], 2),
-                  "rot": 90 if t["o"] == "v" else 0} for t in texts]
+    out_texts = [{"page": index, "bbox": [round(v * s, 2) for v in t["bbox"]], "text": " ".join(w["text"] for w in t["words"]) or t["text"],
+                  "conf": round(t["conf"], 2), "rot": 90 if t["o"] == "v" else 0} for t in texts]
+    if cfg.get("_keep_words"):                                 # 调试用：每个词单独留一份
+        for t, ot in zip(texts, out_texts):
+            ot["words"] = [{"text": w["text"], "fixed": w.get("fixed"), "bbox": [round(v * s, 2) for v in w["bbox"]], "conf": w.get("conf", 0)} for w in t["words"]]
     return {"page": {"index": index, "width": page.rect.width, "height": page.rect.height, "unit": round(u * s, 2),
                      "text_source": "image", "zoom": round(z, 2)},
             "nodes": nodes, "edges": edges, "issues": issues, "regions": regions.items, "texts": out_texts,

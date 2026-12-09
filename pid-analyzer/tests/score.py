@@ -43,13 +43,23 @@ def scaled_copy(pdf, k, out):
     return out
 
 
-def score(pdf, truth_path, cfg, dictionary=None, verbose=True, scale=1.0):
+def recognize_as_image(pdf, cfg):
+    """按图片认（不用 PDF 里的线和字）：两遍，第一遍找出字形并归类定名，第二遍带着字体认。"""
+    from pid_analyzer import rimage, rtext
+    doc, res, extra = rimage.recognize_images(pdf, cfg, None)
+    font, _ = rtext.build_font([e[0] for e in extra], extra[0][1] if extra else 10, None)
+    if font is not None:
+        doc, res, extra = rimage.recognize_images(pdf, cfg, font)
+    return doc, res
+
+
+def score(pdf, truth_path, cfg, dictionary=None, verbose=True, scale=1.0, image=False):
     if not os.path.exists(pdf):
         return None
     truth = json.load(open(truth_path, encoding="utf-8"))
     for n in truth["nodes"]:
         n["bbox"] = [v * scale for v in n["bbox"]]
-    doc, res = recognize(pdf, cfg, dictionary)
+    doc, res = recognize_as_image(pdf, cfg) if image else recognize(pdf, cfg, dictionary)
     tn = [n for n in truth["nodes"] if n["kind"] != "junction"]
     rn = [n for n in res["nodes"] if n["type"] not in ("junction", "label")]
     # 位置配对

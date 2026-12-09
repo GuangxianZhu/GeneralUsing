@@ -80,7 +80,7 @@ def main(argv=None):
         base = rtext.Font.load(fpath) if os.path.exists(fpath) else None
         doc, res, extra = rimage.recognize_images(a.pdf, cfg, base, pages, a.zoom)       # 第一遍：找出字形
         font, label_data = rtext.build_font([e[0] for e in extra], extra[0][1] if extra else 10, base)
-        if font is not None:
+        if base is None and font is not None:                 # 有标好的字体时第一遍已经是照着它认的，不用再来一遍
             doc, res, extra = rimage.recognize_images(a.pdf, cfg, font, pages, a.zoom)   # 第二遍：带着字体认
         res["fonts"] = [os.path.basename(fpath) if base else "本机字体（自动猜的，请看 glyphs.html）"]
     else:
