@@ -70,6 +70,7 @@ def control_table(truth, out_pdf, out_csv):
         sh.finish(color=(0, 0, 0), width=0.6, closePath=False)
         sh.commit()
         tw.write_text(page)
+    doc.subset_fonts()
     doc.save(out_pdf, deflate=True, garbage=3)
 
 
