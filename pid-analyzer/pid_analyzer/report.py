@@ -187,6 +187,8 @@ def _render(doc, res, out_dir, sharp):
         pix = dl.get_pixmap(matrix=pymupdf.Matrix(z0, z0), alpha=False)
         images.append("data:image/png;base64," + base64.b64encode(pix.tobytes("png")).decode())
         ztop = min(sharp / u, 32.0, math.sqrt(6e8 / (w * h))) if sharp else 0
+        if p.get("text_source") == "image" and p.get("zoom"):
+            ztop = min(ztop, p["zoom"])                        # 图片页放大到原始分辨率就到头了
         if ztop < z0 * 1.3:
             continue
         nlev = max(1, math.ceil(math.log2(ztop / z0) - 1e-9))

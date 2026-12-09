@@ -7,7 +7,7 @@
 ## 安装
 
 ```
-pip install pymupdf
+pip install pymupdf numpy opencv-python-headless pillow
 pip install openpyxl      # 只有对象表是 Excel 时才需要
 ```
 
@@ -31,7 +31,16 @@ python -m pid_analyzer 图纸.pdf
 python -m pid_analyzer 图纸.pdf --table 对象表.pdf
 python -m pid_analyzer 图纸.pdf --pages 1-3 --config my.json --out 结果目录
 python -m pid_analyzer 图纸.pdf --sharp 40      # 网页放到最大时更清楚（默认 24），输出会变大
+python -m pid_analyzer 图纸.pdf --mode image --font 字体.json
 ```
+
+识别方式 `--mode`：
+
+| 方式 | 做法 | 适用 |
+|---|---|---|
+| `vector` | 直接读 PDF 里的线和文字 | 文字能用鼠标选中；或文字是印刷字体转成的轮廓 |
+| `image` | 把页面渲染成图片，再从图片里认线、符号、字 | CAD 线字体（文字选不中）、扫描件、TIF 转的 PDF |
+| `auto`（默认） | 文字能选中用 `vector`，否则用 `image` | |
 
 结果默认放在图纸旁边的 `图纸名_pid/`：
 
@@ -42,7 +51,21 @@ python -m pid_analyzer 图纸.pdf --sharp 40      # 网页放到最大时更清�
 | `devices.csv` | 设备清单，带相邻设备和对象表那一行 |
 | `netlist.md` | 文字版管网，可以直接交给 Copilot 提问 |
 | `issues.txt` | 待确认清单 |
+| `glyphs.html` | image 方式的字形标注页 |
 | `tiles/` | 放大用的高清底图小块。网页放大到哪儿才读哪儿，拷走时和 `index.html` 一起带上 |
+
+### image 方式的字体
+
+图上的字先按形状归类，再给每一类定一个字。
+
+1. 第一次跑不带 `--font`：工具用本机字体猜每一类是什么字，结果目录里多一个 `glyphs.html`。
+2. 打开 `glyphs.html`，把猜错的改掉（橙色的是没把握的；符号碎片、汉字、假名留空），点「导出字体文件」。
+3. 导出的文件放到图纸旁边，命名为 `图纸名.font.json`（或用 `--font` 指定），再跑一遍。
+4. 同一种字体的图纸共用一个字体文件；带着字体文件跑时，`glyphs.html` 里的猜测以它为准，可以继续补。
+
+image 方式能认：横竖管线、直接穿过的交叉、交叉处断开的管线、跨线小圆弧、实心点或粗圆环的连接点、
+点划线、小方框单元（框里的东西算一个设备）、横排和竖排的位号、带代号的圆圈管头（箭头朝外算来源，朝里算去向）。
+汉字和假名不认。斜的管线不认。`--zoom` 可以改渲染倍率（默认：整页是图片的按图片原始分辨率，其它 4 倍）。
 
 ### 3. 网页里的操作
 
@@ -150,6 +173,9 @@ pid_analyzer/
   glyphs.py             轮廓文字 → 字符串
   recognize.py          图元 → 管网图
   regions.py            虚线、点划线、区域
+  raster.py             image 方式：图片 → 线、连接点、符号块、管网
+  rtext.py              image 方式：字形归类、字体模板、认字、标注页
+  rimage.py             image 方式：PDF 页面 → 图片 → 和 vector 方式同样格式的结果
   tablejoin.py          对象表
   report.py             输出文件
   viewer.html           网页模板
@@ -158,4 +184,4 @@ samples/                样图生成器和样图
 tests/score.py          对分
 ```
 
-用到的开源库：PyMuPDF。样图生成另外用了 fontTools 和 Hershey-Fonts。
+用到的开源库：PyMuPDF、NumPy、OpenCV、Pillow。样图生成另外用了 fontTools 和 Hershey-Fonts。

@@ -369,7 +369,7 @@ function intro() {
   <p><b>追踪</b>：选中设备后点「追到来源」「追到去向」。<br><b>两点之间</b>：选中一个，按住 Shift 点另一个。<br><b>关阀影响</b>：选中阀后点「关闭这个阀」，断开的部分变红。<br><b>区域</b>：点虚线框的边，或在左边「区域」里点一行，看框里有什么、和框外哪里相连。<br><b>检查识别</b>：勾上左上角「显示识别结果」。</p>
   <h4>这份图</h4><div class="kv"><span>设备</span><span>${devs.length}（有位号 ${devs.filter(n => n.tag).length}）</span>
   <span>来源</span><span>${sources().length}</span><span>去向</span><span>${sinks().length}</span><span>待确认</span><span>${D.issues.length}</span>
-  <span>文字</span><span>${D.pages.map(p => ({pdf: "直接读取", glyph: "按字形识别", none: "无"}[p.text_source])).filter((v, i, a) => a.indexOf(v) === i).join("、")}${D.fonts.length ? "（" + D.fonts.join(", ") + "）" : ""}</span></div>`;
+  <span>文字</span><span>${D.pages.map(p => ({pdf: "直接读取", glyph: "按字形识别", image: "从图片识别", none: "无"}[p.text_source])).filter((v, i, a) => a.indexOf(v) === i).join("、")}${D.fonts.length ? "（" + D.fonts.join(", ") + "）" : ""}</span></div>`;
 }
 
 // ---------- 左侧列表

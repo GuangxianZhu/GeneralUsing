@@ -1,0 +1,210 @@
+"""图片方式识别：PDF 页面先渲染成图片，再认线、符号、字，输出和矢量方式同样格式的结果。"""
+from __future__ import annotations
+
+import re
+from types import SimpleNamespace
+
+import numpy as np
+import pymupdf
+
+from . import raster as R
+from . import rtext as T
+from .regions import build_regions, name_regions
+
+# 位号里容易看错的字：开头两位一定是字母
+TO_LETTER = {"1": "I", "0": "O", "5": "S", "8": "B", "2": "Z", "6": "G"}
+
+
+def page_zoom(page, want=None):
+    """渲染倍率。整页是一张图片的（扫描件、TIF 转的）按图片原始分辨率；其它按指定值。"""
+    if want:
+        return float(want)
+    best = 0.0
+    for info in page.get_image_info():
+        b = info["bbox"]
+        if (b[2] - b[0]) * (b[3] - b[1]) >= 0.6 * page.rect.width * page.rect.height:
+            best = max(best, info["width"] / max(b[2] - b[0], 1))
+    return min(max(best, 1.0), 12.0) if best else 4.0
+
+
+def page_gray(page, zoom):
+    pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), colorspace=pymupdf.csGRAY, alpha=False, annots=False)
+    return np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width).copy()
+
+
+def fix_tag(text, cfg):
+    t = text
+    head = "".join(TO_LETTER.get(ch, ch) for ch in t[:2])
+    return head + t[2:]
+
+
+def is_tag(text, cfg):
+    return any(re.match(p, text) for p in cfg["tag_patterns"])
+
+
+def cls_of(tag, cfg):
+    best = None
+    for cls, prefixes in cfg["classes"].items():
+        for p in prefixes:
+            if tag.startswith(p) and (best is None or len(p) > best[0]):
+                best = (len(p), cls)
+    return best[1] if best else None
+
+
+def _arrow_role(lab, ink, gid, bbox, labs, u):
+    """带字的圆圈旁边连着一个三角箭头：箭头尖朝外 = 从这里流出来（来源），尖朝着圆圈 = 流进去（去向）。"""
+    x0, y0, x1, y1 = (int(v) for v in bbox)
+    w, h = x1 - x0 + 1, y1 - y0 + 1
+    if gid is None or not labs or max(w, h) < 1.3 * min(w, h):
+        return None
+    m = (lab[y0:y1 + 1, x0:x1 + 1] == gid) & (ink[y0:y1 + 1, x0:x1 + 1] > 0)
+    lx = np.mean([(b[0] + b[2]) / 2 for b in labs]) - x0
+    ly = np.mean([(b[1] + b[3]) / 2 for b in labs]) - y0
+    vertical = h > w
+    prof = m.sum(axis=1) if vertical else m.sum(axis=0)        # 沿长轴每一行（列）有多少墨迹
+    n = len(prof)
+    side = min(w, h)                                           # 圆圈大约占这么长
+    pos = ly if vertical else lx
+    if pos > n / 2:                                            # 圆圈在后半段，箭头在前半段
+        tri = prof[:max(n - side, 3)]
+        tri = tri[::-1]                                        # 统一成“从圆圈往外”的顺序
+    else:
+        tri = prof[min(side, n - 3):]
+    tri = tri[tri > 0]
+    if len(tri) < 0.6 * u:
+        return None
+    k = max(len(tri) // 3, 1)
+    near, far = float(tri[:k].mean()), float(tri[-k:].mean())
+    if near >= 1.6 * far:
+        return "source"                                        # 靠圆圈的一头宽、远的一头尖：箭头指向外
+    if far >= 1.6 * near:
+        return "sink"
+    return None
+
+
+def recognize_page_image(page, index, cfg, font, zoom=None):
+    z = page_zoom(page, zoom or cfg.get("zoom"))
+    gray = page_gray(page, z)
+    res = R.analyze(gray, cfg.get("raster", {}), font=font)
+    u = res["u"]
+    s = 1.0 / z
+    pfx = f"p{index + 1}"
+    texts = T.read_strings(res["strings"], font, u) if font is not None else []
+    nodes, name = [], {}
+    for n in res["nodes"]:
+        d = {"id": f"{pfx}{n['id']}", "page": index, "type": n["type"], "x": round(n["x"] * s, 2), "y": round(n["y"] * s, 2),
+             "bbox": [round(v * s, 2) for v in n["bbox"]], "ports": n["ports"]}
+        if n["type"] == "device":
+            d.update(cls=None, tag=None, labels=[], shape="other", _px=n["bbox"], _gid=n.get("gid"), _lab=[])
+        elif n["type"] == "open":
+            d.update(label=None, role=None)
+        name[n["id"]] = d["id"]
+        nodes.append(d)
+    edges = [{"id": f"{pfx}{e['id']}", "a": name[e["a"]], "b": name[e["b"]], "page": index, "kind": "pipe",
+              "points": [[round(x * s, 2), round(y * s, 2)] for x, y in e["points"]]} for e in res["edges"]]
+    devs = [d for d in nodes if d["type"] == "device"]
+    # 框里面的字归这个符号；旁边像位号的词，就近配给还没有位号的符号
+    used = set()
+    cell = max(int(6 * u), 32)
+    grid = {}
+    for i, d in enumerate(devs):
+        x0, y0, x1, y1 = d["_px"]
+        for gx in range(int((x0 - 3 * u) // cell), int((x1 + 3 * u) // cell) + 1):
+            for gy in range(int((y0 - 3 * u) // cell), int((y1 + 3 * u) // cell) + 1):
+                grid.setdefault((gx, gy), []).append(i)
+    words = []
+    for ti, t in enumerate(texts):
+        for wi, w in enumerate(t["words"]):
+            w["fixed"] = fix_tag(w["text"], cfg)
+            words.append((ti, wi, w))
+    pairs = []
+    for ti, wi, w in words:
+        b = w["bbox"]
+        cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+        for i in grid.get((int(cx // cell), int(cy // cell)), ()):
+            x0, y0, x1, y1 = devs[i]["_px"]
+            if x0 <= cx <= x1 and y0 <= cy <= y1:
+                pairs.append((-1.0, ti, wi, i))
+                continue
+            gap = max(x0 - b[2], b[0] - x1, 0) + max(y0 - b[3], b[1] - y1, 0)
+            if gap <= cfg.get("tag_gap_u", 2.2) * u and is_tag(w["fixed"], cfg):
+                pairs.append((gap, ti, wi, i))
+    pairs.sort()
+    for gap, ti, wi, i in pairs:
+        w = texts[ti]["words"][wi]
+        d = devs[i]
+        if gap < 0:
+            d["labels"].append(w["text"])
+            d["_lab"].append(w["bbox"])
+            used.add((ti, wi))
+            if d["tag"] is None and is_tag(w["fixed"], cfg):
+                d["tag"], d["tag_conf"] = w["fixed"], round(w["conf"], 2)
+        elif (ti, wi) not in used and d["tag"] is None:
+            d["tag"], d["tag_conf"] = w["fixed"], round(w["conf"], 2)
+            used.add((ti, wi))
+    code_re = re.compile(cfg.get("terminal_code", r"^[A-Z]{1,2}[0-9]{1,3}$"))
+    big = cfg["symbol_max_u"] * u
+    for d in devs:
+        x0, y0, x1, y1 = d.pop("_px")
+        gid, labs = d.pop("_gid"), d.pop("_lab")
+        if d["tag"]:
+            d["cls"] = cls_of(d["tag"], cfg)
+        coded = bool(d["labels"]) and all(code_re.match(l) for l in d["labels"])
+        if d["ports"] <= 1 and d["labels"] and (not d["tag"] or coded):
+            d["type"] = "terminal"
+            d["tag"] = None
+            d["cls"] = None
+            d["label"] = " ".join(d["labels"])
+            d["role"] = _arrow_role(res["lab"], res["ink"], gid, (x0, y0, x1, y1), labs, u)
+            if any(code_re.match(l) for l in d["labels"]):
+                d["code_text"] = d["label"]
+        elif max(x1 - x0, y1 - y0) > big:
+            d["type"] = "equipment"
+            d["cls"] = d["cls"] or "tank"
+    # 虚线框 → 区域
+    pd_like = SimpleNamespace(index=index)
+    rcfg = dict(cfg, dash_gap_u=3.5)
+    regions = build_regions(pd_like, res["dash_runs"], u, res["tol"], rcfg, pfx)
+    lines = [SimpleNamespace(text=t["text"], bbox=t["bbox"]) for t in texts]
+    name_regions(regions, lines, lambda li: not any((li, k) in used for k in range(len(texts[li]["words"]))), u, lambda t: is_tag(t, cfg))
+    for d in nodes:
+        if d["type"] in ("device", "equipment", "terminal"):
+            d["region"] = regions.locate(d["x"] * z, d["y"] * z)
+    for r in regions.items:
+        r["bbox"] = [round(v * s, 2) for v in r["bbox"]]
+    issues = []
+    for d in nodes:
+        if d["type"] == "device" and not d["tag"]:
+            issues.append({"type": "untagged", "page": index, "node": d["id"], "bbox": d["bbox"], "msg": f"符号没有位号（{d['ports']} 个接口）"})
+        elif d["type"] == "open":
+            issues.append({"type": "open_end", "page": index, "node": d["id"], "bbox": d["bbox"], "msg": "管线悬空"})
+    for ti, wi, w in words:
+        if (ti, wi) not in used and is_tag(w["fixed"], cfg):
+            issues.append({"type": "orphan_tag", "page": index, "bbox": [round(v * s, 2) for v in w["bbox"]], "tag": w["fixed"],
+                           "msg": f"位号 {w['fixed']} 旁边没找到符号"})
+    out_texts = [{"page": index, "bbox": [round(v * s, 2) for v in t["bbox"]], "text": t["text"], "conf": round(t["conf"], 2),
+                  "rot": 90 if t["o"] == "v" else 0} for t in texts]
+    return {"page": {"index": index, "width": page.rect.width, "height": page.rect.height, "unit": round(u * s, 2),
+                     "text_source": "image", "zoom": round(z, 2)},
+            "nodes": nodes, "edges": edges, "issues": issues, "regions": regions.items, "texts": out_texts,
+            "stats": res["stats"], "_strings": res["strings"], "_u": u}
+
+
+def recognize_images(path, cfg, font=None, pages=None, zoom=None):
+    doc = pymupdf.open(path)
+    res = {"file": str(path), "pages": [], "nodes": [], "edges": [], "texts": [], "issues": [], "regions": [], "fonts": [], "stats": []}
+    extra = []
+    for i, page in enumerate(doc):
+        if pages and (i + 1) not in pages:
+            continue
+        r = recognize_page_image(page, i, cfg, font, zoom)
+        res["pages"].append(r["page"])
+        res["stats"].append(r["stats"])
+        extra.append((r["_strings"], r["_u"]))
+        for k in ("nodes", "edges", "texts", "issues", "regions"):
+            res[k] += r[k]
+    for r in res["regions"]:
+        if r.get("unnamed"):
+            res["issues"].append({"type": "region", "page": r["page"], "region": r["id"], "bbox": r["bbox"],
+                                  "msg": f"虚线框没读出名字，暂时叫「{r['name']}」"})
+    return doc, res, extra

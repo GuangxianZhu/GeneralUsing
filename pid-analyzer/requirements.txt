@@ -1,1 +1,4 @@
 pymupdf
+numpy
+opencv-python-headless
+pillow
