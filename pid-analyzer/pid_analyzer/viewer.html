@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>配管图分析</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:13px/1.5 "Segoe UI","Yu Gothic UI","Microsoft YaHei",sans-serif;color:#1c2430;background:#eef1f5}
+#app{display:grid;grid-template-columns:290px 1fr 320px;height:100vh}
+aside{background:#fff;display:flex;flex-direction:column;min-height:0}
+#left{border-right:1px solid #d5dbe3}#right{border-left:1px solid #d5dbe3;overflow:auto;padding:12px}
+.hd{padding:10px 12px;border-bottom:1px solid #e3e7ed}
+.hd b{display:block;font-size:14px;word-break:break-all}
+#q{margin:8px 12px;padding:6px 8px;border:1px solid #c3cad5;border-radius:6px;font:inherit}
+.tabs{display:flex;border-bottom:1px solid #e3e7ed;padding:0 8px}
+.tabs button{flex:1;border:0;background:none;padding:7px 2px;font:inherit;cursor:pointer;border-bottom:2px solid transparent;color:#5a6676}
+.tabs button.on{color:#0b57b5;border-bottom-color:#0b57b5;font-weight:600}
+#list{overflow:auto;flex:1}
+.row{padding:5px 12px;border-bottom:1px solid #f0f2f5;cursor:pointer;display:flex;gap:8px;align-items:baseline}
+.row:hover{background:#f3f7fd}.row.sel{background:#dbe9fb}
+.row .t{font-weight:600;min-width:74px}.row .s{color:#687487;font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sec{padding:6px 12px;background:#f6f8fa;color:#4a5566;font-size:12px;font-weight:600;border-bottom:1px solid #e9edf2}
+.badge{font-size:11px;padding:0 6px;border-radius:9px;background:#e7ebf0;color:#3e4a5a;white-space:nowrap}
+.badge.src{background:#d9ecff;color:#0b4a8f}.badge.snk{background:#ffe6cc;color:#8a4b00}.badge.off{background:#ece4fb;color:#4a2a91}
+.badge.cls{background:#ffd9d6;color:#8f1d14}.badge.warn{background:#fff1c2;color:#6b5200}
+#stage{position:relative;min-width:0;background:#cfd5dd}
+#svg{width:100%;height:100%;display:block;cursor:grab;background:#cfd5dd}
+#svg.drag{cursor:grabbing}
+#tools{position:absolute;top:10px;left:10px;display:flex;gap:8px;align-items:center;background:#fffffff0;border:1px solid #c9d0da;border-radius:8px;padding:6px 10px}
+#tools label{display:flex;gap:4px;align-items:center;cursor:pointer}
+button.b{border:1px solid #b9c2ce;background:#fff;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer}
+button.b:hover{background:#f0f5fc}button.b.pri{background:#0b57b5;border-color:#0b57b5;color:#fff}
+button.b.danger{background:#b3261e;border-color:#b3261e;color:#fff}
+#legend{position:absolute;bottom:10px;left:10px;background:#fffffff0;border:1px solid #c9d0da;border-radius:8px;padding:6px 10px;font-size:12px;display:flex;gap:12px}
+#legend i{display:inline-block;width:18px;height:4px;vertical-align:middle;margin-right:4px;border-radius:2px}
+h3{margin:0 0 4px;font-size:16px}h4{margin:14px 0 4px;font-size:13px;color:#3b4656}
+.kv{display:grid;grid-template-columns:72px 1fr;gap:2px 8px;font-size:12.5px}.kv span:nth-child(odd){color:#687487}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.path{font-size:12.5px;padding:5px 8px;background:#f5f7fa;border-radius:6px;margin:4px 0;line-height:1.7}
+.path a,.lnk{color:#0b57b5;cursor:pointer;text-decoration:none}.path a:hover,.lnk:hover{text-decoration:underline}
+.hint{color:#687487;font-size:12px}
+input.f,select.f{font:inherit;padding:3px 6px;border:1px solid #c3cad5;border-radius:5px;width:100%}
+.dev{fill:transparent;stroke:none;cursor:pointer;pointer-events:all}
+.insp .dev{stroke:#1a9c4b;stroke-width:.8;fill:#1a9c4b14}.insp .dev.untag{stroke:#e07b00;fill:#e07b0018}
+.insp .dev.term{stroke:#7a3fd1;fill:#7a3fd118}
+.pipe{fill:none;stroke:none;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.insp .pipe{stroke:#1f6fe0aa}
+.jn{fill:none}.insp .jn{fill:#1f6fe0}
+.open{fill:none;stroke:none;cursor:pointer;pointer-events:all}.insp .open{stroke:#d21f1f;stroke-width:1;fill:#d21f1f33}
+.tx{display:none;font-size:4px;fill:#b3006b}.insp.showtx .tx{display:block}
+.hl{fill:none;stroke-width:3.2;stroke-linejoin:round;stroke-linecap:round;opacity:.78;pointer-events:none}
+.hlbox{fill:none;stroke-width:1.6;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="app">
+<aside id="left">
+  <div class="hd"><b id="fname"></b><span class="hint" id="sum"></span>
+    <div style="margin-top:6px">页 <select id="page" class="f" style="width:auto"></select></div></div>
+  <input id="q" placeholder="搜位号、名称…">
+  <div class="tabs" id="tabs"></div>
+  <div id="list"></div>
+</aside>
+<main id="stage">
+  <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div id="tools">
+    <label><input type="checkbox" id="insp"> 显示识别结果</label>
+    <label><input type="checkbox" id="showtx"> 读出的文字</label>
+    <button class="b" id="fit">复位视图</button>
+    <button class="b" id="clear">清除高亮</button>
+    <span id="closedInfo" class="badge cls" style="display:none"></span>
+  </div>
+  <div id="legend">
+    <span><i style="background:#1565c0"></i>通往来源</span><span><i style="background:#ef6c00"></i>通往去向</span>
+    <span><i style="background:#8e24aa"></i>两点之间</span><span><i style="background:#d32f2f"></i>关阀后断开</span>
+  </div>
+</main>
+<aside id="right"><div id="detail"></div></aside>
+</div>
+<script>
+const D = /*DATA*/null;
+const IMG = /*IMAGES*/[];
+const NS = "http://www.w3.org/2000/svg";
+const $ = id => document.getElementById(id);
+const byId = {}; D.nodes.forEach(n => byId[n.id] = n);
+const adj = {}; D.edges.forEach(e => { (adj[e.a] = adj[e.a] || []).push({e, o: e.b}); (adj[e.b] = adj[e.b] || []).push({e, o: e.a}); });
+const S = {pg: 0, sel: null, start: null, closed: new Set(), tab: "dev", hl: [], boxes: [], fixes: [], vb: null};
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const isDev = n => n.type === "device" || n.type === "equipment";
+const isEnd = n => n.type === "terminal" || n.type === "open";
+const clsName = c => D.cls_name[String(c)] || D.cls_name["None"];
+function name(n) {
+  if (n.tag) return n.tag;
+  if (isEnd(n)) return (n.label || "无名管头");
+  return "未命名" + (n.cls ? clsName(n.cls) : "符号");
+}
+const canClose = n => isDev(n) && D.closable.includes(n.cls);
+const sources = () => D.nodes.filter(n => isEnd(n) && n.role === "source" && !n.ignore);
+const sinks = () => D.nodes.filter(n => isEnd(n) && n.role === "sink" && !n.ignore);
+
+// ---------- 图算法：把设备、接头都当导线；关掉的阀不通
+function bfs(starts, closed, blockIds) {
+  const prev = new Map(); const q = [];
+  starts.forEach(s => { prev.set(s, null); q.push(s); });
+  while (q.length) {
+    const v = q.shift();
+    if (v !== starts[0] && closed.has(v)) continue;
+    if (blockIds && blockIds.has(v) && !starts.includes(v)) continue;
+    for (const {e, o} of (adj[v] || [])) {
+      if (prev.has(o) || byId[o].ignore) continue;
+      prev.set(o, {v, e}); q.push(o);
+    }
+  }
+  return prev;
+}
+function pathTo(prev, t) {
+  const edges = [], nodes = [t]; let cur = t;
+  while (prev.get(cur)) { const p = prev.get(cur); edges.push(p.e); nodes.push(p.v); cur = p.v; }
+  return {edges, nodes: nodes.reverse()};
+}
+function seq(nodes) {
+  return nodes.map(id => byId[id]).filter(n => n.type !== "junction" && n.type !== "label" && n.role !== "offpage")
+    .map(n => `<a data-go="${n.id}">${esc(name(n))}</a>`).join(" → ");
+}
+// 从 from 到 to 的多条通路（不走回头路）。先算每个节点到终点的最短步数，再深度优先，只走不绕太远的。
+function kpaths(from, to, closed, K) {
+  const dist = new Map([[to, 0]]); let q = [to];
+  while (q.length) { const v = q.shift(); if (v !== to && closed.has(v)) continue;
+    for (const {o} of (adj[v] || [])) if (!dist.has(o) && !byId[o].ignore) { dist.set(o, dist.get(v) + 1); q.push(o); } }
+  if (!dist.has(from)) return [];
+  const limit = dist.get(from) + Math.max(8, Math.round(dist.get(from) * 0.6));
+  const res = [], seen = new Set(), vis = new Set([from]), ns = [from], es = []; let steps = 0;
+  (function dfs(v) {
+    if (res.length >= K || ++steps > 40000) return;
+    if (v === to) { const key = ns.filter(id => byId[id].type !== "junction").join(">"); if (!seen.has(key)) { seen.add(key); res.push({nodes: ns.slice(), edges: es.slice()}); } return; }
+    if (v !== from && closed.has(v)) return;
+    const nx = (adj[v] || []).filter(x => !vis.has(x.o) && dist.has(x.o) && ns.length + dist.get(x.o) <= limit).sort((a, b) => dist.get(a.o) - dist.get(b.o));
+    for (const {e, o} of nx) { vis.add(o); ns.push(o); es.push(e); dfs(o); es.pop(); ns.pop(); vis.delete(o); }
+  })(from);
+  return res.sort((a, b) => a.nodes.length - b.nodes.length);
+}
+function trace(n, kind) {
+  const out = [];
+  for (const t of (kind === "source" ? sources() : sinks())) if (t.id !== n.id) for (const p of kpaths(n.id, t.id, S.closed, 4)) out.push({t, ...p});
+  return out;
+}
+// 关阀影响：每个来源分别算。原来到得了、关阀后到不了的，就是这个来源断开的部分。
+function impact() {
+  const src = sources();
+  if (!src.length || !S.closed.size) return null;
+  const per = [], all = new Set(), allE = new Set();
+  for (const s of src) {
+    const r0 = bfs([s.id], new Set()), r1 = bfs([s.id], S.closed);
+    const lost = [...r0.keys()].filter(k => !r1.has(k) && !S.closed.has(k));
+    const lostEdges = D.edges.filter(e => r0.has(e.a) && r0.has(e.b) && !(r1.has(e.a) && r1.has(e.b)));
+    lost.forEach(k => all.add(k)); lostEdges.forEach(e => allE.add(e));
+    per.push({src: s, lost, lostEdges});
+  }
+  return {per, lost: [...all], lostEdges: [...allE]};
+}
+
+// ---------- 画面
+const svg = $("svg");
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); (parent || svg).appendChild(e); return e; }
+function drawPage() {
+  const p = D.pages[S.pg];
+  svg.innerHTML = "";
+  el("image", {href: IMG[S.pg], x: 0, y: 0, width: p.width, height: p.height});
+  const g = el("g", {id: "ov"});
+  D.edges.filter(e => e.page === p.index).forEach(e => el("polyline", {class: "pipe", points: e.points.map(q => q.join(",")).join(" ")}, g));
+  D.texts.filter(t => t.page === p.index).forEach(t => { const x = el("text", {class: "tx", x: t.bbox[0], y: t.bbox[1] - 0.6}, g); x.textContent = t.text; });
+  D.nodes.filter(n => n.page === p.index).forEach(n => {
+    let s;
+    if (n.type === "junction") s = el("circle", {class: "jn", cx: n.x, cy: n.y, r: 1.6}, g);
+    else if (n.type === "open") s = el("circle", {class: "open", cx: n.x, cy: n.y, r: 3.2}, g);
+    else if (n.type === "label") return;
+    else { const b = n.bbox; s = el("rect", {class: "dev" + (n.type === "terminal" ? " term" : n.tag ? "" : " untag"), x: b[0] - 1, y: b[1] - 1, width: b[2] - b[0] + 2, height: b[3] - b[1] + 2, rx: 1.5}, g); }
+    if (n.type !== "junction") { s.addEventListener("click", ev => { ev.stopPropagation(); select(n.id, ev.shiftKey); }); const t = el("title", {}, s); t.textContent = name(n); }
+  });
+  el("g", {id: "hl"});
+  applyClasses(); drawHL();
+  if (!S.vb || S.vb.pg !== S.pg) fit(); else setVB();
+}
+function applyClasses() { svg.classList.toggle("insp", $("insp").checked); svg.classList.toggle("showtx", $("showtx").checked); }
+function drawHL() {
+  const g = $("hl"); if (!g) return; g.innerHTML = "";
+  const p = D.pages[S.pg].index;
+  for (const h of S.hl) for (const e of h.edges) if (e.page === p && e.points.length)
+    el("polyline", {class: "hl", stroke: h.color, points: e.points.map(q => q.join(",")).join(" "), "stroke-dasharray": h.dash || ""}, g);
+  for (const b of S.boxes) { const n = byId[b.id]; if (n.page !== p) continue;
+    const bb = n.bbox; el("rect", {class: "hlbox", stroke: b.color, x: bb[0] - 2.5, y: bb[1] - 2.5, width: bb[2] - bb[0] + 5, height: bb[3] - bb[1] + 5, rx: 2}, g); }
+}
+function setVB() { const v = S.vb; svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`); }
+function fit() { const p = D.pages[S.pg]; S.vb = {x: -10, y: -10, w: p.width + 20, h: p.height + 20, pg: S.pg}; setVB(); }
+function center(n) {
+  const r = svg.getBoundingClientRect(), p = D.pages[S.pg];
+  const w = Math.min(p.width, 420), h = w * r.height / r.width;
+  S.vb = {x: n.x - w / 2, y: n.y - h / 2, w, h, pg: S.pg}; setVB();
+}
+function toSvg(ev) { const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+svg.addEventListener("wheel", ev => { ev.preventDefault(); const p = toSvg(ev), k = ev.deltaY > 0 ? 1.2 : 1 / 1.2, v = S.vb;
+  v.x = p.x - (p.x - v.x) * k; v.y = p.y - (p.y - v.y) * k; v.w *= k; v.h *= k; setVB(); }, {passive: false});
+let drag = null;
+svg.addEventListener("mousedown", ev => { drag = {x: ev.clientX, y: ev.clientY, vx: S.vb.x, vy: S.vb.y}; svg.classList.add("drag"); });
+window.addEventListener("mousemove", ev => { if (!drag) return; const r = svg.getBoundingClientRect(), s = Math.max(S.vb.w / r.width, S.vb.h / r.height);
+  S.vb.x = drag.vx - (ev.clientX - drag.x) * s; S.vb.y = drag.vy - (ev.clientY - drag.y) * s; setVB(); });
+window.addEventListener("mouseup", () => { drag = null; svg.classList.remove("drag"); });
+
+// ---------- 选中和右侧面板
+function go(id) { const n = byId[id]; if (!n) return; const i = D.pages.findIndex(p => p.index === n.page);
+  if (i !== S.pg) { S.pg = i; $("page").value = i; S.vb = null; drawPage(); } center(n); }
+function select(id, shift) {
+  const n = byId[id];
+  if (shift && S.sel && S.sel !== id) { S.start = S.sel; S.sel = id; showPath(); renderList(); return; }
+  S.sel = id; S.hl = S.hl.filter(h => h.keep); S.boxes = [{id, color: "#0b57b5"}]; refreshImpact(false);
+  renderDetail(); renderList(); drawHL();
+}
+function showPath() {
+  const a = byId[S.start], b = byId[S.sel];
+  const prev = bfs([a.id], S.closed);
+  S.hl = S.hl.filter(h => h.keep); S.boxes = [{id: a.id, color: "#8e24aa"}, {id: b.id, color: "#8e24aa"}];
+  let html = `<h3>${esc(name(a))} → ${esc(name(b))}</h3>`;
+  if (prev.has(b.id)) { const p = pathTo(prev, b.id); S.hl.push({edges: p.edges, color: "#8e24aa"}); html += `<div class="path">${seq(p.nodes)}</div><p class="hint">显示的是经过设备最少的一条通路。</p>`; }
+  else html += `<p>两点之间不通${S.closed.size ? "（有阀被关闭）" : ""}。</p>`;
+  $("detail").innerHTML = html; bindGo(); drawHL();
+}
+function refreshImpact(redraw) {
+  S.hl = S.hl.filter(h => !h.keep); S.boxes = S.boxes.filter(b => !b.keep);
+  const im = impact(); S.im = im;
+  S.closed.forEach(id => S.boxes.push({id, color: "#d32f2f", keep: true}));
+  if (im) { S.hl.push({edges: im.lostEdges, color: "#d32f2f", dash: "5 3", keep: true}); im.lost.forEach(id => { const n = byId[id]; if (isDev(n) || isEnd(n)) S.boxes.push({id, color: "#d32f2f", keep: true}); }); }
+  const ci = $("closedInfo"); ci.style.display = S.closed.size ? "" : "none";
+  ci.textContent = S.closed.size ? `已关闭 ${S.closed.size} 个阀` + (im ? `，断开 ${im.lost.filter(id => isDev(byId[id]) || isEnd(byId[id])).length} 个设备` : "") : "";
+  if (redraw !== false) { drawHL(); renderDetail(); }
+}
+function renderDetail() {
+  const n = byId[S.sel]; const box = $("detail");
+  if (!n) { box.innerHTML = intro(); return; }
+  const kv = [["类别", isDev(n) ? clsName(n.cls) : (n.type === "terminal" ? "管头" : "悬空的管头")], ["页", n.page + 1], ["接口", n.ports == null ? "-" : n.ports]];
+  if (isEnd(n)) kv.push(["角色", {source: "来源", sink: "去向", offpage: "跨页连接" + (n.code ? " " + n.code : "")}[n.role] || "未确定"]);
+  if (n.labels && n.labels.length) kv.push(["里面的字", n.labels.join(" / ")]);
+  if (n.fixed) kv.push(["人工修正", "是"]);
+  let h = `<h3>${esc(name(n))}${S.closed.has(n.id) ? ' <span class="badge cls">已关闭</span>' : ""}</h3><div class="kv">${kv.map(r => `<span>${r[0]}</span><span>${esc(r[1])}</span>`).join("")}</div>`;
+  const row = D.table && n.tag && D.table.rows[n.tag];
+  if (D.table) h += `<h4>对象表</h4>` + (row ? `<div class="kv">${row.cells.map((c, i) => `<span>${esc(D.table.header[i] || "列" + (i + 1))}</span><span>${esc(c)}</span>`).join("")}</div>` : `<p class="hint">${n.tag ? "对象表里没有这个位号。" : "没有位号，对不上表。"}</p>`);
+  h += `<div class="btns"><button class="b pri" data-act="src">追到来源</button><button class="b pri" data-act="snk">追到去向</button>`;
+  if (canClose(n) || (isDev(n) && !n.cls)) h += `<button class="b ${S.closed.has(n.id) ? "" : "danger"}" data-act="close">${S.closed.has(n.id) ? "重新打开" : "关闭这个阀"}</button>`;
+  const peer = n.role === "offpage" && D.edges.find(e => e.kind === "offpage" && (e.a === n.id || e.b === n.id));
+  if (peer) h += `<button class="b" data-go="${peer.a === n.id ? peer.b : peer.a}">跳到对端</button>`;
+  h += `</div><p class="hint">按住 Shift 再点另一个设备，显示两点之间的通路。</p><div id="res"></div>`;
+  const nb = neighbors(n);
+  h += `<h4>相邻设备</h4><div class="path">${nb.length ? nb.map(m => `<a data-go="${m.id}">${esc(name(m))}</a>`).join("、") : "无"}</div>`;
+  if (S.im && S.closed.size) {
+    h += `<h4>关阀影响（已关 ${[...S.closed].map(id => esc(name(byId[id]))).join("、")}）</h4>`;
+    for (const r of S.im.per) { const lost = r.lost.map(id => byId[id]).filter(m => isDev(m) || isEnd(m));
+      h += `<div class="path"><b>${esc(name(r.src))}</b> 到不了 ${lost.length} 个：${lost.length ? lost.map(m => `<a data-go="${m.id}">${esc(name(m))}</a>`).join("、") : "没有"}</div>`; }
+    h += `<p class="hint">算法：没被关的阀都当作开着。某个来源原来到得了、现在到不了的设备算断开。</p>`; }
+  else if (S.closed.size && !sources().length) h += `<p class="hint">还没有识别出来源，关阀影响算不了。先在「管头」里把来源标出来。</p>`;
+  h += `<h4>修正</h4><div class="kv"><span>位号</span><input class="f" id="fxTag" value="${esc(n.tag || "")}">
+    <span>类别</span><select class="f" id="fxCls">${["", "valve", "check_valve", "pump", "sensor", "filter", "heater", "tank"].map(c => `<option value="${c}" ${String(n.cls || "") === c ? "selected" : ""}>${c ? clsName(c) : "（不改）"}</option>`).join("")}</select>
+    <span>角色</span><select class="f" id="fxRole">${[["", "（不改）"], ["source", "来源"], ["sink", "去向"]].map(r => `<option value="${r[0]}">${r[1]}</option>`).join("")}</select></div>
+    <div class="btns"><button class="b" data-act="fix">记下这条修正</button><button class="b" data-act="export">导出修正文件 (${S.fixes.length})</button></div>
+    <p class="hint">导出的文件放到图纸旁边，改名为「图纸名.fix.json」，下次分析自动套用。</p>`;
+  box.innerHTML = h; bindGo();
+  box.querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", () => act(b.dataset.act, n)));
+}
+function neighbors(n) {
+  const seen = new Set([n.id]), st = (adj[n.id] || []).map(x => x.o), out = [];
+  while (st.length) { const k = st.pop(); if (seen.has(k)) continue; seen.add(k); const m = byId[k];
+    if (m.type === "junction" || m.type === "label" || m.role === "offpage") (adj[k] || []).forEach(x => st.push(x.o)); else out.push(m); }
+  return out.sort((a, b) => name(a).localeCompare(name(b)));
+}
+function act(a, n) {
+  if (a === "src" || a === "snk") {
+    const kind = a === "src" ? "source" : "sink", color = a === "src" ? "#1565c0" : "#ef6c00";
+    const rs = trace(n, kind);
+    S.hl = S.hl.filter(h => h.keep).concat(rs.map(r => ({edges: r.edges, color})));
+    $("res").innerHTML = `<h4>${a === "src" ? "通往来源" : "通往去向"}（${rs.length} 条通路）</h4>` + (rs.length ? rs.map(r => `<div class="path">${seq(kind === "source" ? r.nodes.slice().reverse() : r.nodes)}</div>`).join("") + `<p class="hint">每个${kind === "source" ? "来源" : "去向"}最多列 4 条，按经过的设备从少到多排。图上不分流向，凡是管线连得通的都算。</p>`
+      : `<p class="hint">${(kind === "source" ? sources() : sinks()).length ? "到不了任何一个" + (kind === "source" ? "来源" : "去向") + (S.closed.size ? "（有阀被关闭）" : "") : "图上还没有识别出" + (kind === "source" ? "来源" : "去向") + "。"}</p>`);
+    bindGo(); drawHL();
+  } else if (a === "close") { S.closed.has(n.id) ? S.closed.delete(n.id) : S.closed.add(n.id); refreshImpact(); renderList(); }
+  else if (a === "fix") {
+    const fx = {at: [n.page + 1, n.x, n.y]}; const t = $("fxTag").value.trim(), c = $("fxCls").value, r = $("fxRole").value;
+    if (t && t !== (n.tag || "")) { fx.tag = t; n.tag = t; } if (c) { fx.cls = c; n.cls = c; } if (r) { fx.role = r; n.role = r; }
+    if (Object.keys(fx).length > 1) { S.fixes.push(fx); n.fixed = true; refreshImpact(); renderList(); }
+  } else if (a === "export") {
+    const blob = new Blob([JSON.stringify(S.fixes, null, 1)], {type: "application/json"}); const u = URL.createObjectURL(blob);
+    const l = document.createElement("a"); l.href = u; l.download = D.file.replace(/\.pdf$/i, "") + ".fix.json"; l.click(); URL.revokeObjectURL(u);
+  }
+}
+function bindGo() { document.querySelectorAll("#detail [data-go]").forEach(a => a.addEventListener("click", () => { go(a.dataset.go); select(a.dataset.go); })); }
+function intro() {
+  const devs = D.nodes.filter(isDev);
+  return `<h3>怎么用</h3><p>点图上的设备，或在左边列表里点一行。</p>
+  <p><b>追踪</b>：选中设备后点「追到来源」「追到去向」。<br><b>两点之间</b>：选中一个，按住 Shift 点另一个。<br><b>关阀影响</b>：选中阀后点「关闭这个阀」，断开的部分变红。<br><b>检查识别</b>：勾上左上角「显示识别结果」。</p>
+  <h4>这份图</h4><div class="kv"><span>设备</span><span>${devs.length}（有位号 ${devs.filter(n => n.tag).length}）</span>
+  <span>来源</span><span>${sources().length}</span><span>去向</span><span>${sinks().length}</span><span>待确认</span><span>${D.issues.length}</span>
+  <span>文字</span><span>${D.pages.map(p => ({pdf: "直接读取", glyph: "按字形识别", none: "无"}[p.text_source])).filter((v, i, a) => a.indexOf(v) === i).join("、")}${D.fonts.length ? "（" + D.fonts.join(", ") + "）" : ""}</span></div>`;
+}
+
+// ---------- 左侧列表
+const TABS = [["dev", "设备"], ["end", "管头"], ["iss", "待确认"], ["tab", "对表"]];
+function renderTabs() { $("tabs").innerHTML = TABS.map(t => `<button data-t="${t[0]}" class="${S.tab === t[0] ? "on" : ""}">${t[1]}${t[0] === "iss" ? " " + D.issues.length : ""}</button>`).join("");
+  $("tabs").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { S.tab = b.dataset.t; renderTabs(); renderList(); })); }
+function renderList() {
+  const q = $("q").value.trim().toLowerCase(), box = $("list"); let h = "";
+  const hit = s => !q || String(s || "").toLowerCase().includes(q);
+  if (S.tab === "dev") {
+    const ds = D.nodes.filter(isDev).filter(n => hit(n.tag) || hit(clsName(n.cls)) || hit((n.labels || []).join(" ")))
+      .sort((a, b) => (!a.tag - !b.tag) || name(a).localeCompare(name(b), undefined, {numeric: true}));
+    h = ds.map(n => `<div class="row ${S.sel === n.id ? "sel" : ""}" data-id="${n.id}"><span class="t">${esc(name(n))}</span><span class="s">${esc(clsName(n.cls))} · 第 ${n.page + 1} 页</span>${S.closed.has(n.id) ? '<span class="badge cls">关</span>' : ""}${D.diff && n.tag && D.diff.only_drawing.includes(n.tag) ? '<span class="badge warn">表外</span>' : ""}</div>`).join("");
+  } else if (S.tab === "end") {
+    const es = D.nodes.filter(isEnd).filter(n => hit(n.label) || hit(n.role));
+    const b = n => n.role === "source" ? '<span class="badge src">来源</span>' : n.role === "sink" ? '<span class="badge snk">去向</span>' : n.role === "offpage" ? `<span class="badge off">跨页 ${esc(n.code || "")}</span>` : '<span class="badge warn">未确定</span>';
+    h = es.map(n => `<div class="row ${S.sel === n.id ? "sel" : ""}" data-id="${n.id}"><span class="s" style="color:#1c2430">${esc(n.label || "无名")}</span><span class="hint">p${n.page + 1}</span>${b(n)}</div>`).join("");
+  } else if (S.tab === "iss") {
+    h = D.issues.filter(i => hit(i.msg)).map((i, k) => `<div class="row" data-iss="${k}"><span class="s" style="white-space:normal;color:#1c2430">${esc(i.msg)}</span><span class="hint">p${i.page + 1}</span></div>`).join("") || '<div class="sec">没有待确认的项</div>';
+  } else {
+    if (!D.diff) h = '<div class="sec">没有提供对象表（运行时加 --table）</div>';
+    else { const sec = (t, a) => `<div class="sec">${t}（${a.length}）</div>` + a.filter(hit).map(x => `<div class="row" data-tag="${esc(x)}"><span class="t">${esc(x)}</span></div>`).join("");
+      h = sec("图上有、表里没有", D.diff.only_drawing) + sec("表里有、图上没有", D.diff.only_table) + sec("表里重复", D.diff.dup_table) + sec("图上重复", D.diff.dup_drawing); }
+  }
+  box.innerHTML = h;
+  box.querySelectorAll("[data-id]").forEach(r => r.addEventListener("click", () => { go(r.dataset.id); select(r.dataset.id); }));
+  box.querySelectorAll("[data-iss]").forEach(r => r.addEventListener("click", () => { const i = D.issues[r.dataset.iss];
+    if (i.node) { go(i.node); select(i.node); } else { const pi = D.pages.findIndex(p => p.index === i.page); if (pi !== S.pg) { S.pg = pi; $("page").value = pi; S.vb = null; drawPage(); }
+      center({x: (i.bbox[0] + i.bbox[2]) / 2, y: (i.bbox[1] + i.bbox[3]) / 2}); } }));
+  box.querySelectorAll("[data-tag]").forEach(r => r.addEventListener("click", () => { const n = D.nodes.find(m => m.tag === r.dataset.tag); if (n) { go(n.id); select(n.id); } }));
+}
+
+// ---------- 启动
+$("fname").textContent = D.file;
+$("sum").textContent = `${D.pages.length} 页 · ${D.nodes.filter(isDev).length} 个设备`;
+$("page").innerHTML = D.pages.map((p, i) => `<option value="${i}">${p.index + 1}</option>`).join("");
+$("page").addEventListener("change", ev => { S.pg = +ev.target.value; S.vb = null; drawPage(); });
+$("q").addEventListener("input", renderList);
+$("insp").addEventListener("change", applyClasses); $("showtx").addEventListener("change", () => { if ($("showtx").checked) $("insp").checked = true; applyClasses(); });
+$("fit").addEventListener("click", fit);
+$("clear").addEventListener("click", () => { S.hl = S.hl.filter(h => h.keep); S.boxes = S.boxes.filter(b => b.keep); S.sel = null; S.start = null; renderDetail(); renderList(); drawHL(); });
+svg.addEventListener("click", () => {});
+renderTabs(); renderList(); drawPage(); renderDetail();
+window.PID = {S, D, select, act, go, byId, trace, impact};
+</script>
+</body>
+</html>
