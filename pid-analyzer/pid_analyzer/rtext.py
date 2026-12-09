@@ -121,7 +121,8 @@ def read_strings(strings, font, u, min_score=0.72):
         ws = []
         for w in words:
             bb = [min(b.bbox[0] for b, _, _ in w), min(b.bbox[1] for b, _, _ in w), max(b.bbox[2] for b, _, _ in w), max(b.bbox[3] for b, _, _ in w)]
-            ws.append({"text": "".join(ch for _, ch, _ in w), "bbox": bb, "conf": float(np.mean([sc for _, _, sc in w]))})
+            ws.append({"text": "".join(ch for _, ch, _ in w), "bbox": bb, "conf": float(np.mean([sc for _, _, sc in w])),
+                       "chars": [(ch, list(b.bbox)) for b, ch, _ in w]})
         bb = [min(w["bbox"][0] for w in ws), min(w["bbox"][1] for w in ws), max(w["bbox"][2] for w in ws), max(w["bbox"][3] for w in ws)]
         out.append({"text": " ".join(w["text"] for w in ws), "bbox": bb, "o": o, "conf": float(np.mean([w["conf"] for w in ws])), "words": ws})
     return out

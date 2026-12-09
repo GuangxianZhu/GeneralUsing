@@ -51,6 +51,29 @@ def cls_of(tag, cfg):
     return best[1] if best else None
 
 
+def _split_glued(w, cfg):
+    """两个位号首尾排在一条线上、中间空隙小，会被读成一个词：能拆成两个都像位号的就拆开。"""
+    t, chars = w["text"], w.get("chars")
+    if is_tag(fix_tag(t, cfg), cfg) or len(t) < 8 or not chars or len(chars) != len(t):
+        return [w]
+    best = None
+    for i in range(4, len(t) - 3):
+        a, b = t[:i], t[i:]
+        if not (b[0].isalpha() and b[1].isalpha()):
+            continue
+        if is_tag(fix_tag(a, cfg), cfg) and is_tag(fix_tag(b, cfg), cfg):
+            score = (a[-1].isdigit() + b[-1].isdigit(), -abs(len(a) - len(b)))
+            if best is None or score > best[0]:
+                best = (score, i)
+    if best is None:
+        return [w]
+    out = []
+    for part in (chars[:best[1]], chars[best[1]:]):
+        bb = [min(c[1][0] for c in part), min(c[1][1] for c in part), max(c[1][2] for c in part), max(c[1][3] for c in part)]
+        out.append({"text": "".join(c[0] for c in part), "bbox": bb, "conf": w["conf"], "chars": part})
+    return out
+
+
 def _arrow_role(lab, ink, gid, bbox, labs, u):
     """带字的圆圈旁边连着一个三角箭头：箭头尖朝外 = 从这里流出来（来源），尖朝着圆圈 = 流进去（去向）。"""
     x0, y0, x1, y1 = (int(v) for v in bbox)
@@ -114,6 +137,10 @@ def recognize_page_image(page, index, cfg, font, zoom=None):
                 grid.setdefault((gx, gy), []).append(i)
     words = []
     for ti, t in enumerate(texts):
+        split = []
+        for w in t["words"]:
+            split += _split_glued(w, cfg)
+        t["words"] = split
         for wi, w in enumerate(t["words"]):
             w["fixed"] = fix_tag(w["text"], cfg)
             words.append((ti, wi, w))
@@ -163,7 +190,7 @@ def recognize_page_image(page, index, cfg, font, zoom=None):
             d["cls"] = d["cls"] or "tank"
     # 虚线框 → 区域
     pd_like = SimpleNamespace(index=index)
-    rcfg = dict(cfg, dash_gap_u=3.5)
+    rcfg = dict(cfg, dash_gap_u=12.0, region_bridge_u=60.0, region_comb=True)   # 图片里的虚线常常认不全，围框时放宽
     regions = build_regions(pd_like, res["dash_runs"], u, res["tol"], rcfg, pfx)
     lines = [SimpleNamespace(text=t["text"], bbox=t["bbox"]) for t in texts]
     name_regions(regions, lines, lambda li: not any((li, k) in used for k in range(len(texts[li]["words"]))), u, lambda t: is_tag(t, cfg))

@@ -152,10 +152,20 @@ def find_dashes(segs, ink, u, tol):
     runs = []
     perp = {"h": sorted((s.c, s.lo, s.hi) for s in segs if s.o == "v"), "v": sorted((s.c, s.lo, s.hi) for s in segs if s.o == "h")}
 
+    pending = []
+
+    def accept(run):
+        for x in run:
+            x.dash = True
+        runs.append((run[0].o, float(np.mean([x.c for x in run])), run[0].lo, run[-1].hi, run[0].t))
+
     def close_run(run, clean):
         n = len(run)
-        if n < 3 or sum(clean) < 2 or sum(clean) < 0.5 * len(clean):
+        if n < 3:
+            if n == 2 and clean and max(x.length for x in run) <= 16 * u:
+                pending.append(list(run))
             return
+        weak = sum(clean) < 2 or sum(clean) < 0.5 * len(clean)
         ls = sorted(x.length for x in run[1:-1]) or sorted(x.length for x in run)
         cl = []
         for v in ls:
@@ -166,9 +176,10 @@ def find_dashes(segs, ink, u, tol):
         cl.sort(key=lambda c: -c[1])
         if sum(c[1] for c in cl[:2]) < 0.7 * len(ls):
             return
-        for x in run:
-            x.dash = True
-        runs.append((run[0].o, float(np.mean([x.c for x in run])), run[0].lo, run[-1].hi, run[0].t))
+        if weak:
+            pending.append(list(run))                      # 缺口里几乎都有线穿过：先放着，看能不能接到确认的虚线上
+            return
+        accept(run)
 
     for o in ("h", "v"):
         pc = [p[0] for p in perp[o]]
@@ -193,6 +204,33 @@ def find_dashes(segs, ink, u, tol):
                     run.append(s)
                     clean.append(ok)
             close_run(run, clean)
+    snap = 4.5 * u
+
+    def tips(o, c, lo, hi):
+        return [(lo, c), (hi, c)] if o == "h" else [(c, lo), (c, hi)]
+
+    changed = True
+    while changed and pending:
+        changed = False
+        known = [(o, c, lo, hi, tips(o, c, lo, hi)) for (o, c, lo, hi, _) in runs]
+        rest = []
+        for run in pending:
+            o, c, lo, hi = run[0].o, float(np.mean([x.c for x in run])), run[0].lo, run[-1].hi
+            hits = 0
+            for p in tips(o, c, lo, hi):
+                for (o2, c2, lo2, hi2, tp) in known:
+                    if o2 != o and any(abs(p[0] - q[0]) <= snap and abs(p[1] - q[1]) <= snap for q in tp):
+                        hits += 1
+                        break
+                    if o2 == o and abs(c2 - c) <= tol and (0 <= lo - hi2 <= 14 * u or 0 <= lo2 - hi <= 14 * u):
+                        hits += 1
+                        break
+            if hits >= (1 if len(run) >= 3 else 2):
+                accept(run)
+                changed = True
+            else:
+                rest.append(run)
+        pending = rest
     return runs
 
 
@@ -362,6 +400,34 @@ def find_markers(ink, u, t):
     return out
 
 
+class Underlines:
+    """紧贴在一串字下面、和这串字差不多长的线，是下划线或引出线。只有一头悬空的才按这个去掉——
+    两头都接着东西的短管旁边也常常贴着位号，不能删。"""
+
+    def __init__(self, strings, u):
+        import bisect
+        self.bisect = bisect
+        self.u = u
+        self.rows = {"h": [], "v": []}
+        for o, bl in strings:
+            if len(bl) < 3:
+                continue
+            x0, y0 = min(b.bbox[0] for b in bl), min(b.bbox[1] for b in bl)
+            x1, y1 = max(b.bbox[2] for b in bl), max(b.bbox[3] for b in bl)
+            self.rows[o].append((y1, x0, x1) if o == "h" else (x1, y0, y1))   # 竖排（逆时针转 90°）的“下沿”在右边
+        for o in self.rows:
+            self.rows[o].sort()
+        self.keys = {o: [r[0] for r in self.rows[o]] for o in self.rows}
+
+    def hit(self, o, c, lo, hi):
+        u = self.u
+        i0, i1 = self.bisect.bisect_left(self.keys[o], c - 0.75 * u), self.bisect.bisect_right(self.keys[o], c - 1)
+        for (base, a0, a1) in self.rows[o][i0:i1]:
+            if lo >= a0 - 1.2 * u and hi <= a1 + 1.2 * u and hi - lo >= 0.6 * (a1 - a0):
+                return True
+        return False
+
+
 def classify_group(mask, w, h, area, u, t=2.0):
     big, small = max(w, h), min(w, h)
     if big < 0.35 * u or area < 6:
@@ -430,6 +496,43 @@ def analyze(gray, cfg=None, font=None):
             else:
                 kept.append((o, bl))
         strings = kept
+    under = Underlines(strings, u)
+    # 特别粗的线：连在一起的算一个大件（槽体之类），贯穿整页的是图框
+    thick = [s for s in pipes0 if s.frame]
+    elab = np.zeros((H, W), np.int32)
+    equip = {}
+    if thick:
+        par = list(range(len(thick)))
+
+        def find(i):
+            while par[i] != i:
+                par[i] = par[par[i]]
+                i = par[i]
+            return i
+
+        def box(s):
+            return (s.lo - 2, s.c - s.t / 2 - 2, s.hi + 2, s.c + s.t / 2 + 2) if s.o == "h" else (s.c - s.t / 2 - 2, s.lo - 2, s.c + s.t / 2 + 2, s.hi + 2)
+
+        bx = [box(s) for s in thick]
+        order = sorted(range(len(thick)), key=lambda i: bx[i][0])
+        for a_i, i in enumerate(order):
+            for j in order[a_i + 1:]:
+                if bx[j][0] > bx[i][2]:
+                    break
+                if bx[j][1] <= bx[i][3] and bx[i][1] <= bx[j][3]:
+                    par[find(i)] = find(j)
+        comps = {}
+        for i in range(len(thick)):
+            comps.setdefault(find(i), []).append(i)
+        for k, ids in enumerate(comps.values(), 1):
+            x0 = min(bx[i][0] for i in ids); y0 = min(bx[i][1] for i in ids)
+            x1 = max(bx[i][2] for i in ids); y1 = max(bx[i][3] for i in ids)
+            if x1 - x0 >= 0.7 * W or y1 - y0 >= 0.7 * H or len(ids) < 2:
+                continue
+            equip[k] = (int(x0), int(y0), int(x1), int(y1))
+            for i in ids:
+                b = bx[i]
+                elab[max(int(b[1]), 0):int(b[3]) + 1, max(int(b[0]), 0):int(b[2]) + 1] = k
     sym = rest.copy()
     for b in blobs:
         if b.i in owner:
@@ -545,10 +648,12 @@ def analyze(gray, cfg=None, font=None):
                 ends["lo"] = g
             if at_hi:
                 ends["hi"] = g
-        if ends["lo"] is None:
-            att[id(p)].append((p.lo, p.lo, vertex(p.pt(p.lo))))
-        if ends["hi"] is None:
-            att[id(p)].append((p.hi, p.hi, vertex(p.pt(p.hi))))
+        for key, t_end in (("lo", p.lo), ("hi", p.hi)):
+            if ends[key] is not None:
+                continue
+            x, y = (int(round(v)) for v in p.pt(t_end))
+            e = int(elab[max(y - reach, 0):y + reach + 1, max(x - reach, 0):x + reach + 1].max()) if equip else 0
+            att[id(p)].append((t_end, t_end, ("e", e) if e else vertex(p.pt(t_end))))
     # 管和管：拐角、T 接、带连接点的交叉
     import bisect
     vs = sorted((p for p in pipes if p.o == "v"), key=lambda p: p.c)
@@ -612,7 +717,7 @@ def analyze(gray, cfg=None, font=None):
                 if o2 not in seen_n:
                     seen_n.add(o2)
                     stack.append(o2)
-        solid = any(nd[0] == "m" or (nd[0] == "g" and groups[nd[1]]["kind"] == "sym") for nd in comp)
+        solid = any(nd[0] in ("m", "e") or (nd[0] == "g" and groups[nd[1]]["kind"] == "sym") for nd in comp)
         total = sum(abs(raw[k][2][0][0] - raw[k][2][1][0]) + abs(raw[k][2][0][1] - raw[k][2][1][1]) for k in ks)
         if not solid and total < 10 * u:
             for nd in comp:
@@ -623,15 +728,15 @@ def analyze(gray, cfg=None, font=None):
             groups[g]["ports"] = len({k for (_, k) in adj[(kind, g)]})
 
     def is_dev(nd):
-        return nd[0] == "g" and groups[nd[1]]["kind"] == "sym"
+        return nd[0] == "e" or (nd[0] == "g" and groups[nd[1]]["kind"] == "sym")
 
     keep = {nd for nd in adj if is_dev(nd) or len(adj[nd]) != 2}
     nodes, name = [], {}
     for nd in sorted(keep, key=str):
         if is_dev(nd):
-            g = groups[nd[1]]
-            x0, y0, x1, y1 = g["bbox"]
-            d = {"type": "device", "bbox": [x0, y0, x1, y1], "x": (x0 + x1) / 2, "y": (y0 + y1) / 2, "ports": len(adj[nd]), "gid": nd[1]}
+            x0, y0, x1, y1 = equip[nd[1]] if nd[0] == "e" else groups[nd[1]]["bbox"]
+            d = {"type": "device", "bbox": [x0, y0, x1, y1], "x": (x0 + x1) / 2, "y": (y0 + y1) / 2, "ports": len(adj[nd]),
+                 "gid": None if nd[0] == "e" else nd[1], "thick": nd[0] == "e"}
         else:
             if nd[0] == "m":
                 x, y = markers[nd[1] - 1][:2]
@@ -665,6 +770,50 @@ def analyze(gray, cfg=None, font=None):
                 cur, prev = o2, k2
             if cur in keep:
                 edges.append({"id": f"e{len(edges)}", "a": name[nd], "b": name[cur], "points": [[round(x, 1), round(y, 1)] for x, y in path]})
+    byid = {d["id"]: d for d in nodes}
+    inc = {}
+    for e in edges:
+        inc.setdefault(e["a"], []).append(e)
+        inc.setdefault(e["b"], []).append(e)
+    n_cap, dead_n, dead_e = 0, set(), set()
+    for d in nodes:
+        if d["type"] != "junction" or d.get("mark") or len(inc.get(d["id"], [])) != 3:
+            continue
+        arms = []
+        for e in inc[d["id"]]:
+            o = byid[e["b"] if e["a"] == d["id"] else e["a"]]
+            ln = abs(e["points"][0][0] - e["points"][-1][0]) + abs(e["points"][0][1] - e["points"][-1][1])
+            if o["type"] == "open" and len(e["points"]) == 2 and ln <= 2.5 * u:
+                arms.append((e, o))
+        if len(arms) == 2 and (abs(arms[0][1]["x"] - arms[1][1]["x"]) <= tol or abs(arms[0][1]["y"] - arms[1][1]["y"]) <= tol):
+            for e, o in arms:
+                dead_e.add(e["id"])
+                dead_n.add(o["id"])
+            d["type"], d["cap"], d["ports"] = "open", True, 1
+            n_cap += 1
+    n_under = 0
+    for e in edges:                                            # 字下面的下划线 / 引出线：一头悬空的才去掉
+        if e["id"] in dead_e or len(e["points"]) != 2:
+            continue
+        a, b = byid[e["a"]], byid[e["b"]]
+        if (a["type"] == "open") == (b["type"] == "open"):
+            continue
+        (xa, ya), (xb, yb) = e["points"]
+        o = "h" if abs(ya - yb) <= abs(xa - xb) else "v"
+        c, lo, hi = (ya, min(xa, xb), max(xa, xb)) if o == "h" else (xa, min(ya, yb), max(ya, yb))
+        if under.hit(o, c, lo, hi):
+            dead_e.add(e["id"])
+            dead_n.add(a["id"] if a["type"] == "open" else b["id"])
+            n_under += 1
+    nodes = [d for d in nodes if d["id"] not in dead_n]
+    edges = [e for e in edges if e["id"] not in dead_e]
+    left = {}
+    for e in edges:
+        left[e["a"]] = left.get(e["a"], 0) + 1
+        left[e["b"]] = left.get(e["b"], 0) + 1
+    for d in nodes:
+        if d["type"] == "device":
+            d["ports"] = left.get(d["id"], 0)
     res = {"u": u, "tol": tol, "ink": ink, "pipes": pipes, "groups": groups, "lab": lab, "nodes": nodes, "edges": edges, "markers": markers,
            "strings": strings, "dash_runs": dash_runs, "arrows": arrows, "blobs": blobs,
            "stats": {"segs": len(segs), "pipes": len(pipes), "dash_segs": sum(s.dash for s in segs), "dash_runs": len(dash_runs),
@@ -672,5 +821,6 @@ def analyze(gray, cfg=None, font=None):
                      "strings": len(strings), "glyphs": len(owner),
                      "markers": len(markers), "groups": {k: sum(1 for g in groups.values() if g["kind"] == k) for k in ("stub", "arrow", "sym", "bigframe", "merged", "noise")}, "units": sum(1 for g in groups.values() if g.get("unit")),
                      "devices": sum(1 for d in nodes if d["type"] == "device"), "junctions": sum(1 for d in nodes if d["type"] == "junction"),
-                     "open": sum(1 for d in nodes if d["type"] == "open"), "edges": len(edges), "dropped_bits": dropped}}
+                     "open": sum(1 for d in nodes if d["type"] == "open"), "edges": len(edges), "dropped_bits": dropped,
+                     "underlines": n_under, "caps": n_cap, "thick_parts": len(equip)}}
     return res

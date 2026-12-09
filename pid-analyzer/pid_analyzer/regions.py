@@ -191,7 +191,7 @@ def build_regions(pd, runs, u, tol, cfg, prefix):
             grp.sort(key=lambda t: t[1])
             cur = None
             for (_, lo, hi) in grp:
-                if cur and lo <= cur[2] + snap:
+                if cur and lo <= cur[2] + max(snap, cfg.get("region_bridge_u", 0) * u):
                     cur[2] = max(cur[2], hi)
                 else:
                     cur = [c, lo, hi]
@@ -201,16 +201,29 @@ def build_regions(pd, runs, u, tol, cfg, prefix):
     H, V = merge(H), merge(V)
     H0, V0 = [list(r) for r in H], [list(r) for r in V]
     # 拐角处两条虚线不一定正好碰上，把端点吸到垂直的那条上
-    for A, B0 in ((H, V0), (V, H0)):
+    hang = {}                                          # (脊线方向, 脊线序号, 朝哪边) -> [(齿的位置 c, 齿的自由端坐标)]
+    for A, B0, spine in ((H, V0, "v"), (V, H0, "h")):
         for r in A:
+            hit = {}
             for k in (1, 2):
                 best = None
-                for (c2, lo2, hi2) in B0:
+                for bi, (c2, lo2, hi2) in enumerate(B0):
                     d = abs(c2 - r[k])
                     if d <= snap and lo2 - snap <= r[0] <= hi2 + snap and (best is None or d < best[0]):
-                        best = (d, c2)
+                        best = (d, c2, bi)
                 if best:
                     r[k] = best[1]
+                    hit[k] = best[2]
+            if len(hit) == 1:                              # 一头接在别的虚线上、另一头悬空：像梳子的一根齿
+                k = next(iter(hit))
+                hang.setdefault((spine, hit[k], k), []).append((r[0], r[3 - k]))
+    # 梳子形（一条长虚线上垂下几条平行的短虚线、底下不封口）：相邻两根齿之间按较短的那根封口
+    if cfg.get("region_comb", False):
+        for (spine, bi, k), teeth in hang.items():
+            teeth.sort()
+            for (c1, e1), (c2, e2) in zip(teeth, teeth[1:]):
+                e = max(e1, e2) if k == 2 else min(e1, e2)     # k=1：齿的起点接在脊线上，自由端是 hi，取较小的
+                (H if spine == "h" else V).append([e, c1, c2])
     xs = sorted({-1e9, 1e9} | {r[0] for r in V} | {r[k] for r in H for k in (1, 2)})
     ys = sorted({-1e9, 1e9} | {r[0] for r in H} | {r[k] for r in V for k in (1, 2)})
 
