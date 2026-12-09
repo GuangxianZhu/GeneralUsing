@@ -661,9 +661,11 @@ def classify_group(mask, w, h, area, u, t=2.0):
     ha = cv2.contourArea(hull) / max(1.0, (w - 1) * (h - 1))
     if big <= 1.9 * u and small >= 0.7 * big and 0.66 <= ha <= 0.9 and small >= 0.4 * u:
         return "dot"
-    if 0.7 * u <= big <= 2.8 * u and small >= 0.45 * big and 0.38 <= ha <= 0.7 and len(hull) >= 3:
+    if 0.7 * u <= big <= 2.8 * u and small >= 0.45 * big and 0.38 <= ha <= 0.72 and len(hull) >= 3:
         _, tri = cv2.minEnclosingTriangle(hull.astype(np.float32))
-        if tri is not None and cv2.contourArea(tri) <= 1.25 * max(cv2.contourArea(hull), 1.0):
+        # 外形稍胖一点的三角只有涂实的才算箭头：空心的三角外形是单向阀、流量计这类设备
+        if tri is not None and cv2.contourArea(tri) <= 1.25 * max(cv2.contourArea(hull), 1.0) \
+                and (ha <= 0.64 or area >= 0.8 * cv2.contourArea(hull)):
             return "arrow"
     # 箭头尖上还带着一小截管（管在箭头处被切断后剩下的）：把细的那几行、几列去掉再看是不是三角
     m8 = mask.astype(np.uint8)
@@ -678,7 +680,8 @@ def classify_group(mask, w, h, area, u, t=2.0):
             cb, cs = max(ch_, cw_), min(ch_, cw_)
             hull2 = cv2.convexHull(cv2.findNonZero(core))
             ha2 = cv2.contourArea(hull2) / max(1.0, (cw_ - 1) * (ch_ - 1))
-            if 0.7 * u <= cb <= 2.8 * u and cs >= 0.45 * cb and 0.38 <= ha2 <= 0.7 and len(hull2) >= 3 and core.sum() >= 0.6 * area:
+            if 0.7 * u <= cb <= 2.8 * u and cs >= 0.45 * cb and 0.38 <= ha2 <= 0.72 and len(hull2) >= 3 and core.sum() >= 0.6 * area \
+                    and core.sum() >= 0.8 * cv2.contourArea(hull2):
                 _, tri = cv2.minEnclosingTriangle(hull2.astype(np.float32))
                 if tri is not None and cv2.contourArea(tri) <= 1.25 * max(cv2.contourArea(hull2), 1.0):
                     return "arrow"
