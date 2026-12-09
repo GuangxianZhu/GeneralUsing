@@ -266,6 +266,38 @@ def recognize_page_image(page, index, cfg, font, zoom=None):
             d["type"] = "equipment"
             d["cls"] = d["cls"] or "tank"
     nodes[:] = [d for d in nodes if not d.pop("_drop", False)]
+    # 阀头上的执行机构、手柄：一个没字没位号、只连着旁边那个设备的小符号，或者设备上伸出去的一小截悬空线——并进那个设备
+    byid = {d["id"]: d for d in nodes}
+    inc = {}
+    for e in edges:
+        inc.setdefault(e["a"], []).append(e)
+        inc.setdefault(e["b"], []).append(e)
+    gone_n, gone_e = set(), set()
+    for d in nodes:
+        if d["id"] in gone_n or len(inc.get(d["id"], [])) != 1:
+            continue
+        if d["type"] == "device" and (d.get("tag") or d.get("labels")):
+            continue
+        if d["type"] not in ("device", "open"):
+            continue
+        e = inc[d["id"]][0]
+        o = byid.get(e["b"] if e["a"] == d["id"] else e["a"])
+        if o is None or o is d or o["type"] != "device" or o["id"] in gone_n:
+            continue
+        ob = o["bbox"]
+        osize = max(ob[2] - ob[0], ob[3] - ob[1])
+        plen = sum(abs(q[0] - p_[0]) + abs(q[1] - p_[1]) for p_, q in zip(e["points"], e["points"][1:]))
+        db = d["bbox"]
+        if plen > 0.9 * osize or max(db[2] - db[0], db[3] - db[1]) > 1.2 * osize:
+            continue
+        gone_n.add(d["id"])
+        gone_e.add(e["id"])
+        o["ports"] = max(o["ports"] - 1, 0)
+        if d["type"] == "device":
+            o["bbox"] = [min(ob[0], db[0]), min(ob[1], db[1]), max(ob[2], db[2]), max(ob[3], db[3])]
+    if gone_n:
+        nodes[:] = [d for d in nodes if d["id"] not in gone_n]
+        edges[:] = [e for e in edges if e["id"] not in gone_e]
     # 虚线框 → 区域
     pd_like = SimpleNamespace(index=index)
     rcfg = dict(cfg, dash_gap_u=12.0, region_bridge_u=60.0, region_comb=True)   # 图片里的虚线常常认不全，围框时放宽

@@ -374,6 +374,42 @@ def symbol_strokes(ink, segs, u, hole_max_u=16.0):
     return out
 
 
+def find_tanks(pipes, u, tol, min_u=6.0):
+    """细线画的大方框、里面没有别的线穿过：是槽、罐这类大件，不是四根管。返回 [(上, 下, 左, 右)]。"""
+    m = 2 * tol
+    hs = sorted((s for s in pipes if s.o == "h" and s.length >= min_u * u), key=lambda s: s.lo)
+    vs = [s for s in pipes if s.o == "v" and s.length >= min_u * u]
+    out, used = [], set()
+    for i, top in enumerate(hs):
+        for bot in hs[i + 1:]:
+            if bot.lo - top.lo > m:
+                break
+            for a_, b_ in ((top, bot), (bot, top)):
+                if b_.c - a_.c < min_u * u or abs(a_.hi - b_.hi) > m or id(a_) in used or id(b_) in used:
+                    continue
+                left = [v for v in vs if abs(v.c - a_.lo) <= m and abs(v.lo - a_.c) <= m and abs(v.hi - b_.c) <= m]
+                right = [v for v in vs if abs(v.c - a_.hi) <= m and abs(v.lo - a_.c) <= m and abs(v.hi - b_.c) <= m]
+                if not left or not right:
+                    continue
+                rect = (a_, b_, left[0], right[0])
+                ids = {id(q) for q in rect}
+                x0, x1, y0, y1 = left[0].c + m, right[0].c - m, a_.c + m, b_.c - m
+                inside = False
+                for q in pipes:
+                    if id(q) in ids:
+                        continue
+                    if q.o == "h" and y0 < q.c < y1 and min(q.hi, x1) - max(q.lo, x0) >= 0.5 * q.length:
+                        inside = True
+                    elif q.o == "v" and x0 < q.c < x1 and min(q.hi, y1) - max(q.lo, y0) >= 0.5 * q.length:
+                        inside = True
+                    if inside:
+                        break
+                if not inside:
+                    out.append(rect)
+                    used |= ids
+    return out
+
+
 def line_weight(segs, q=0.5):
     """线的粗细，按长度加权取分位数：长的管线说了算，符号的短笔画不搅局。"""
     ss = sorted(segs, key=lambda s: s.t)
@@ -786,6 +822,10 @@ def analyze(gray, cfg=None, font=None):
     tmed = line_weight(pipes0, 0.5)
     for s in pipes0:
         s.frame = s.t >= max(2.5 * tmed, tmed + 3)             # 特别粗的线是图框
+    tanks = find_tanks([s for s in pipes0 if not s.frame], u, tol)
+    for rect in tanks:
+        for s in rect:
+            s.frame = True                                     # 和粗线画的槽体一样处理：四条边合成一个大件
     line_mask = paint(ink.shape, pipes0 + [s for s in segs if s.dash])
     kept, n_shadow = drop_shadows([s for s in pipes0 if not s.frame], u)
     pipes, n_break, n_hop = bridge(kept, ink, u, tol)
@@ -800,6 +840,25 @@ def analyze(gray, cfg=None, font=None):
     blobs, _ = find_blobs(ink, np.maximum(line_mask, frame_mask), u)
     edge_mask = np.maximum(frame_mask, paint(ink.shape, [s for s in segs if id(s) in boxed]))
     rest = ink & (1 - (line_mask & (1 - edge_mask)))           # 框边、符号的边被管线顶到的那几个像素留着，免得被切成两半
+    Hh, Ww = ink.shape
+    for s in pipes0:
+        if s.dash or s.t < 3:                                  # 两个像素以内的口子，后面给符号归块时自己会合上
+            continue
+        k = int(s.t) + 2
+        half = int(math.ceil(s.t / 2.0)) + 1
+        c = int(round(s.c))
+        for end, sgn in ((int(s.lo), 1), (int(s.hi), -1)):
+            a, b = (end, end + k) if sgn > 0 else (end - k + 1, end + 1)
+            if s.o == "v":
+                ya, yb, xa, xb = max(a, 0), min(b, Hh), max(c - half, 0), min(c + half + 1, Ww)
+                side1 = rest[ya:yb, max(xa - 2, 0):xa].any()
+                side2 = rest[ya:yb, xb:xb + 2].any()
+            else:
+                xa, xb, ya, yb = max(a, 0), min(b, Ww), max(c - half, 0), min(c + half + 1, Hh)
+                side1 = rest[max(ya - 2, 0):ya, xa:xb].any()
+                side2 = rest[yb:yb + 2, xa:xb].any()
+            if side1 and side2:
+                rest[ya:yb, xa:xb] = ink[ya:yb, xa:xb]
     owner, strings = pick_glyphs(blobs, u)
     if font is not None:                                       # 认不出字的短串多半是符号的碎片，放回符号里
         from .rtext import string_glyphs
@@ -1368,5 +1427,5 @@ def analyze(gray, cfg=None, font=None):
                      "markers": len(markers), "groups": {k: sum(1 for g in groups.values() if g["kind"] == k) for k in ("stub", "arrow", "sym", "bigframe", "merged", "noise")}, "units": sum(1 for g in groups.values() if g.get("unit")),
                      "devices": sum(1 for d in nodes if d["type"] == "device"), "junctions": sum(1 for d in nodes if d["type"] == "junction"),
                      "open": sum(1 for d in nodes if d["type"] == "open"), "edges": len(edges), "dropped_bits": dropped,
-                     "underlines": n_under, "caps": n_cap, "thick_parts": len(equip), "circle_rows": n_rows, "round": n_round, "shadow_pipes": n_shadow, "boundary_lines": n_bound, "opened_boxes": n_boxes, "handles": n_handle, "corner_breaks": n_corner, "symbol_strokes": len(strokes), "check_valves": n_check}}
+                     "underlines": n_under, "caps": n_cap, "thick_parts": len(equip), "circle_rows": n_rows, "round": n_round, "shadow_pipes": n_shadow, "boundary_lines": n_bound, "opened_boxes": n_boxes, "handles": n_handle, "corner_breaks": n_corner, "symbol_strokes": len(strokes), "check_valves": n_check, "tanks": len(tanks)}}
     return res
