@@ -12,7 +12,7 @@ from . import rtext as T
 from .regions import build_regions, name_regions
 
 # 位号里容易看错的字：开头两位一定是字母
-TO_LETTER = {"1": "I", "0": "O", "5": "S", "8": "B", "2": "Z", "6": "G"}
+TO_LETTER = {"1": "I", "0": "O", "5": "S", "8": "B", "2": "Z", "6": "G", "l": "I", "|": "I"}
 
 
 def page_zoom(page, want=None):
@@ -32,10 +32,22 @@ def page_gray(page, zoom):
     return np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width).copy()
 
 
+TO_DIGIT = {"O": "0", "Q": "0", "D": "0", "o": "0", "I": "1", "l": "1", "|": "1", "Z": "2", "S": "5", "G": "6", "B": "8"}
+
+
 def fix_tag(text, cfg):
     t = text
     head = "".join(TO_LETTER.get(ch, ch) for ch in t[:2])
-    return head + t[2:]
+    t = head + t[2:]
+    if is_tag(t, cfg):
+        return t
+    # 位号后半截该是数字的地方认成了长得像的字母（0/O/Q、1/I/l、5/S……）：换成数字后是个位号就采用
+    m = re.match(r"^([A-Za-z|]{1,4})(-?)(.+)$", t)
+    if m:
+        cand = "".join(TO_LETTER.get(ch, ch) for ch in m.group(1)).upper() + m.group(2) + "".join(TO_DIGIT.get(ch, ch) for ch in m.group(3))
+        if is_tag(cand, cfg):
+            return cand
+    return t
 
 
 def is_tag(text, cfg):
@@ -209,9 +221,8 @@ def recognize_page_image(page, index, cfg, font, zoom=None):
         if gap < 0:
             d["labels"].append(w["text"].strip("-.?'`") or w["text"])
             d["_lab"].append(w["bbox"])
+            d.setdefault("_labw", []).append((w["fixed"], round(w["conf"], 2)))
             used.add((ti, wi))
-            if d["tag"] is None and is_tag(w["fixed"], cfg):
-                d["tag"], d["tag_conf"] = w["fixed"], round(w["conf"], 2)
         elif (ti, wi) not in used and d["tag"] is None:
             d["tag"], d["tag_conf"] = w["fixed"], round(w["conf"], 2)
             used.add((ti, wi))
@@ -222,7 +233,27 @@ def recognize_page_image(page, index, cfg, font, zoom=None):
         gid, labs = d.pop("_gid"), d.pop("_lab")
         if d["tag"]:
             d["cls"] = cls_of(d["tag"], cfg)
+        labw = d.pop("_labw", [])
+        if labs:                                               # 符号里面的字：按从上到下、从左到右排好
+            order = sorted(range(len(labs)), key=lambda k: (round(labs[k][1] / (0.6 * u)), labs[k][0]))
+            d["labels"] = [d["labels"][k] for k in order]
+            labw = [labw[k] for k in order]
         coded = bool(d["labels"]) and all(code_re.match(l) for l in d["labels"])
+        inner = None
+        if not coded and 2 <= len(d["labels"]) <= 3:
+            # 圆圈、方框里分两行写的位号（上面字母、下面编号）
+            for joined in ("-".join(d["labels"]), "".join(d["labels"])):
+                if is_tag(fix_tag(joined, cfg), cfg):
+                    inner = (fix_tag(joined, cfg), 0.9)
+                    break
+        if inner is None:
+            inner = next(((f, c) for f, c in labw if is_tag(f, cfg)), None)
+        if inner is not None:                                  # 写在符号里面的位号比旁边的字优先
+            d["tag"], d["tag_conf"] = inner
+            d["cls"] = cls_of(d["tag"], cfg)
+        if d["ports"] == 0 and not d["tag"]:
+            d["_drop"] = True                                  # 没接管也没位号的零碎
+            continue
         if d["ports"] <= 1 and d["labels"] and (not d["tag"] or coded):
             d["type"] = "terminal"
             d["tag"] = None
@@ -234,6 +265,7 @@ def recognize_page_image(page, index, cfg, font, zoom=None):
         elif max(x1 - x0, y1 - y0) > big:
             d["type"] = "equipment"
             d["cls"] = d["cls"] or "tank"
+    nodes[:] = [d for d in nodes if not d.pop("_drop", False)]
     # 虚线框 → 区域
     pd_like = SimpleNamespace(index=index)
     rcfg = dict(cfg, dash_gap_u=12.0, region_bridge_u=60.0, region_comb=True)   # 图片里的虚线常常认不全，围框时放宽

@@ -132,8 +132,12 @@ def read_strings(strings, font, u, min_score=0.72):
 CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwxyz-/().#+%"
 FONT_CANDIDATES = [
     r"C:\Windows\Fonts\msmincho.ttc", r"C:\Windows\Fonts\msgothic.ttc", r"C:\Windows\Fonts\cour.ttf", r"C:\Windows\Fonts\courbd.ttf",
+    r"C:\Windows\Fonts\arial.ttf", r"C:\Windows\Fonts\arialbd.ttf", r"C:\Windows\Fonts\times.ttf", r"C:\Windows\Fonts\meiryo.ttc",
+    r"C:\Windows\Fonts\YuGothM.ttc", r"C:\Windows\Fonts\consola.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf", "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
 ]
 
 
@@ -229,19 +233,36 @@ def build_font(strings_per_page, u, base=None, thr=0.93, min_count=3):
     if not cells:
         return None, None
     ids, means, counts = cluster(cells, thr=thr)
-    keep = [k for k in range(len(means)) if counts[k] >= min_count]
-    refs = None
-    rows = []
-    for k in keep:
-        if base is not None:
-            ch, sc = base.read(means[k])
+    rows, extra = [], []
+    if base is not None:
+        for k in range(len(means)):
+            if counts[k] >= min_count:
+                ch, sc = base.read(means[k])
+                rows.append((ch, sc, counts[k], means[k]))
+    else:
+        refs = reference_cells(FONT_CANDIDATES, u)
+        if refs:
+            # 先看图上的字最像本机哪一种字体，只拿那一种来定名（混着几种字体比，I l 1 这类会互相串）
+            V = np.array([_vec(m) for m in means])
+            wgt = np.minimum(np.array(counts, float), 5.0)
+            fonts = sorted({f for _, _, f in refs})
+            score = {}
+            for f in fonts:
+                Rf = np.array([_vec(c) for _, c, ff in refs if ff == f])
+                score[f] = float((np.dot(V, Rf.T).max(axis=1) * wgt).sum() / wgt.sum())
+            best_f = max(score, key=score.get)
+            refs = [r for r in refs if r[2] == best_f]
+            build_font.picked = (best_f, round(score[best_f], 3))
+            for k in range(len(means)):
+                ch, sc = name_clusters([means[k]], [counts[k]], refs)[0][:2]
+                if counts[k] >= min_count or sc >= 0.86:       # 只出现一两次的字形，够像才收
+                    rows.append((ch, sc, counts[k], means[k]))
+            if score[best_f] >= 0.86:                          # 图上的字和这种字体基本一样：字体本身也当模板，图上没出现过的字也能认
+                extra = [(ch, c) for ch, c, _ in refs]
         else:
-            if refs is None:
-                refs = reference_cells(FONT_CANDIDATES, u)
-            ch, sc = name_clusters([means[k]], [counts[k]], refs)[0][:2] if refs else ("?", 0.0)
-        rows.append((ch, sc, counts[k], means[k]))
+            rows = [("?", 0.0, counts[k], means[k]) for k in range(len(means)) if counts[k] >= min_count]
     rows.sort(key=lambda r: (r[0], -r[2]))
-    items = [(ch, m) for ch, sc, n, m in rows]
+    items = [(ch, m) for ch, sc, n, m in rows] + extra
     data = {"size": [GW, GH], "sure": 0.9, "glyphs": [{"ch": ch, "sim": round(float(sc), 3), "n": int(n), "img": m.ravel().tolist()} for ch, sc, n, m in rows]}
     return Font(items), data
 

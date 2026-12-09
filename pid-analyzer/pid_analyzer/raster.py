@@ -316,6 +316,78 @@ def find_small_boxes(segs, ink, u, tol, max_u=8.0):
     return out
 
 
+def symbol_strokes(ink, segs, u, hole_max_u=16.0):
+    """哪些横竖线其实是符号的笔画，不是管。看的是线围出来的小“洞”（封闭的空白）：
+    - 洞的其余边界大半是斜线、弧线（阀的三角、带尖的接续符号）→ 贴着这个洞的横竖线是符号的边；
+    - 洞里装着字（带框的仪表、接续框、标注框）→ 围着它的线是框，不是管。
+    纯由横竖线围成的空洞这里不管（小方框、管线绕成的回路由别的规则分）。返回这些线的 id 集合。"""
+    H, W = ink.shape
+    seglab = np.zeros((H, W), np.int32)
+    for k, sg in enumerate(segs, 1):
+        ys, xs, m = sg.px
+        sub = seglab[ys, xs]
+        sub[m] = k
+    n, bl, st, _ = cv2.connectedComponentsWithStats((ink == 0).astype(np.uint8), connectivity=4)
+    k5 = np.ones((5, 5), np.uint8)
+    out = set()
+    for i in range(1, n):
+        x, y, w, h, a = (int(v) for v in st[i])
+        if x == 0 or y == 0 or x + w >= W or y + h >= H:
+            continue                                           # 通到图边上的是“外面”
+        if max(w, h) > hole_max_u * u or min(w, h) > 0.5 * hole_max_u * u or min(w, h) < 0.6 * u or a < 0.3 * u * u:
+            continue
+        X0, Y0, X1, Y1 = max(x - 3, 0), max(y - 3, 0), min(x + w + 3, W), min(y + h + 3, H)
+        hm = (bl[Y0:Y1, X0:X1] == i).astype(np.uint8)
+        ring = (cv2.dilate(hm, k5) > 0) & (ink[Y0:Y1, X0:X1] > 0)
+        sl = seglab[Y0:Y1, X0:X1]
+        ids = sl[ring]
+        if ids.size == 0:
+            continue
+        # 洞里有没有字：洞中间的“岛”（字的墨迹）
+        cnts, hier = cv2.findContours(hm, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
+        isl = [cv2.boundingRect(c) for c, hh in zip(cnts, hier[0]) if hh[3] >= 0] if hier is not None else []
+        isl = [b for b in isl if 0.3 * u <= max(b[2], b[3]) <= 1.8 * u]
+        holds_text = False
+        if len(isl) >= 2:
+            ix0 = min(b[0] for b in isl); iy0 = min(b[1] for b in isl)
+            ix1 = max(b[0] + b[2] for b in isl); iy1 = max(b[1] + b[3] for b in isl)
+            holds_text = (ix1 - ix0) * (iy1 - iy0) >= 0.25 * w * h
+        total = int(ids.size)
+        nonseg = int((ids == 0).sum())
+        # 符号自己围出来的洞是规整的凸形（三角、半圆）；管线和符号之间夹出来的空当形状不规则，方的留给小方框那条规则
+        ext = [c for c, hh in zip(cnts, hier[0]) if hh[3] < 0] if hier is not None else []
+        hull_a = cv2.contourArea(cv2.convexHull(max(ext, key=cv2.contourArea))) if ext else 0.0
+        shaped = hull_a > 0 and a >= 0.88 * hull_a and a <= 0.85 * w * h
+        ry, rx = np.nonzero(ring)
+        for k in np.unique(ids):
+            k = int(k)
+            if not k:
+                continue
+            sg = segs[k - 1]
+            sel = sl[ry, rx] == k
+            along = rx[sel] if sg.o == "h" else ry[sel]
+            if len(np.unique(along)) < 0.7 * sg.length:
+                continue                                       # 这条线比洞长得多：是路过的管
+            mine = int(sel.sum())
+            if holds_text or (shaped and nonseg >= 0.5 * max(total - mine, 1)):
+                out.add(id(sg))
+    return out
+
+
+def line_weight(segs, q=0.5):
+    """线的粗细，按长度加权取分位数：长的管线说了算，符号的短笔画不搅局。"""
+    ss = sorted(segs, key=lambda s: s.t)
+    total = sum(s.length for s in ss)
+    if not ss or total <= 0:
+        return 2
+    acc = 0.0
+    for s in ss:
+        acc += s.length
+        if acc >= q * total:
+            return s.t
+    return ss[-1].t
+
+
 def drop_shadows(pipes, u):
     """粗墨团（实心圆环、收缩符号）的上下沿会多找出一两根贴着真管线的短线：去掉。返回 (留下的, 去掉几根)。"""
     import bisect
@@ -649,7 +721,10 @@ def classify_group(mask, w, h, area, u, t=2.0):
         m8 = mask.astype(np.uint8)
         n_cc, _ = cv2.connectedComponents(m8, connectivity=8)
         if n_cc == 2 and cv2.erode(m8, np.ones((int(t) + 2, int(t) + 2), np.uint8)).sum() == 0:
-            return "stub"                                  # 一根细线（圆角弯头、斜线）：当导线
+            cc, hh = cv2.findContours(m8, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
+            hole = max((cv2.contourArea(c) for c, h_ in zip(cc, hh[0]) if h_[3] >= 0), default=0.0)
+            if hole < 0.25 * w * h:                        # 围成一圈的细线是符号的外框，不是导线
+                return "stub"                              # 一根细线（圆角弯头、斜线）：当导线
     if small >= 1.6 * u and area <= 0.45 * w * h:
         e = int(t + 2)
         inner = mask[e:-e, e:-e] if mask.shape[0] > 2 * e and mask.shape[1] > 2 * e else mask[:0]
@@ -697,8 +772,8 @@ def analyze(gray, cfg=None, font=None):
     tol = max(2.0, 0.3 * u)
     segs = find_lines(ink, u)
     lp = cfg.get("pipe_min_u", 1.8) * u
-    th0 = sorted(s.t for s in segs if s.length >= lp)
-    markers = find_markers(ink, u, th0[len(th0) // 2] if th0 else 2)
+    long0 = [s for s in segs if s.length >= lp]
+    markers = find_markers(ink, u, line_weight(long0, 0.5))
     ink_nm = ink.copy()
     for (cx, cy, r_) in markers:
         cv2.circle(ink_nm, (int(round(cx)), int(round(cy))), int(round(r_ + 2)), 0, -1)
@@ -706,9 +781,9 @@ def analyze(gray, cfg=None, font=None):
     dash_runs = find_dashes(segs, ink, u, tol)
     boxed = find_small_boxes(segs, ink, u, tol)
     lp = cfg.get("pipe_min_u", 1.8) * u
-    pipes0 = [s for s in segs if not s.dash and id(s) not in boxed and s.length >= lp]
-    thick = sorted(s.t for s in pipes0)
-    tmed = thick[len(thick) // 2] if thick else 2
+    strokes = symbol_strokes(ink, [s for s in segs if not s.dash and id(s) not in boxed and s.length >= lp], u)
+    pipes0 = [s for s in segs if not s.dash and id(s) not in boxed and id(s) not in strokes and s.length >= lp]
+    tmed = line_weight(pipes0, 0.5)
     for s in pipes0:
         s.frame = s.t >= max(2.5 * tmed, tmed + 3)             # 特别粗的线是图框
     line_mask = paint(ink.shape, pipes0 + [s for s in segs if s.dash])
@@ -721,7 +796,10 @@ def analyze(gray, cfg=None, font=None):
     line_mask[mlab > 0] = 1
 
     # 剩下的墨迹：字、符号
-    blobs, rest = find_blobs(ink, line_mask, u)
+    frame_mask = paint(ink.shape, [s for s in segs if id(s) in strokes])
+    blobs, _ = find_blobs(ink, np.maximum(line_mask, frame_mask), u)
+    edge_mask = np.maximum(frame_mask, paint(ink.shape, [s for s in segs if id(s) in boxed]))
+    rest = ink & (1 - (line_mask & (1 - edge_mask)))           # 框边、符号的边被管线顶到的那几个像素留着，免得被切成两半
     owner, strings = pick_glyphs(blobs, u)
     if font is not None:                                       # 认不出字的短串多半是符号的碎片，放回符号里
         from .rtext import string_glyphs
@@ -787,6 +865,30 @@ def analyze(gray, cfg=None, font=None):
         if kind == "dot":
             kind = "sym"                                       # 连接点已经单独找过了，这里的小圆是符号
         groups[i] = {"id": i, "bbox": (x + r, y + r, x + w - 1 - r, y + h - 1 - r), "kind": kind, "area": int(m.sum()), "ports": 0}
+    n_check = 0
+    for gid, g in groups.items():
+        if g["kind"] != "arrow":
+            continue
+        x0, y0, x1, y1 = g["bbox"]
+        size = max(x1 - x0, y1 - y0) + 1
+        for p in pipes:
+            if p.length > 1.7 * size or p.length < 0.6 * size:
+                continue
+            if p.o == "v":
+                near = min(abs(p.c - x0), abs(p.c - x1)) <= p.t + max(3, 0.2 * size) and abs((p.lo + p.hi) / 2 - (y0 + y1) / 2) <= 0.3 * size
+            else:
+                near = min(abs(p.c - y0), abs(p.c - y1)) <= p.t + max(3, 0.2 * size) and abs((p.lo + p.hi) / 2 - (x0 + x1) / 2) <= 0.3 * size
+            if not near:
+                continue
+            ys, xs, m = p.px
+            grow = cv2.dilate(m.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+            sub = lab[ys, xs]
+            sub[grow & (sub == 0)] = gid
+            g["kind"] = "sym"
+            g["bbox"] = (min(x0, xs.start), min(y0, ys.start), max(x1, xs.stop - 1), max(y1, ys.stop - 1))
+            pipes.remove(p)
+            n_check += 1
+            break
     n_boxes = open_boxes(lab, groups, sym, u, tmed)
     n_rows = split_circle_rows(lab, groups, u, tmed)
     n_round = mark_round(lab, groups, u)
@@ -1084,6 +1186,11 @@ def analyze(gray, cfg=None, font=None):
         d["id"] = f"n{len(nodes)}"
         name[nd] = d["id"]
         nodes.append(d)
+    for gid, g in groups.items():
+        if g["kind"] == "sym" and ("g", gid) not in adj and min(g["bbox"][2] - g["bbox"][0], g["bbox"][3] - g["bbox"][1]) >= 0.8 * u:
+            x0, y0, x1, y1 = g["bbox"]
+            nodes.append({"type": "device", "bbox": [x0, y0, x1, y1], "x": (x0 + x1) / 2, "y": (y0 + y1) / 2, "ports": 0,
+                          "gid": gid, "thick": False, "id": f"n{len(nodes)}"})
     edges, seen = [], set()
     for nd in keep:
         for (o, k) in adj[nd]:
@@ -1261,5 +1368,5 @@ def analyze(gray, cfg=None, font=None):
                      "markers": len(markers), "groups": {k: sum(1 for g in groups.values() if g["kind"] == k) for k in ("stub", "arrow", "sym", "bigframe", "merged", "noise")}, "units": sum(1 for g in groups.values() if g.get("unit")),
                      "devices": sum(1 for d in nodes if d["type"] == "device"), "junctions": sum(1 for d in nodes if d["type"] == "junction"),
                      "open": sum(1 for d in nodes if d["type"] == "open"), "edges": len(edges), "dropped_bits": dropped,
-                     "underlines": n_under, "caps": n_cap, "thick_parts": len(equip), "circle_rows": n_rows, "round": n_round, "shadow_pipes": n_shadow, "boundary_lines": n_bound, "opened_boxes": n_boxes, "handles": n_handle, "corner_breaks": n_corner}}
+                     "underlines": n_under, "caps": n_cap, "thick_parts": len(equip), "circle_rows": n_rows, "round": n_round, "shadow_pipes": n_shadow, "boundary_lines": n_bound, "opened_boxes": n_boxes, "handles": n_handle, "corner_breaks": n_corner, "symbol_strokes": len(strokes), "check_valves": n_check}}
     return res
