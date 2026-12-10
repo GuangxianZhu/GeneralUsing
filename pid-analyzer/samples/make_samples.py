@@ -11,6 +11,7 @@ D 是压力测试用的大图（图幅大、字小、管线很密、到处拐弯
   sample_D_dense_dashpat.pdf  点划线用的是 PDF 的虚线属性
 E 和 D 是同一套走线，换了一种画法（线一样细、符号小、接头画粗圆环、交叉处横线断开、手动阀涂黑、管头是带代号的圆圈）：
   sample_E_fine.pdf
+  sample_E_fine_300dpi.tif    同一张图存成纯黑白的 TIF（需要 pillow）
 另外：
   sample_X.truth.json            标准答案（节点、连接、交叉点、跨页连接）
   sample_C_control_table.pdf/csv 配套的控制对象表（文字可选中）
@@ -79,6 +80,16 @@ def control_table(truth, out_pdf, out_csv):
     doc.save(out_pdf, deflate=True, garbage=3)
 
 
+def save_tif(pdf, tif, dpi):
+    """第一页画成纯黑白图片，存成 CCITT G4 压缩的 TIF（CAD 导出的 TIF 常见的样子）。"""
+    import numpy as np
+    from PIL import Image
+    pg = pymupdf.open(pdf)[0]
+    pix = pg.get_pixmap(matrix=pymupdf.Matrix(dpi / 72, dpi / 72), colorspace=pymupdf.csGRAY, alpha=False)
+    a = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width)
+    Image.fromarray((a > 128).astype(np.uint8) * 255).convert("1").save(tif, compression="group4", dpi=(dpi, dpi))
+
+
 def main(out="out"):
     os.makedirs(out, exist_ok=True)
     for key, fn in SCENES.items():
@@ -105,6 +116,8 @@ def main(out="out"):
                     control_table(json.load(open(truth_path, encoding="utf-8")),
                                   os.path.join(out, "sample_C_control_table.pdf"),
                                   os.path.join(out, "sample_C_control_table.csv"))
+            if key == "E_fine":
+                save_tif(pdf, os.path.join(out, "sample_E_fine_300dpi.tif"), 300)
             p = pymupdf.open(pdf)
             stats = [(len(pg.get_drawings()), len(pg.get_text("words"))) for pg in p]
             print(f"   {os.path.basename(pdf)}: 每页 (矢量路径数, 可选中的词数) = {stats}")

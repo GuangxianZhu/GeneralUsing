@@ -164,6 +164,18 @@ TEXT_PX = 16.0                                                 # 画成图片时
 def recognize_page_image(page, index, cfg, font, zoom=None):
     want = zoom or cfg.get("zoom")
     z = page_zoom(page, want)
+    if not want and _is_scan(page):
+        # 整页图片（TIF、扫描件）不放大，只在分辨率太高时缩小：字超过 44 像素高就缩到 32（缩小总会损失一点，能不缩就不缩）。
+        # 图很大时先在缩小的图上量字高，省内存；字特别大（原尺寸下超出量程）时缩小了才量得出来
+        npx = page.rect.width * page.rect.height * z * z
+        k = 1 if npx <= 60e6 else 2 if npx <= 240e6 else 3
+        u0 = R.text_height(R.binarize(page_gray(page, z / k))[0]) * k
+        if k == 1:
+            u3 = R.text_height(R.binarize(page_gray(page, z / 3))[0]) * 3
+            if u3 >= 30 and u3 > 1.5 * u0:
+                u0 = u3
+        if u0 > 44:
+            z = z * 32.0 / u0
     gray = page_gray(page, z)
     if not want and not _is_scan(page):
         # 矢量页面可以任意放大：先画一遍量出字高，再按字高定倍率重画，这样图幅大小、字号大小都不影响结果

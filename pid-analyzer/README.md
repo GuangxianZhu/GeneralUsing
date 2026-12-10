@@ -1,6 +1,6 @@
 # pid-analyzer
 
-配管计装图（P&ID / フローシート）PDF 的分析工具。把矢量 PDF 里的管线、符号、位号读成一张管网图，在本地网页里搜索、追踪、看关阀影响、和控制对象表互查。
+配管计装图（P&ID / フローシート）的分析工具。图纸可以是 TIF（或 PNG、JPG、BMP）图片，也可以是 PDF。把图上的管线、符号、位号读成一张管网图，在本地网页里搜索、追踪、看关阀影响、和控制对象表互查。
 
 全部在本机运行，不联网。
 
@@ -18,15 +18,18 @@ Python 3.9 以上。
 ### 1. 先看图纸里装的是什么
 
 ```
+python pdf_probe.py 图纸.tif
 python pdf_probe.py 图纸.pdf
 python pdf_probe.py 图纸.pdf 1-10
 ```
 
-只输出统计数字（路径数量、线宽分布、尺寸分布、图层名、生成软件名），不输出图纸上的文字和坐标。结果同时写到 `probe_result.txt`。
+只输出统计数字，不输出图纸上的文字和坐标。结果同时写到 `probe_result.txt`。
+图片：像素尺寸、分辨率、是不是纯黑白、字高和线粗各是多少像素。PDF：路径数量、线宽分布、尺寸分布、图层名、生成软件名。
 
 ### 2. 分析
 
 ```
+python -m pid_analyzer 图纸.tif
 python -m pid_analyzer 图纸.pdf
 python -m pid_analyzer 图纸.pdf --table 对象表.pdf
 python -m pid_analyzer 图纸.pdf --pages 1-3 --config my.json --out 结果目录
@@ -56,7 +59,17 @@ python -m pid_analyzer 图纸.pdf --mode image --font 字体.json
 | `glyphs.html` | image 方式的字形标注页 |
 | `tiles/` | 放大用的高清底图小块。网页放大到哪儿才读哪儿，拷走时和 `index.html` 一起带上 |
 
-### image 方式的字体
+### 图纸是 TIF
+
+直接把 `.tif` 给它，不用先转 PDF；多页的 TIF 每页算一页。走的是 `image` 方式。
+
+- 按图片原来的分辨率认，不放大。图上的小字有 13 像素高以上，位号才读得稳；11 像素时管网还能接对，位号会错一批。
+  字高像素 = 字高毫米 ÷ 25.4 × dpi，`pdf_probe.py` 会直接报出来。
+- 字超过 44 像素高（分辨率特别高）时自动缩小到 32 像素再认。
+- 纯黑白（1 位）和灰度的都行。
+- 内存：1.4 亿像素的图（A1 幅面 600 dpi 左右）峰值约 3 GB，用时十几秒。
+- 输出目录默认是图纸旁边的 `图纸名_pid/`；字体文件、修正文件同样按 `图纸名.font.json`、`图纸名.fix.json` 找。
+
 
 图上的字先按形状归类，再给每一类定一个字。
 
@@ -170,10 +183,11 @@ image 方式能认：横竖管线、直接穿过的交叉、跨线小圆弧、�
 `samples/out/` 里有五套自己画的样图和标准答案，内容是通用的槽、泵、阀，不对应任何实际设备。
 `sample_D_dense` 是压力测试：大图幅、180 个设备、6319 处不相连的交叉、15 个点划线框（含嵌套）。
 `sample_E_fine` 和它走线相同，换了一种画法：细线、和字差不多大的小符号、圆环连接点、交叉处断开、涂黑的手动阀、
-带代号的圆圈管头、不带连字符的位号。这种画法要按图片认。
+带代号的圆圈管头、不带连字符的位号。这种画法要按图片认。`sample_E_fine_300dpi.tif` 是它的纯黑白 TIF 版（300 dpi，字高 16 像素）。
 
 ```
 python -m pid_analyzer samples/out/sample_C_pid.pdf --table samples/out/sample_C_control_table.pdf
+python -m pid_analyzer samples/out/sample_E_fine_300dpi.tif
 python tests/score.py            # 把识别结果和标准答案对分
 ```
 

@@ -1,11 +1,13 @@
-"""pdf_probe.py — 看一份 PDF 图纸里装的是什么。
+"""pdf_probe.py — 看一份图纸文件（PDF，或 TIF 等图片）里装的是什么。
 
-只输出统计数字（数量、线宽、尺寸分布、图层名、生成软件名），不输出图纸上的文字和坐标。
+只输出统计数字（数量、线宽、尺寸分布、图层名、生成软件名；图片则是像素尺寸、分辨率、字高、线粗），
+不输出图纸上的文字和坐标。
 
 用法:
     pip install pymupdf
     python pdf_probe.py 图纸.pdf            # 默认看前 3 页
     python pdf_probe.py 图纸.pdf 1-10       # 指定页码范围
+    python pdf_probe.py 图纸.tif            # 图片：量字高和线粗另外需要 numpy 和 opencv
 结果同时写到 probe_result.txt。
 """
 import collections
@@ -220,6 +222,67 @@ def probe_page(page, no):
     P(f"判断: {verdict}")
 
 
+def probe_image(page, no, path):
+    """整页是一张图片（TIF、扫描件）：像素尺寸、分辨率、黑白还是灰度、字有多高、线有多粗。"""
+    import os
+    info = max(page.get_image_info(), key=lambda i: i["width"] * i["height"], default=None)
+    if info is None:
+        P(f"--- 第 {no} 页: 没有图片")
+        return
+    w, h = info["width"], info["height"]
+    dpi = w / max(page.rect.width, 1) * 72
+    P(f"--- 第 {no} 页: {w} x {h} 像素（{w * h / 1e6:.0f} 百万像素），约 {dpi:.0f} dpi，"
+      f"纸面 {page.rect.width / 72 * 25.4:.0f} x {page.rect.height / 72 * 25.4:.0f} mm，颜色 {info.get('cs-name', '-')}，文件 {os.path.getsize(path) / 1e6:.1f} MB")
+    try:
+        import cv2
+        import numpy as np
+    except ImportError:
+        P("没装 numpy / opencv，字高和线粗量不了（pip install numpy opencv-python-headless）")
+        return
+    k = 1 if w * h <= 60e6 else 2 if w * h <= 240e6 else 3         # 图太大时先缩小再量，省内存
+    z = w / max(page.rect.width, 1) / k
+    pix = page.get_pixmap(matrix=pymupdf.Matrix(z, z), colorspace=pymupdf.csGRAY, alpha=False)
+    gray = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width)
+    gh = np.bincount(gray.ravel(), minlength=256)
+    levels = int((gh > 0.001 * gray.size).sum())
+    dark = gh[:100].sum() > gh[156:].sum()
+    if dark:
+        gray = 255 - gray
+    ink = (gray < 128).astype(np.uint8)
+    n, _, st, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
+    ch, cw = st[1:, cv2.CC_STAT_HEIGHT], st[1:, cv2.CC_STAT_WIDTH]
+    sel = (ch >= 5) & (ch <= 90) & (cw >= 2) & (cw <= 90)
+    hh = np.bincount(ch[sel], minlength=92).astype(float)
+    sm = hh + np.roll(hh, 1) + np.roll(hh, -1)
+    u = (int(sm[6:].argmax()) + 6) * k
+    runs = []                                                       # 线粗：长横线、长竖线的粗细
+    L = max(int(4 * u / k), 20)
+    for o in ("h", "v"):
+        ker = cv2.getStructuringElement(cv2.MORPH_RECT, (L, 1) if o == "h" else (1, L))
+        m = cv2.morphologyEx(ink, cv2.MORPH_OPEN, ker)
+        n2, _, st2, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
+        t = st2[1:, cv2.CC_STAT_HEIGHT if o == "h" else cv2.CC_STAT_WIDTH]
+        ln = st2[1:, cv2.CC_STAT_WIDTH if o == "h" else cv2.CC_STAT_HEIGHT]
+        runs += [int(v) * k for v, l_ in zip(t, ln) if l_ >= L and v <= u / k]
+    P(f"底色 {'深' if dark else '浅'}，灰度级数 {levels}（2 = 纯黑白），墨迹占 {ink.mean() * 100:.1f}%，连通块 {n - 1} 个")
+    P(f"字高（小连通块高度的众数）约 {u} 像素 = {u / dpi * 25.4:.1f} mm" + ("（缩小后量的，有 ±%d 像素的误差）" % k if k > 1 else ""))
+    if runs:
+        P("长线的粗细（像素）: " + hist_px(runs) + f"  共 {len(runs)} 条")
+    P("小连通块高度分布（像素）: " + hist([int(v) * k for v in ch[sel]], [8, 12, 16, 20, 24, 32, 48, 64]))
+    if u < 13:
+        verdict = "字偏小（低于 13 像素），位号会读错一些；有更高分辨率的原图更好"
+    elif u > 60:
+        verdict = "分辨率很高，分析时会自动缩小"
+    else:
+        verdict = "分辨率合适"
+    P(f"判断: 整页图片，用 image 方式（默认会自动选）。{verdict}")
+
+
+def hist_px(values):
+    c = collections.Counter(values)
+    return "  ".join(f"{k}:{v}" for k, v in sorted(c.items())[:12])
+
+
 def main():
     if len(sys.argv) < 2:
         print(__doc__)
@@ -232,6 +295,14 @@ def main():
         first, last = int(a), int(b or a)
     meta = doc.metadata or {}
     P(f"PyMuPDF {pymupdf.__version__}, Python {sys.version.split()[0]}")
+    if not doc.is_pdf:
+        P(f"页数 {doc.page_count}, 格式 {meta.get('format') or '-'}")
+        for no in range(first, min(last, doc.page_count) + 1):
+            probe_image(doc[no - 1], no, path)
+        with open("probe_result.txt", "w", encoding="utf-8") as f:
+            f.write("\n".join(OUT) + "\n")
+        print("\n已写入 probe_result.txt")
+        return
     P(f"页数 {doc.page_count}, 加密 {doc.is_encrypted}, 权限码 {doc.permissions}")
     P(f"生成软件 creator: {meta.get('creator') or '-'}  producer: {meta.get('producer') or '-'}  格式: {meta.get('format') or '-'}")
     try:

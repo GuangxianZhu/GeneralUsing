@@ -201,6 +201,8 @@ if __name__ == "__main__":
         for key in ("C_pid", "D_dense", "E_fine", "B_pfd"):
             print("按图片认", end="  ")
             score(os.path.join(d, f"sample_{key}.pdf"), os.path.join(d, f"sample_{key}.truth.json"), load_config(), verbose=False, image=True)
+        print("TIF", end="  ")                                 # 同一张图的纯黑白 TIF：直接把图片文件给它
+        score(os.path.join(d, "sample_E_fine_300dpi.tif"), os.path.join(d, "sample_E_fine.truth.json"), load_config(), verbose=False, image=True)
     # 按图片认时换几种渲染大小：管网不该跟着变（位号会受影响：字太小认不准）
     if only == "imagescale":
         from pid_analyzer import rimage

@@ -1,4 +1,5 @@
 """用法:
+    python -m pid_analyzer 图纸.tif                               # TIF、PNG 等图片直接给，按图片认
     python -m pid_analyzer 图纸.pdf
     python -m pid_analyzer 图纸.pdf --table 对象表.pdf --out 结果目录
     python -m pid_analyzer 图纸.pdf --pages 1-3 --config my.json --fix 修正.json
@@ -41,7 +42,7 @@ def _pages(s):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m pid_analyzer", description="配管计装图 PDF 分析")
-    ap.add_argument("pdf")
+    ap.add_argument("pdf", help="图纸：PDF，或 TIF / PNG / JPG / BMP 图片")
     ap.add_argument("--table", help="控制对象表（PDF / CSV / XLSX）")
     ap.add_argument("--out", help="输出目录")
     ap.add_argument("--pages", help="只分析这些页，例如 1-3,5")
