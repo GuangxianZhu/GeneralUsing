@@ -205,13 +205,24 @@ def p_sink(c):
     return {"i": (0, 0, "w")}
 
 
+CIRCLE_R = 8.0                                                 # 圆圈管头的半径（页面单位，不跟符号缩放）
+
+
+def _cr(c):
+    return CIRCLE_R / c.sheet.style.sym_scale
+
+
 def b_source(c):
     s = _shape(c)
+    if s == "circle":
+        return (-2 * _cr(c), -_cr(c), 0, _cr(c))
     return {"text": (-14, -3, 0, 3), "half": (-18, -9, 0, 9), "opc": (-52, -9, 0, 9)}[s]
 
 
 def b_sink(c):
     s = _shape(c)
+    if s == "circle":
+        return (0, -_cr(c), 2 * _cr(c), _cr(c))
     return {"text": (0, -3, 14, 3), "half": (0, -9, 18, 9), "opc": (0, -9, 52, 9)}[s]
 
 
@@ -227,7 +238,10 @@ def _half(g, st, cx, filled_left):
 
 def d_source(g, c, st):
     s, label = _shape(c), c.opt.get("label", "")
-    if s == "text":
+    if s == "circle":
+        g.circle((-_cr(c), 0), _cr(c))
+        g.text((-_cr(c), 0), label, st.tag_size, "c")
+    elif s == "text":
         g.line((-14, 0), (-6, 0), w=st.pipe_w, color=st.pipe)
         g.poly([(-7, -3), (-7, 3), (0, 0)], fill=st.pipe, color=False)
         d = g.dir(-1, 0)
@@ -246,7 +260,10 @@ def d_source(g, c, st):
 
 def d_sink(g, c, st):
     s, label = _shape(c), c.opt.get("label", "")
-    if s == "text":
+    if s == "circle":
+        g.circle((_cr(c), 0), _cr(c))
+        g.text((_cr(c), 0), label, st.tag_size, "c")
+    elif s == "text":
         g.line((0, 0), (8, 0), w=st.pipe_w, color=st.pipe)
         g.poly([(8, -3), (8, 3), (14, 0)], fill=st.pipe, color=False)
         d = g.dir(1, 0)

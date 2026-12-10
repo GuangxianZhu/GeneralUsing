@@ -388,12 +388,20 @@ def chain_rect(s, x0, y0, x1, y1, mode="segments", pat=(12.0, 2.0, 1.0, 2.0), w=
             k += 1
 
 
-def scene_d(text_mode="text", explode=False, rows=45, cols=4, tees=12, seed=7, dash="segments") -> Doc:
+def scene_d(text_mode="text", explode=False, rows=45, cols=4, tees=12, seed=7, dash="segments", look="std") -> Doc:
+    """look="fine"：另一种常见的画法——线一样细、符号只有一个半字高、接头画粗圆环、交叉处横线断开、
+    手动阀涂黑、管头是带代号的圆圈、位号不带横杠用等宽字体。走线和 look="std" 完全是同一套。"""
     import random
     rnd = random.Random(seed)
-    st = Style("pid", pipe_w=0.9, sym_w=0.5, thin_w=0.35, dots=True, stroke="polyline", actuator="dome",
-               pump_base=False, tag_size=6, label_size=6, terminal="opc")
-    d = Doc(st, "sample_D_dense", text_mode, explode)
+    fine = look == "fine"
+    if fine:
+        st = Style("fine", pipe_w=0.5, sym_w=0.5, thin_w=0.35, dots=True, junction="ring", breaks=True, stroke="merged",
+                   actuator="square", pump_base=False, tag_size=6, label_size=6, terminal="circle", sym_scale=0.55)
+        d = Doc(st, "sample_E_fine", "outline-mono" if text_mode == "outline" else text_mode, explode)
+    else:
+        st = Style("pid", pipe_w=0.9, sym_w=0.5, thin_w=0.35, dots=True, stroke="polyline", actuator="dome",
+                   pump_base=False, tag_size=6, label_size=6, terminal="opc")
+        d = Doc(st, "sample_D_dense", text_mode, explode)
     SP, RH, BG, M = 5.0, 34.0, 32.0, 32.0            # 管间距、行距、区块之间多留的空、走线区离设备列的距离
     nblk = 3
     per = rows // nblk
@@ -416,10 +424,11 @@ def scene_d(text_mode="text", explode=False, rows=45, cols=4, tees=12, seed=7, d
         for j in range(rows):
             k = rnd.choice(kinds)
             cnt[k] = cnt.get(k, 0) + 1
-            dev[i, j] = s.add(k, f"{pre[k]}-{(i + 1) * 1000 + cnt[k]}", cx[i], cy[j])
+            opt = {"fill": st.fg} if fine and k == "mv" else {}
+            dev[i, j] = s.add(k, f"{pre[k]}{'' if fine else '-'}{(i + 1) * 1000 + cnt[k]}", cx[i], cy[j], **opt)
     for j in range(rows):
-        s.run(s.add("source", None, cx[0] - 40, cy[j], label=f"UT-{j + 1:03d}"), dev[0, j])
-        s.run(dev[cols - 1, j], s.add("sink", None, cx[-1] + 40, cy[j], label=f"DR-{j + 1:03d}"))
+        s.run(s.add("source", None, cx[0] - 40, cy[j], label=f"S{j + 1}" if fine else f"UT-{j + 1:03d}"), dev[0, j])
+        s.run(dev[cols - 1, j], s.add("sink", None, cx[-1] + 40, cy[j], label=f"D{j + 1}" if fine else f"DR-{j + 1:03d}"))
 
     for g in range(cols - 1):
         gx = cx[g] + M
@@ -476,4 +485,8 @@ def scene_d(text_mode="text", explode=False, rows=45, cols=4, tees=12, seed=7, d
     return d
 
 
-SCENES = {"A_hmi": scene_a, "B_pfd": scene_b, "C_pid": scene_c, "D_dense": scene_d}
+def scene_e(text_mode="text", explode=False, **k) -> Doc:
+    return scene_d(text_mode, explode, rows=30, cols=4, tees=8, seed=11, look="fine", **k)
+
+
+SCENES = {"A_hmi": scene_a, "B_pfd": scene_b, "C_pid": scene_c, "D_dense": scene_d, "E_fine": scene_e}

@@ -37,18 +37,29 @@ TO_DIGIT = {"O": "0", "Q": "0", "D": "0", "o": "0", "I": "1", "l": "1", "|": "1"
 
 
 def fix_tag(text, cfg):
+    """把读出来的词修成位号。读出来的本身就是位号的不动；不是的，按“前面字母、后面数字”试几种改法，
+    改完是个位号就采用（0/O/Q、1/I/l、5/S 这类字形很像，小字上常常互相认错）。"""
     t = text
-    head = "".join(TO_LETTER.get(ch, ch) for ch in t[:2])
-    t = head + t[2:]
     if is_tag(t, cfg):
         return t
-    # 位号后半截该是数字的地方认成了长得像的字母（0/O/Q、1/I/l、5/S……）：换成数字后是个位号就采用
+    let = lambda x: "".join(TO_LETTER.get(ch, ch) for ch in x).upper()
+    dig = lambda x: "".join(TO_DIGIT.get(ch, ch) for ch in x)
+    cands = []
+    k = next((i for i, ch in enumerate(t) if ch.isdigit()), None)
+    if k:                                                      # 第一个数字之前算字母，之后算数字
+        cands.append(let(t[:k]) + dig(t[k:]))
+    if "-" in t[1:]:                                           # 有横杠：横杠前字母、后数字
+        a, b = t.split("-", 1)
+        cands.append(let(a) + "-" + dig(b))
+        cands.append(let(a) + "-" + dig(b[:-1]) + b[-1:])     # 末尾带一个字母后缀的
+    cands.append(let(t[:2]) + t[2:])                           # 只是开头两个字母认成了数字
     m = re.match(r"^([A-Za-z|]{1,4})(-?)(.+)$", t)
     if m:
-        cand = "".join(TO_LETTER.get(ch, ch) for ch in m.group(1)).upper() + m.group(2) + "".join(TO_DIGIT.get(ch, ch) for ch in m.group(3))
-        if is_tag(cand, cfg):
-            return cand
-    return t
+        cands.append(let(m.group(1)) + m.group(2) + dig(m.group(3)))
+    for c in cands:
+        if is_tag(c, cfg):
+            return c
+    return let(t[:2]) + t[2:]
 
 
 def is_tag(text, cfg):

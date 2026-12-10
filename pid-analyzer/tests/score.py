@@ -195,11 +195,22 @@ if __name__ == "__main__":
         if only and only not in "D_dense" + suffix:
             continue
         score(os.path.join(d, f"sample_D_dense{suffix}.pdf"), os.path.join(d, "sample_D_dense.truth.json"), load_config())
-    # 同一批样图当成图片来认（不用 PDF 里的线和字）。跨页的连接、PFD 里带内件的大设备这种方式还不认，所以不是满分
+    # 同一批样图当成图片来认（不用 PDF 里的线和字）。跨页的连接、PFD 里带内件的大设备这种方式还不认，所以不是满分。
+    # E_fine 是另一种画法（细线、小符号、圆环连接点、交叉处断开、涂黑的阀）：这种图要按图片认
     if not only or only in "image":
-        for key in ("C_pid", "D_dense", "B_pfd"):
+        for key in ("C_pid", "D_dense", "E_fine", "B_pfd"):
             print("按图片认", end="  ")
             score(os.path.join(d, f"sample_{key}.pdf"), os.path.join(d, f"sample_{key}.truth.json"), load_config(), verbose=False, image=True)
+    # 按图片认时换几种渲染大小：管网不该跟着变（位号会受影响：字太小认不准）
+    if only == "imagescale":
+        from pid_analyzer import rimage
+        keep = rimage.TEXT_PX
+        for px in (11, 13, 20, 24):
+            rimage.TEXT_PX = px
+            for key in ("D_dense", "E_fine"):
+                print(f"按图片认，字高 {px} 像素", end="  ")
+                score(os.path.join(d, f"sample_{key}.pdf"), os.path.join(d, f"sample_{key}.truth.json"), load_config(), verbose=False, image=True)
+        rimage.TEXT_PX = keep
     # 整张图缩放后再认：阈值都应该跟着文字大小走，结果不该变
     import tempfile
     for key in ("C_pid", "B_pfd", "D_dense"):

@@ -48,7 +48,10 @@ class Style:
     stroke: str = "merged"        # merged: 共线线段合并成长线; polyline: 每段走线一条折线
     signal_dash: str = "[4 3] 0"
     pump_base: bool = False
-    terminal: str = "text"        # text | half
+    terminal: str = "text"        # text | half | opc | circle
+    sym_scale: float = 1.0        # 符号整体缩放（字不跟着缩）：<1 时符号相对文字更小
+    junction: str = "dot"         # dots=True 时接头的画法：dot 实心圆点 | ring 粗圆环
+    breaks: bool = False          # 不相连的交叉：横线在交叉处断开一小段（stroke=merged 时有效）
 
     def __post_init__(self):
         self.pipe = self.pipe or self.fg
@@ -93,7 +96,8 @@ class Comp:
         raise ValueError(r)
 
     def tf(self, lx, ly):
-        dx, dy = self.tfv(lx, ly)
+        k = self.sheet.style.sym_scale
+        dx, dy = self.tfv(lx * k, ly * k)
         return (self.x + dx, self.y + dy)
 
     def port(self, name, lx, ly, side=None):
@@ -183,7 +187,7 @@ class G:
         self.poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], **k)
 
     def circle(self, c, r, **k):
-        self.s.circle(self.P(c), r, layer=self.layer, **k)
+        self.s.circle(self.P(c), r * self.s.style.sym_scale, layer=self.layer, **k)
 
     def text(self, lpt, s, size=None, anchor="c", color=None):
         x, y = self.P(lpt)
@@ -414,7 +418,10 @@ class Sheet:
         for c in self.comps:
             if c.kind == "junction":
                 if st.dots and deg.get(c.id, 0) >= 3:
-                    self.circle((c.x, c.y), 1.9, fill=st.pipe, color=False, layer=3)
+                    if st.junction == "ring":
+                        self.circle((c.x, c.y), 1.9, fill=st.bg or (1, 1, 1), color=st.pipe, w=1.9, layer=3)
+                    else:
+                        self.circle((c.x, c.y), 1.9, fill=st.pipe, color=False, layer=3)
                 continue
             c.sym["draw"](G(self, c), c, st)
             self._tag(c)
@@ -467,13 +474,15 @@ class Sheet:
                 for (x, y1, y2) in vs:
                     self.line((x, y1), (x, y2), color=st.pipe, w=w, layer=1)
                 for (y, x1, x2) in hs:
-                    cuts = sorted(cross.get((y, x1, x2), [])) if st.hops else []
-                    r, cur = 4.0, x1
+                    cuts = sorted(cross.get((y, x1, x2), [])) if (st.hops or st.breaks) else []
+                    r, cur = (2.6 if st.breaks else 4.0), x1
                     for cx in cuts:
-                        self.line((cur, y), (cx - r, y), color=st.pipe, w=w, layer=1)
-                        self.path([("m", (cx - r, y)), ("c", (cx - r, y - 1.33 * r), (cx + r, y - 1.33 * r), (cx + r, y))],
-                                  color=st.pipe, w=w, layer=1)
-                        cur = cx + r
+                        if cx - r > cur:
+                            self.line((cur, y), (cx - r, y), color=st.pipe, w=w, layer=1)
+                        if not st.breaks:
+                            self.path([("m", (cx - r, y)), ("c", (cx - r, y - 1.33 * r), (cx + r, y - 1.33 * r), (cx + r, y))],
+                                      color=st.pipe, w=w, layer=1)
+                        cur = max(cur, cx + r)
                     self.line((cur, y), (x2, y), color=st.pipe, w=w, layer=1)
         else:
             for rid in range(self.nruns):

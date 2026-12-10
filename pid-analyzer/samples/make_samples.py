@@ -9,6 +9,8 @@
 D 是压力测试用的大图（图幅大、字小、管线很密、到处拐弯交叉、带点划线框），只出两个版本：
   sample_D_dense.pdf          点划线是一小段一小段单独画出来的
   sample_D_dense_dashpat.pdf  点划线用的是 PDF 的虚线属性
+E 和 D 是同一套走线，换了一种画法（线一样细、符号小、接头画粗圆环、交叉处横线断开、手动阀涂黑、管头是带代号的圆圈）：
+  sample_E_fine.pdf
 另外：
   sample_X.truth.json            标准答案（节点、连接、交叉点、跨页连接）
   sample_C_control_table.pdf/csv 配套的控制对象表（文字可选中）
@@ -80,7 +82,8 @@ def control_table(truth, out_pdf, out_csv):
 def main(out="out"):
     os.makedirs(out, exist_ok=True)
     for key, fn in SCENES.items():
-        for mode, suffix in (VARIANTS if key != "D_dense" else (("outline", ""), ("outline", "_dashpat"))):
+        variants = {"D_dense": (("outline", ""), ("outline", "_dashpat")), "E_fine": (("outline", ""),)}.get(key, VARIANTS)
+        for mode, suffix in variants:
             if suffix == "_dashpat":
                 doc = fn(mode, dash="pattern")
             else:

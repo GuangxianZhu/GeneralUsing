@@ -254,8 +254,9 @@ def build_font(strings_per_page, u, base=None, thr=0.93, min_count=3):
                 Rf = np.array([_vec(c) for _, c, ff in refs if ff == f])
                 score[f] = float((np.dot(V, Rf.T).max(axis=1) * wgt).sum() / wgt.sum())
             best_f = max(score, key=score.get)
-            refs = [r for r in refs if r[2] == best_f]
-            build_font.picked = (best_f, round(score[best_f], 3))
+            near = {f for f in fonts if score[f] >= score[best_f] - 0.015}      # 分不出高下的几种一起用：差别往往只在 0 1 I 这几个字上
+            refs = [r for r in refs if r[2] in near]
+            build_font.picked = (sorted(near), round(score[best_f], 3))
             for k in range(len(means)):
                 ch, sc = name_clusters([means[k]], [counts[k]], refs)[0][:2]
                 if counts[k] >= min_count or sc >= 0.86:       # 只出现一两次的字形，够像才收

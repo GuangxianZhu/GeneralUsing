@@ -48,6 +48,7 @@ _NOTO = "/usr/share/fonts/opentype/noto/"
 FONT_SETS = {
     # 名称: 依次尝试的字体（文件路径，或 "builtin:japan" 表示 PyMuPDF 自带的日文字体）
     "sans": [_LIB + "LiberationSans-Regular.ttf", _NOTO + "NotoSansCJK-Regular.ttc", "builtin:japan"],
+    "mono": [_LIB + "LiberationMono-Regular.ttf", _NOTO + "NotoSansCJK-Regular.ttc", "builtin:japan"],
     "serif": [_LIB + "LiberationSerif-Regular.ttf", _NOTO + "NotoSerifCJK-Regular.ttc", _NOTO + "NotoSerifCJK-Bold.ttc",
               "builtin:japan"],
     "builtin": ["builtin:japan"],
@@ -120,6 +121,8 @@ def text_paths(s: str, size: float, mode: str = "geom"):
         return _outline_text(s, size, "sans")
     if mode == "outline-serif":
         return _outline_text(s, size, "serif")
+    if mode == "outline-mono":
+        return _outline_text(s, size, "mono")
     if all(32 <= ord(ch) < 127 for ch in s):
         return _stroke_text(s, size)
     return _outline_text(s, size)

@@ -7,7 +7,8 @@
 识别方式（--mode）:
     vector   直接读 PDF 里的线和文字（文字能用鼠标选中的图）
     image    把页面渲染成图片再认（CAD 线字体、扫描件、TIF 转的 PDF 都走这条路）
-    auto     默认。文字能选中用 vector，否则用 image
+    auto     默认。文字能选中用 vector，否则用 image。
+             按 vector 认出来断头多得不正常时（比如管线交叉处画成断开的），自动再按 image 认一遍，哪个断头少用哪个
 
 输出（默认放在图纸旁边的 <图纸名>_pid/ 目录）:
     index.html     网页：搜索、追踪、关阀影响、对表、识别检查
@@ -74,17 +75,39 @@ def main(argv=None):
                     if small_fill >= 50:
                         mode = "vector"
     label_data = None
-    if mode == "image":
+
+    def by_image():
         from . import rimage, rtext
         fpath = a.font or os.path.splitext(a.pdf)[0] + ".font.json"
         base = rtext.Font.load(fpath) if os.path.exists(fpath) else None
         doc, res, extra = rimage.recognize_images(a.pdf, cfg, base, pages, a.zoom)       # 第一遍：找出字形
-        font, label_data = rtext.build_font([e[0] for e in extra], extra[0][1] if extra else 10, base)
+        font, labels = rtext.build_font([e[0] for e in extra], extra[0][1] if extra else 10, base)
         if base is None and font is not None:                 # 有标好的字体时第一遍已经是照着它认的，不用再来一遍
             doc, res, extra = rimage.recognize_images(a.pdf, cfg, font, pages, a.zoom)   # 第二遍：带着字体认
         res["fonts"] = [os.path.basename(fpath) if base else "本机字体（自动猜的，请看 glyphs.html）"]
+        return doc, res, labels
+
+    def loose_ends(r):
+        """(断头数, 设备数)。正常的图断头只是零星几个；断头比设备还多，说明这种认法没把管线接起来。"""
+        return (sum(1 for n in r["nodes"] if n["type"] == "open"),
+                sum(1 for n in r["nodes"] if n["type"] in ("device", "equipment")))
+
+    note = ""
+    if mode == "image":
+        doc, res, label_data = by_image()
     else:
         doc, res = recognize(a.pdf, cfg, dictionary, pages)
+        o1, d1 = loose_ends(res)
+        if a.mode == "auto" and o1 >= 20 and o1 >= d1:
+            doc2, res2, labels2 = by_image()
+            o2, d2 = loose_ends(res2)
+            if d2 >= 0.5 * d1 and o2 * max(d1, 1) < 0.5 * o1 * max(d2, 1):
+                note = f"（按 vector 认断头 {o1} 个、设备 {d1} 个，不正常；改按 image 认：断头 {o2} 个、设备 {d2} 个）"
+                doc.close()
+                doc, res, label_data, mode = doc2, res2, labels2, "image"
+            else:
+                note = f"（按 vector 认断头 {o1} 个，偏多；按 image 再认了一遍也没有更好——断头 {o2} 个、设备 {d2} 个——仍用 vector 的结果）"
+                doc2.close()
     fix = a.fix or os.path.splitext(a.pdf)[0] + ".fix.json"
     nfix = 0
     if os.path.exists(fix):
@@ -110,7 +133,7 @@ def main(argv=None):
     src = {p["text_source"] for p in res["pages"]}
     print(f"页数 {len(res['pages'])}，设备 {len(devs)}（有位号 {len(tagged)}），管段 {len(res['edges'])}，"
           f"虚线框 {len(res['regions'])}，待确认 {len(res['issues'])}，高清小块 {ntiles}，用时 {time.time() - t0:.1f} 秒")
-    print(f"识别方式: {mode}")
+    print(f"识别方式: {mode}{note}")
     print(f"文字来源: {'、'.join(sorted(src))}" + (f"；用到的字体模板: {', '.join(res['fonts'])}" if res["fonts"] else ""))
     if nfix:
         print(f"套用了 {nfix} 条人工修正（{fix}）")
