@@ -1,14 +1,15 @@
 """pdf_probe.py — 看一份图纸文件（PDF，或 TIF 等图片）里装的是什么。
 
-只输出统计数字（数量、线宽、尺寸分布、图层名、生成软件名；图片则是像素尺寸、分辨率、字高、线粗），
-不输出图纸上的文字和坐标。
+只输出统计数字，不输出图纸上的文字和坐标。
 
 用法:
     pip install pymupdf
-    python pdf_probe.py 图纸.pdf            # 默认看前 3 页
+    python pdf_probe.py 图纸.tif            # 图片：屏幕上每张图只出一行（字高、线粗、黑白还是灰度）和一句结论
+    python pdf_probe.py 文件夹              # 文件夹里的图片全看一遍，最后给一行汇总
+    python pdf_probe.py 图纸.tif -v         # 细节也打到屏幕上
+    python pdf_probe.py 图纸.pdf            # PDF：默认看前 3 页
     python pdf_probe.py 图纸.pdf 1-10       # 指定页码范围
-    python pdf_probe.py 图纸.tif            # 图片：量字高和线粗另外需要 numpy 和 opencv
-结果同时写到 probe_result.txt。
+图片量字高和线粗另外需要 numpy 和 opencv。细节都写在 probe_result.txt 里。
 """
 import collections
 import math
@@ -16,11 +17,23 @@ import sys
 
 import pymupdf
 
+import glob
+import os
+import re
+
 OUT = []
+VERBOSE = False
 
 
 def P(s=""):
     print(s)
+    OUT.append(s)
+
+
+def D(s=""):
+    """细节：只写进 probe_result.txt，加 -v 才打到屏幕上。"""
+    if VERBOSE:
+        print(s)
     OUT.append(s)
 
 
@@ -223,29 +236,35 @@ def probe_page(page, no):
 
 
 def probe_image(page, no, path):
-    """整页是一张图片（TIF、扫描件）：像素尺寸、分辨率、黑白还是灰度、字有多高、线有多粗。"""
-    import os
+    """整页是一张图片（TIF、扫描件）。返回 (字高像素, 线粗像素, "黑白"/"灰度"/"彩色")，量不了时返回 None。"""
     info = max(page.get_image_info(), key=lambda i: i["width"] * i["height"], default=None)
     if info is None:
-        P(f"--- 第 {no} 页: 没有图片")
-        return
+        D(f"--- 第 {no} 页: 没有图片")
+        return None
     w, h = info["width"], info["height"]
     dpi = w / max(page.rect.width, 1) * 72
-    P(f"--- 第 {no} 页: {w} x {h} 像素（{w * h / 1e6:.0f} 百万像素），约 {dpi:.0f} dpi，"
+    D(f"--- 第 {no} 页: {w} x {h} 像素（{w * h / 1e6:.0f} 百万像素），约 {dpi:.0f} dpi，"
       f"纸面 {page.rect.width / 72 * 25.4:.0f} x {page.rect.height / 72 * 25.4:.0f} mm，颜色 {info.get('cs-name', '-')}，文件 {os.path.getsize(path) / 1e6:.1f} MB")
     try:
         import cv2
         import numpy as np
     except ImportError:
         P("没装 numpy / opencv，字高和线粗量不了（pip install numpy opencv-python-headless）")
-        return
+        return None
     k = 1 if w * h <= 60e6 else 2 if w * h <= 240e6 else 3         # 图太大时先缩小再量，省内存
     z = w / max(page.rect.width, 1) / k
-    pix = page.get_pixmap(matrix=pymupdf.Matrix(z, z), colorspace=pymupdf.csGRAY, alpha=False)
-    gray = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width)
+    pix = page.get_pixmap(matrix=pymupdf.Matrix(z, z), alpha=False)
+    rgb = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, pix.n)
+    colour = pix.n >= 3 and int(np.abs(rgb[::7, ::7, 0].astype(int) - rgb[::7, ::7, 2]).max()) > 40
+    gray = rgb[:, :, 0] if pix.n < 3 else rgb[:, :, :3].min(axis=2)  # 彩色的线取最深的那个通道
     gh = np.bincount(gray.ravel(), minlength=256)
-    levels = int((gh > 0.001 * gray.size).sum())
     dark = gh[:100].sum() > gh[156:].sum()
+    if k > 1:                                                       # 缩小会插出灰色来：是不是纯黑白要在原尺寸上看，取中间一块
+        r = page.rect
+        c = pymupdf.Rect(r.width * 0.4, r.height * 0.4, r.width * 0.6, r.height * 0.6)
+        px = page.get_pixmap(matrix=pymupdf.Matrix(z * k, z * k), clip=c, colorspace=pymupdf.csGRAY, alpha=False)
+        gh = np.bincount(np.frombuffer(px.samples, np.uint8), minlength=256)
+    levels = int((gh > 0.001 * gh.sum()).sum())
     if dark:
         gray = 255 - gray
     ink = (gray < 128).astype(np.uint8)
@@ -264,18 +283,51 @@ def probe_image(page, no, path):
         t = st2[1:, cv2.CC_STAT_HEIGHT if o == "h" else cv2.CC_STAT_WIDTH]
         ln = st2[1:, cv2.CC_STAT_WIDTH if o == "h" else cv2.CC_STAT_HEIGHT]
         runs += [int(v) * k for v, l_ in zip(t, ln) if l_ >= L and v <= u / k]
-    P(f"底色 {'深' if dark else '浅'}，灰度级数 {levels}（2 = 纯黑白），墨迹占 {ink.mean() * 100:.1f}%，连通块 {n - 1} 个")
-    P(f"字高（小连通块高度的众数）约 {u} 像素 = {u / dpi * 25.4:.1f} mm" + ("（缩小后量的，有 ±%d 像素的误差）" % k if k > 1 else ""))
+    tline = collections.Counter(runs).most_common(1)[0][0] if runs else 0
+    kind = "彩色" if colour else "黑白" if levels <= 2 else "灰度"
+    D(f"底色 {'深' if dark else '浅'}，灰度级数 {levels}（2 = 纯黑白），墨迹占 {ink.mean() * 100:.1f}%，连通块 {n - 1} 个")
+    D(f"字高（小连通块高度的众数）约 {u} 像素 = {u / dpi * 25.4:.1f} mm" + ("（缩小后量的，有 ±%d 像素的误差）" % k if k > 1 else ""))
     if runs:
-        P("长线的粗细（像素）: " + hist_px(runs) + f"  共 {len(runs)} 条")
-    P("小连通块高度分布（像素）: " + hist([int(v) * k for v in ch[sel]], [8, 12, 16, 20, 24, 32, 48, 64]))
+        D("长线的粗细（像素）: " + hist_px(runs) + f"  共 {len(runs)} 条")
+    D("小连通块高度分布（像素）: " + hist([int(v) * k for v in ch[sel]], [8, 12, 16, 20, 24, 32, 48, 64]))
+    return u, tline, kind
+
+
+def verdict(u, t, kind):
+    """一句结论。合适的范围是样图上试过的范围：字高 13 到 60 像素，线粗是字高的 6% 到 30%，纯黑白。"""
     if u < 13:
-        verdict = "字偏小（低于 13 像素），位号会读错一些；有更高分辨率的原图更好"
-    elif u > 60:
-        verdict = "分辨率很高，分析时会自动缩小"
-    else:
-        verdict = "分辨率合适"
-    P(f"判断: 整页图片，用 image 方式（默认会自动选）。{verdict}")
+        return "字太小，位号会读错一批；找更高分辨率的图"
+    if kind != "黑白" or u > 60 or not (0.06 * u <= t <= 0.3 * u):
+        return "能跑，但这个档位没试过"
+    return "合适，直接跑"
+
+
+def probe_images(files, first, last):
+    got = []
+    for path in files:
+        try:
+            doc = pymupdf.open(path)
+        except Exception as e:
+            P(f"{os.path.basename(path)}: 打不开（{type(e).__name__}）")
+            continue
+        D(f"=== {os.path.basename(path)}: 页数 {doc.page_count}, 格式 {(doc.metadata or {}).get('format') or '-'}")
+        for no in range(first, min(last, doc.page_count) + 1):
+            r = probe_image(doc[no - 1], no, path)
+            if r:
+                got.append(r)
+                name = os.path.basename(path) + (f" 第{no}页" if doc.page_count > 1 else "")
+                P(f"{name}: 字 {r[0]}  线 {r[1]}  {r[2]}   {verdict(*r)}")
+        doc.close()
+    if len(got) > 1:
+        us, ts = sorted(r[0] for r in got), sorted(r[1] for r in got)
+        rng = lambda v: str(v[0]) if v[0] == v[-1] else f"{v[0]}~{v[-1]}"
+        kinds = "/".join(sorted({r[2] for r in got}))
+        worst = min(got, key=lambda r: (verdict(*r) == "合适，直接跑", r[0]))
+        P(f"汇总 {len(got)} 张: 字 {rng(us)}  线 {rng(ts)}  {kinds}   {verdict(*worst)}")
+    if got and all(verdict(*r) == "合适，直接跑" for r in got):
+        P("都合适，不用带数字回来。")
+    elif got:
+        P("带回上面" + ("“汇总”那一行" if len(got) > 1 else "那一行") + "就够了（字、线、黑白/灰度）。")
 
 
 def hist_px(values):
@@ -283,26 +335,49 @@ def hist_px(values):
     return "  ".join(f"{k}:{v}" for k, v in sorted(c.items())[:12])
 
 
+IMG_EXT = (".tif", ".tiff", ".png", ".jpg", ".jpeg", ".bmp")
+
+
 def main():
-    if len(sys.argv) < 2:
+    global VERBOSE
+    try:
+        sys.stdout.reconfigure(errors="replace")             # 终端的编码显示不了某个字时不报错
+    except Exception:
+        pass
+    args = [a for a in sys.argv[1:] if a != "-v"]
+    VERBOSE = "-v" in sys.argv[1:]
+    if not args:
         print(__doc__)
         return
-    path = sys.argv[1]
-    doc = pymupdf.open(path)
-    first, last = 1, min(3, doc.page_count)
-    if len(sys.argv) > 2:
-        a, _, b = sys.argv[2].partition("-")
+    first, last = 1, 3
+    if len(args) > 1 and re.fullmatch(r"\d+(-\d+)?", args[-1]):
+        a, _, b = args.pop().partition("-")
         first, last = int(a), int(b or a)
-    meta = doc.metadata or {}
-    P(f"PyMuPDF {pymupdf.__version__}, Python {sys.version.split()[0]}")
+    files = []
+    for a in args:
+        if os.path.isdir(a):
+            files += sorted(f for f in glob.glob(os.path.join(a, "*")) if f.lower().endswith(IMG_EXT + (".pdf",)))
+        else:
+            files += sorted(glob.glob(a)) or [a]
+    D(f"PyMuPDF {pymupdf.__version__}, Python {sys.version.split()[0]}")
+    images = [f for f in files if f.lower().endswith(IMG_EXT)]
+    if images:
+        probe_images(images, first, last)
+    for path in [f for f in files if f not in images]:
+        probe_pdf(path, first, last)
+    with open("probe_result.txt", "w", encoding="utf-8") as f:
+        f.write("\n".join(OUT) + "\n")
+    print("\n细节在 probe_result.txt")
+
+
+def probe_pdf(path, first, last):
+    doc = pymupdf.open(path)
     if not doc.is_pdf:
-        P(f"页数 {doc.page_count}, 格式 {meta.get('format') or '-'}")
-        for no in range(first, min(last, doc.page_count) + 1):
-            probe_image(doc[no - 1], no, path)
-        with open("probe_result.txt", "w", encoding="utf-8") as f:
-            f.write("\n".join(OUT) + "\n")
-        print("\n已写入 probe_result.txt")
+        probe_images([path], first, last)
         return
+    last = min(last, doc.page_count)
+    meta = doc.metadata or {}
+    P(f"=== {os.path.basename(path)}")
     P(f"页数 {doc.page_count}, 加密 {doc.is_encrypted}, 权限码 {doc.permissions}")
     P(f"生成软件 creator: {meta.get('creator') or '-'}  producer: {meta.get('producer') or '-'}  格式: {meta.get('format') or '-'}")
     try:
@@ -310,16 +385,13 @@ def main():
         P(f"PDF 图层开关: {len(cfg)} 个")
     except Exception:
         pass
-    for no in range(first, min(last, doc.page_count) + 1):
+    for no in range(first, last + 1):
         page = doc[no - 1]
         try:
             page.remove_rotation()
         except Exception:
             pass
         probe_page(page, no)
-    with open("probe_result.txt", "w", encoding="utf-8") as f:
-        f.write("\n".join(OUT) + "\n")
-    print("\n已写入 probe_result.txt")
 
 
 if __name__ == "__main__":
