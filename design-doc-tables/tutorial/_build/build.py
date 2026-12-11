@@ -12,6 +12,7 @@ from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 import unit
 from workbook import build as build_wb, read_back, IO_KEYS, IO_HEAD, IO_CALC
 from steps import STEPS, STATES, LESSONS
+from specs import SPECS
 
 GH = "https://github.com/GuangxianZhu/GeneralUsing/blob/main/design-doc-tables/"
 RECALC = os.environ.get("RECALC") or (glob.glob("/root/.claude/skills/synced/*/xlsx/scripts/recalc.py") or [None])[0]
@@ -27,7 +28,7 @@ def recalc(path):
 
 
 # ------------------------------------------------------------ 1. 各状态重算
-CHK, RECON = {}, {}
+CHK, RECON, CALC = {}, {}, {}
 keys = []
 for s in STEPS:
     if s["state"] not in keys:
@@ -36,7 +37,7 @@ for k in keys:
     p = TMP / f"state_{k}.xlsx"
     build_wb(STATES[k], p)
     recalc(p)
-    CHK[k], RECON[k] = read_back(p, len(STATES[k]["io"]))
+    CHK[k], RECON[k], CALC[k] = read_back(p, len(STATES[k]["io"]))
     print("state", k, CHK[k].get("①IO表"), CHK[k].get("⑰未决事项"))
 
 
@@ -211,7 +212,12 @@ def fig_data(f, key, prev):
             {"name": "路径表", "desc": "草稿页。第 2 关用：水能走的每一条路"},
             {"name": "危险清单", "desc": "草稿页。第 3 关用：会出事的地方"},
             {"name": "① IO表", "desc": "第 4 关做"},
-            {"name": "② ⑦ ⑧ ⑨ ⑮", "desc": "现在只有表头，后面的关卡做", "later": 1},
+            {"name": "② 传感器判定、② 液位组合", "desc": "第 5 关做"},
+            {"name": "③ 参数表", "desc": "从第 5 关起边做边攒"},
+            {"name": "⑤ 积木定义", "desc": "第 6 关做"},
+            {"name": "⑦ 输出矩阵", "desc": "第 7 关做"},
+            {"name": "⑥ 步骤表", "desc": "第 8 关做"},
+            {"name": "⑧ ⑨ ⑮", "desc": "现在只有表头，后面的关卡做", "later": 1},
             {"name": "⑰ 未决事项", "desc": "没定的事，每条带负责人和默认值"},
         ]}
     plain = f.get("plain")
@@ -234,6 +240,32 @@ def fig_data(f, key, prev):
         t = list_table(["词", "哪里", "会怎样", "靠什么发现", "去哪张表"], st["hazards"], prev_of("hazards"), (0, 4), req=(1, 2, 3, 4),
                        key=lambda r: (r[0], r[1], r[2]))
         return {"kind": "table", "cap": "危险清单", "legend": True, "table": t}
+    if k == "sheet":
+        sp = SPECS[f["key"]]
+        rows = st.get(f["key"], [])
+        kf = (lambda r: tuple(r[:f["keyn"]])) if f.get("keyn") else (lambda r: r[0])
+        t = list_table(sp["head"], [[("" if v is None else str(v)) for v in r] + [""] * (len(sp["head"]) - len(r)) for r in rows],
+                       [[("" if v is None else str(v)) for v in r] + [""] * (len(sp["head"]) - len(r)) for r in (prev_of(f["key"]) or [])] if prev_of(f["key"]) is not None else None,
+                       sp.get("center", ()), req=sp["req"], key=kf)
+        calc = sp.get("calc", [])
+        if calc:
+            t["calc"] = len(sp["head"])
+            t["head"] = t["head"] + [c[0] for c in calc]
+            for i, row in enumerate(t["rows"]):
+                for v in CALC[key][f["key"]][i]:
+                    v = "" if v is None else str(v)
+                    row["cells"].append({"v": v, "c": {"NG": "ng", "矛盾": "ng", "OK": "ok", "正常": "ok"}.get(v, "ng" if (f["key"] == "params" and v == "0") else "calc")})
+        if f.get("only") is not None:
+            keep = f["only"]
+            t["rows"] = [r for r in t["rows"] if r["cells"][0]["v"] in keep]
+        if f.get("cols"):
+            cols = f["cols"]
+            t["head"] = [t["head"][c] for c in cols]
+            if calc:
+                t["calc"] = sum(1 for c in cols if c < len(sp["head"]))
+            for r in t["rows"]:
+                r["cells"] = [r["cells"][c] for c in cols]
+        return {"kind": "table", "cap": sp["sheet"] + ("：" + f["cap"] if f.get("cap") else ""), "legend": True, "table": t}
     if k == "match":
         return {"kind": "table", "cap": "对号：" + f["cap"], "legend": True, "table": match_table(st, None if plain else pst, f["rows"])}
     raise ValueError(k)
@@ -294,7 +326,7 @@ ws.freeze_panes = "A2"
 wb.save(MAT / "IO表.xlsx")
 for f in SAVE.glob("*.xlsx"):
     f.unlink()
-for name, key in (("00-空白工作簿", "blank"), ("00-完成", "0"), ("01-完成", "1-7"), ("02-完成", "2-7"), ("03-完成", "3-5"), ("04-完成", "4-11")):
+for name, key in (("00-空白工作簿", "blank"), ("00-完成", "0"), ("01-完成", "1-7"), ("02-完成", "2-7"), ("03-完成", "3-5"), ("04-完成", "4-11"), ("05-完成", "5-7"), ("06-完成", "6-6"), ("07-完成", "7-6"), ("08-完成", "8-6")):
     p = SAVE / f"{name}.xlsx"
     build_wb(STATES[key], p)
     j = recalc(p)
@@ -328,7 +360,7 @@ with sync_playwright() as pw:
             k += 1
     # 手机宽度整页截图，给自己检查用
     ph = br.new_page(viewport={"width": 390, "height": 800}, device_scale_factor=2)
-    for sid in ("1-3", "2-6", "3-3"):
+    for sid in ("5-3", "7-4", "8-3"):
         ph.goto(f"file://{ROOT / 'index.html'}#{sid}", wait_until="load")
         ph.screenshot(path=str(TMP / f"phone_{sid}.png"), full_page=True, timeout=30000)
     errs = []
@@ -344,7 +376,7 @@ print("images:", len(list(IMG.glob('*.png'))), "total KB:", sum(f.stat().st_size
 
 # ------------------------------------------------------------ 7. 分关文档
 LAB = {"goal": "目标", "have": "手里有什么", "ask": "问自己", "do": "动手", "found": "发现", "fix": "改", "note": "记一笔", "tip": "提示"}
-FILES = {0: "00-起点材料.md", 1: "01-对号涂色.md", 2: "02-描路径.md", 3: "03-找危险.md", 4: "04-IO表.md"}
+FILES = {0: "00-起点材料.md", 1: "01-对号涂色.md", 2: "02-描路径.md", 3: "03-找危险.md", 4: "04-IO表.md", 5: "05-传感器.md", 6: "06-积木.md", 7: "07-输出矩阵.md", 8: "08-步骤表.md"}
 CAP = {"flow": "配管图", "checks": "检查点", "req": "要求书", "book": "工作簿里的页"}
 for L, fn in FILES.items():
     out = [f"# {LESSONS[L]}", "", f"[教程目录](README.md)　·　想一步一步点着看：下载仓库后打开 `tutorial/index.html`", ""]

@@ -23,6 +23,8 @@ BOX = Border(left=thin, right=thin, top=thin, bottom=thin)
 WRAP = Alignment(wrap_text=True, vertical="top")
 CENTER = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
+from specs import SPECS, ORDER
+
 IO_KEYS = ["tag", "name", "typ", "own", "opt", "kind", "sol", "share", "air", "pwr", "emo", "fb", "note"]
 IO_HEAD = ["位号", "名称", "种类", "所属", "适用", "品名(型式)", "电磁阀/通道", "同SOL / 同阀体", "断气位置", "断电位置", "EMO位置", "开关反馈", "来源备注"]
 IO_CALC = ["②有判定", "⑦有列", "⑧有列", "⑨有报警", "⑮有行"]
@@ -197,7 +199,7 @@ def build(state, path):
         typ = Q(f"$C{r}")
         io_like = f'OR({typ}="DI",{typ}="AI")'
         put(ws, r, 14, f'=IF($A{r}="","",IF({io_like},IF(COUNTIF(\'②传感器判定\'!$A$6:$A$300,{base})>0,"OK","NG"),"—"))', calc=True, center=True)
-        put(ws, r, 15, f'=IF($A{r}="","",IF({typ}="DO",IF(COUNTIF(\'⑦输出矩阵\'!$C$5:$Z$5,"*"&{base}&"*")>0,"OK","NG"),"—"))', calc=True, center=True)
+        put(ws, r, 15, f'=IF($A{r}="","",IF({typ}="DO",IF(SUMPRODUCT(ISNUMBER(SEARCH({base},\'⑦输出矩阵\'!$C$5:$Z$5))*(\'⑦输出矩阵\'!$C$6:$Z$45<>""))>0,"OK","NG"),"—"))', calc=True, center=True)
         put(ws, r, 16, f'=IF($A{r}="","",IF({typ}="DO",IF(COUNTIF(\'⑧联锁CE\'!$C$5:$Z$5,"*"&{base}&"*")>0,"OK","NG"),"—"))', calc=True, center=True)
         put(ws, r, 17, f'=IF($A{r}="","",IF({io_like},IF(COUNTIF(\'⑨报警表\'!$D$6:$D$300,"*"&{base}&"*")>0,"OK","NG"),"—"))', calc=True, center=True)
         put(ws, r, 18, f'=IF($A{r}="","",IF({typ}="DO",IF(COUNTIF(\'⑮手动维护\'!$A$6:$A$100,"*"&{base}&"*")>0,"OK","NG"),"—"))', calc=True, center=True)
@@ -220,10 +222,39 @@ def build(state, path):
         header(s, 5, heads, widths)
         s.freeze_panes = "A6"
         return s
-    skeleton("②传感器判定", "② 传感器判定表", 5,
-             ["位号", "名称", "信号", "滤波/判定延时", "ON条件/上限", "OFF条件/下限", "回差", "断线判定方法", "断线时视为", "合理性检查", "主报警号"],
-             [9, 24, 7, 16, 14, 14, 8, 16, 12, 20, 10])
-    skeleton("⑦输出矩阵", "⑦ 输出矩阵", 7, ["功能-步号", "积木"], [16, 10])
+    for key in ORDER:
+        sp = SPECS[key]
+        calc = sp.get("calc", [])
+        nh = len(sp["head"])
+        ws = B.sheet(sp["sheet"], sp["title"], sp["note"])
+        header(ws, 5, sp["head"] + [c[0] for c in calc], sp["widths"] + [11] * len(calc), calc_from=(nh + 1) if calc else None)
+        rows = state.get(key, [])
+        for i in range(40):
+            r = 6 + i
+            row = rows[i] if i < len(rows) else []
+            for j in range(nh):
+                v = row[j] if j < len(row) else None
+                put(ws, r, j + 1, None if v in ("", None) else v, center=(j in sp.get("center", ())))
+            for k, (h, f) in enumerate(calc):
+                put(ws, r, nh + 1 + k, "=" + f.format(r=r), calc=True, center=True)
+        last = CL(nh)
+        items = [("必填空格", "+".join(f'SUMPRODUCT(($A$6:$A$45<>"")*(${CL(j + 1)}$6:${CL(j + 1)}$45=""))' for j in sp["req"]), "ng"),
+                 ("待确认(?)", QCOUNT(f"$B$6:${last}$45"), "todo")]
+        if any(h.endswith("存在") or h.endswith("有此行") for h, _ in calc):
+            items.append(("对账NG", f'COUNTIF(${CL(nh + 1)}$6:${CL(nh + len(calc))}$45,"NG")', "ng"))
+        items += sp.get("extra", [])
+        B.add_checks(ws, [(a, b, "todo" if c == "info" else c) for a, b, c in items])
+        for j in sp["req"]:
+            c = CL(j + 1)
+            ws.conditional_formatting.add(f"{c}6:{c}45", FormulaRule(formula=[f'AND($A6<>"",LEN(TRIM({c}6))=0)'], fill=RED, font=RED_F))
+        cf_q(ws, f"B6:{last}45", "B6")
+        if calc:
+            rng = f"{CL(nh + 1)}6:{CL(nh + len(calc))}45"
+            cf_flags(ws, rng, f"{CL(nh + 1)}6")
+            ws.conditional_formatting.add(rng, FormulaRule(formula=[f'{CL(nh + 1)}6="矛盾"'], fill=RED, font=RED_F))
+            if key == "params":
+                ws.conditional_formatting.add(rng, FormulaRule(formula=[f'AND($A6<>"",{CL(nh + 1)}6=0)'], fill=RED, font=RED_F))
+        ws.freeze_panes = "B6"
     skeleton("⑧联锁CE", "⑧ 联锁因果矩阵", 11, ["原因", "相关位号"], [20, 16])
     skeleton("⑨报警表", "⑨ 报警表", 12,
              ["报警号", "名称", "检测条件", "相关位号", "判定延时", "等级", "影响范围", "复位方式"], [8, 18, 26, 16, 16, 6, 8, 10])
@@ -301,4 +332,10 @@ def read_back(path, n_io):
             out[ws.title] = d
     ws = wb["①IO表"]
     recon = [[ws.cell(6 + i, c).value for c in range(14, 19)] for i in range(n_io)]
-    return out, recon
+    calc = {}
+    for key in ORDER:
+        sp = SPECS[key]
+        nh, nc = len(sp["head"]), len(sp.get("calc", []))
+        w = wb[sp["sheet"]]
+        calc[key] = [[w.cell(6 + i, nh + 1 + k).value for k in range(nc)] for i in range(40)]
+    return out, recon, calc

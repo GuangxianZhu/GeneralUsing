@@ -9,13 +9,18 @@ LESSONS = {
     2: "第 2 关　描路径",
     3: "第 3 关　找危险",
     4: "第 4 关　① IO 表",
+    5: "第 5 关　② 传感器判定、③ 参数表",
+    6: "第 6 关　⑤ 积木",
+    7: "第 7 关　⑦ 输出矩阵",
+    8: "第 8 关　⑥ 步骤表",
 }
 
 GUIDE = "../"   # 四篇指南相对 tutorial/ 的位置
 
 # ------------------------------------------------------------------ 状态
 def blank():
-    return {"sources": [], "parking": [], "match_draw": [], "match_io": [], "paths": [], "hazards": [], "io": [], "open": []}
+    return {"sources": [], "parking": [], "match_draw": [], "match_io": [], "paths": [], "hazards": [], "io": [], "open": [],
+            "sens": [], "levels": [], "params": [], "blocks": [], "seq": [], "outmx": []}
 
 
 def io_row(tag, name, typ, kind, sol):
@@ -191,6 +196,9 @@ snap("4-10")
 S["sources"][1][7] = "是"
 snap("4-11")
 
+from steps_58 import build_states, STEPS_58
+build_states(S, snap)
+
 A_TAGS = ["V1A", "V2A", "V3A", "V4A", "V5A", "P1A", "H1A", "L1A", "L2A", "L3A", "F1A", "K1A", "T1A"]
 C_TAGS = ["P9", "L91", "L92", "PW", "PA", "EMO", "LK9"]
 DO_AC = ["V1A", "V2A", "V3A", "V4A", "V5A", "P1A", "H1A", "…", "P9"]
@@ -271,7 +279,7 @@ STEPS = [
         ("do", "打开 `存档/00-空白工作簿.xlsx`，每一页都是同样的布局：\n- **第 2、3 行**：检查点。第 3 行是公式，自动数出这一页还有多少问题。\n- **第 4 行**：这一页的写法。\n- **第 5 行**：表头。灰色表头的列是公式，不要往里打字。\n- **第 6 行起**：填数据。"),
         ("fig", {"kind": "book"}),
         ("do", "颜色只有四种意思：\n- **红底**：必填的格子还空着，或者位号重复。\n- **黄底**：以「?」开头，表示还没确认。确认了就把「?」删掉。\n- **NG**：和别的表对不上。\n- **灰底**：公式列。"),
-        ("tip", "现在的工作簿有 13 页：总览、资料清单、停车场，三张草稿页（对号、路径表、危险清单），①，②⑦⑧⑨⑮ 的空表头，⑰。其余的页在后面的关卡里加进来。"),
+        ("tip", "现在的工作簿有 17 页：总览、资料清单、停车场，三张草稿页（对号、路径表、危险清单），① ② ③ ⑤ ⑥ ⑦，⑧⑨⑮ 的空表头，⑰。其余的页在后面的关卡里加进来。"),
         ("tip", "空白的时候总览里就有 1 项 NG：危险清单的「没问过的词 = 6」。它在等第 3 关。"),
     ]),
     dict(id="0-7", lesson=0, title="登记资料", state="0", blocks=[
@@ -397,5 +405,5 @@ STEPS = [
         ("tip", "存档：`存档/04-IO表-完成.xlsx`。打开它和你自己的对比。"),
         ("goal", "这一关用到的套路：\n- 按列填，不按行填；先填能照规则填的（[省力的做法](GUIDE/low-effort-guide.md) 第 2 节）\n- 照规则填完一定抽查边界（第 4、5 步）\n- 每种元件的固定问题：断气位置、同SOL、有没有反馈（[怎么想](GUIDE/thinking-guide.md) 2.2 节）\n- 手指走一遍（[怎么想](GUIDE/thinking-guide.md) 6.2 节）\n- 冒出来的想法马上记到停车场（[省力的做法](GUIDE/low-effort-guide.md) 第 1 节）\n- 不确定的写「?」、进 ⑰、带默认值（[怎么想](GUIDE/thinking-guide.md) 第 8 节）\n- Copilot 的结论逐条核对（[和 Copilot 合作](GUIDE/copilot-guide.md) 第 6 节）"),
     ]),
-]
+] + STEPS_58
 STATES["blank"] = blank()
