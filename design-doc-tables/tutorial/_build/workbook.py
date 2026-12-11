@@ -239,9 +239,9 @@ def build(state, path):
                 put(ws, r, j + 1, None if v in ("", None) else v, center=(j in sp.get("center", ())))
             for k, (h, f) in enumerate(calc):
                 put(ws, r, nh + 1 + k, "=" + f.format(r=r), calc=True, center=True)
-        last = "O" if dyn else CL(nh)
+        last = "R" if dyn else CL(nh)
         if dyn:
-            items = [("必填空格", 'SUMPRODUCT(($A$6:$A$45<>"")*($B$5:$O$5<>"")*($B$6:$O$45=""))', "ng")]
+            items = [("必填空格", 'SUMPRODUCT(($A$6:$A$45<>"")*($B$5:$R$5<>"")*($B$6:$R$45=""))', "ng")]
         else:
             items = [("必填空格", "+".join(f'SUMPRODUCT(($A$6:$A$45<>"")*(${CL(j + 1)}$6:${CL(j + 1)}$45=""))' for j in sp["req"]), "ng")]
         items.append(("待确认(?)", QCOUNT(f"$B$6:${last}$45"), "todo"))
@@ -253,7 +253,7 @@ def build(state, path):
             c = CL(j + 1)
             ws.conditional_formatting.add(f"{c}6:{c}45", FormulaRule(formula=[f'AND($A6<>"",LEN(TRIM({c}6))=0)'], fill=RED, font=RED_F))
         if dyn:
-            ws.conditional_formatting.add("B6:O45", FormulaRule(formula=['AND($A6<>"",B$5<>"",LEN(TRIM(B6))=0)'], fill=RED, font=RED_F))
+            ws.conditional_formatting.add("B6:R45", FormulaRule(formula=['AND($A6<>"",B$5<>"",LEN(TRIM(B6))=0)'], fill=RED, font=RED_F))
         cf_q(ws, f"B6:{last}45", "B6")
         if calc:
             rng = f"{CL(nh + 1)}6:{CL(nh + len(calc))}45"
@@ -262,8 +262,6 @@ def build(state, path):
             if key == "params":
                 ws.conditional_formatting.add(rng, FormulaRule(formula=[f'AND($A6<>"",{CL(nh + 1)}6=0)'], fill=RED, font=RED_F))
         ws.freeze_panes = "B6"
-    skeleton("⑮手动维护", "⑮ 手动/维护表", 16,
-             ["输出", "维护时可手动", "手动时仍有效的联锁(不可绕过)", "另一路自动运行中可否操作", "备注"], [14, 14, 32, 26, 24])
 
     # ---- ⑰ 未决事项
     ws = B.sheet("⑰未决事项", "⑰ 未决事项表",
