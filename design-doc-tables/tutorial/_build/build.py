@@ -16,7 +16,7 @@ from specs import SPECS
 
 GH = "https://github.com/GuangxianZhu/GeneralUsing/blob/main/design-doc-tables/"
 RECALC = os.environ.get("RECALC") or (glob.glob("/root/.claude/skills/synced/*/xlsx/scripts/recalc.py") or [None])[0]
-NG_LABELS = {"必填空格", "对账NG", "位号重复", "缺默认或负责人", "写法不对", "拒绝码未登记", "报警号重复", "缺④的状态", "没报警也没批准"}
+NG_LABELS = {"必填空格", "对账NG", "位号重复", "缺默认或负责人", "写法不对", "拒绝码未登记", "报警号重复", "缺④的状态", "没报警也没批准", "未引用", "④未测格", "⑪未测格", "⑨未测", "⑭未测"}
 TMP = pathlib.Path(tempfile.mkdtemp(prefix="tut_"))
 
 
@@ -237,6 +237,7 @@ def fig_data(f, key, prev):
             {"name": "⑬ 恢复表", "desc": "第 14 关做"},
             {"name": "⑭ 故障对策", "desc": "第 15 关做"},
             {"name": "⑮ 手动维护", "desc": "第 16 关做"},
+            {"name": "⑯ 测试追溯", "desc": "第 17 关做"},
             {"name": "⑰ 未决事项", "desc": "没定的事，每条带负责人和默认值"},
         ]}
     plain = f.get("plain")
@@ -259,6 +260,16 @@ def fig_data(f, key, prev):
         t = list_table(["词", "哪里", "会怎样", "靠什么发现", "去哪张表"], st["hazards"], prev_of("hazards"), (0, 4), req=(1, 2, 3, 4),
                        key=lambda r: (r[0], r[1], r[2]))
         return {"kind": "table", "cap": "危险清单", "legend": True, "table": t}
+    if k == "overview":
+        rows, zero = [], 0
+        for sh_, d in CHK[key].items():
+            for lab, v in d.items():
+                if not v:
+                    zero += 1
+                    continue
+                ng = lab in NG_LABELS
+                rows.append({"cells": [{"v": sh_, "c": ""}, {"v": lab, "c": ""}, {"v": str(v), "c": "c"}, {"v": "NG" if ng else "待确认", "c": "c " + ("ng" if ng else "q")}]})
+        return {"kind": "table", "cap": f"总览：不是 0 的检查点（另外 {zero} 项都是 0）", "table": {"head": ["页", "检查点", "数", "判定"], "rows": rows}}
     if k == "sheet":
         sp = dict(SPECS[f["key"]])
         if sp.get("dyn"):
@@ -352,7 +363,8 @@ for f in SAVE.glob("*.xlsx"):
     f.unlink()
 for name, key in (("00-空白工作簿", "blank"), ("00-完成", "0"), ("01-完成", "1-7"), ("02-完成", "2-7"), ("03-完成", "3-5"), ("04-完成", "4-11"), ("05-完成", "5-7"), ("06-完成", "6-6"), ("07-完成", "7-6"), ("08-完成", "8-6"),
                   ("09-完成", "9-8"), ("10-完成", "10-6"), ("11-完成", "11-6"), ("12-完成", "12-6"),
-                  ("13-完成", "13-6"), ("14-完成", "14-6"), ("15-完成", "15-6"), ("16-完成", "16-6")):
+                  ("13-完成", "13-6"), ("14-完成", "14-6"), ("15-完成", "15-6"), ("16-完成", "16-6"),
+                  ("17-完成", "17-5"), ("18-完成", "18-2"), ("19-完成", "19-2"), ("20-完成", "20-4"), ("21-完成", "21-4")):
     p = SAVE / f"{name}.xlsx"
     src, j = state_file(key)
     shutil.copy(src, p)
@@ -394,7 +406,7 @@ with sync_playwright() as pw:
             k += 1
     # 手机宽度整页截图，给自己检查用
     ph = br.new_page(viewport={"width": 390, "height": 800}, device_scale_factor=2)
-    for sid in os.environ.get("PHONE", "13-6,14-5,15-4,16-5").split(","):
+    for sid in os.environ.get("PHONE", "17-2,18-3,19-4,20-0,21-3").split(","):
         ph.goto(f"file://{ROOT / 'index.html'}#{sid}", wait_until="load")
         ph.screenshot(path=str(TMP / f"phone_{sid}.png"), full_page=True, timeout=30000)
     errs = []
@@ -412,7 +424,8 @@ print("images:", len(list(IMG.glob('*.png'))), "total KB:", sum(f.stat().st_size
 LAB = {"goal": "目标", "have": "手里有什么", "ask": "问自己", "do": "动手", "found": "发现", "fix": "改", "note": "记一笔", "tip": "提示"}
 FILES = {0: "00-起点材料.md", 1: "01-对号涂色.md", 2: "02-描路径.md", 3: "03-找危险.md", 4: "04-IO表.md", 5: "05-传感器.md", 6: "06-积木.md", 7: "07-输出矩阵.md", 8: "08-步骤表.md",
          9: "09-状态表.md", 10: "10-上位接口.md", 11: "11-联锁.md", 12: "12-报警.md",
-         13: "13-两路组合.md", 14: "14-恢复.md", 15: "15-故障对策.md", 16: "16-手动维护.md"}
+         13: "13-两路组合.md", 14: "14-恢复.md", 15: "15-故障对策.md", 16: "16-手动维护.md",
+         17: "17-测试追溯.md", 18: "18-未决事项.md", 19: "19-总览清零.md", 20: "20-练习-加功能.md", 21: "21-练习-改需求.md"}
 CAP = {"flow": "配管图", "checks": "检查点", "req": "要求书", "book": "工作簿里的页"}
 for L, fn in FILES.items():
     out = [f"# {LESSONS[L]}", "", f"[教程目录](README.md)　·　想一步一步点着看：下载仓库后打开 `tutorial/index.html`", ""]

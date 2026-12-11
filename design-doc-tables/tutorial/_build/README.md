@@ -9,6 +9,7 @@
 - `steps_123.py`、`steps_58.py`：第 1～3、5～8 关
 - `states_912.py`、`steps_912.py`：第 9～12 关（状态和文字分开）
 - `states_1316.py`、`steps_1316.py`：第 13～16 关
+- `states_1721.py`、`steps_1721.py`：第 17～21 关（⑯ 的测试行由 `gen_tests` 按各表现状生成）
 - `page.html`：步进页模板
 - `build.py`：生成全部产物；文中的检查点数字取自重算后的工作簿
 

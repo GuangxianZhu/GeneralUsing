@@ -21,6 +21,11 @@ LESSONS = {
     14: "第 14 关　⑬ 恢复",
     15: "第 15 关　⑭ 故障对策",
     16: "第 16 关　⑮ 手动维护",
+    17: "第 17 关　⑯ 测试追溯",
+    18: "第 18 关　⑰ 未决事项",
+    19: "第 19 关　总览清零",
+    20: "第 20 关　练习：加一个功能",
+    21: "第 21 关　练习：改一条需求",
 }
 
 GUIDE = "../"   # 四篇指南相对 tutorial/ 的位置
@@ -30,7 +35,7 @@ def blank():
     return {"sources": [], "parking": [], "match_draw": [], "match_io": [], "paths": [], "hazards": [], "io": [], "open": [],
             "sens": [], "levels": [], "params": [], "blocks": [], "seq": [], "outmx": [],
             "stdef": [], "events": [], "stm": [], "ce": [], "alarm": [], "hif": [],
-            "use": [], "pair": [], "pair_head": [], "res": [], "rec": [], "fm": [], "manual": []}
+            "use": [], "pair": [], "pair_head": [], "res": [], "rec": [], "fm": [], "manual": [], "test": []}
 
 
 def io_row(tag, name, typ, kind, sol):
@@ -214,6 +219,9 @@ states_912.build_states(S, snap)
 import states_1316
 states_1316.build_states(S, snap)
 from steps_1316 import STEPS_1316
+import states_1721
+states_1721.build_states(S, snap)
+from steps_1721 import STEPS_1721
 
 A_TAGS = ["V1A", "V2A", "V3A", "V4A", "V5A", "P1A", "H1A", "L1A", "L2A", "L3A", "F1A", "K1A", "T1A"]
 C_TAGS = ["P9", "L91", "L92", "PW", "PA", "EMO", "LK9"]
@@ -295,7 +303,7 @@ STEPS = [
         ("do", "打开 `存档/00-空白工作簿.xlsx`，每一页都是同样的布局：\n- **第 2、3 行**：检查点。第 3 行是公式，自动数出这一页还有多少问题。\n- **第 4 行**：这一页的写法。\n- **第 5 行**：表头。灰色表头的列是公式，不要往里打字。\n- **第 6 行起**：填数据。"),
         ("fig", {"kind": "book"}),
         ("do", "颜色只有四种意思：\n- **红底**：必填的格子还空着，或者位号重复。\n- **黄底**：以「?」开头，表示还没确认。确认了就把「?」删掉。\n- **NG**：和别的表对不上。\n- **灰底**：公式列。"),
-        ("tip", "现在的工作簿有 25 页：总览、资料清单、停车场，三张草稿页（对号、路径表、危险清单），① 到 ⑮ 各页（② ④ ⑪ 各有两页，表头已经放好），⑰。⑯ 在后面的关卡里加进来。"),
+        ("tip", "现在的工作簿有 26 页：总览、资料清单、停车场，三张草稿页（对号、路径表、危险清单），① 到 ⑰ 各页（② ④ ⑪ 各有两页）。表头已经放好，内容是空的。"),
         ("tip", "空白的时候总览里就有 1 项 NG：危险清单的「没问过的词 = 6」。它在等第 3 关。"),
     ]),
     dict(id="0-7", lesson=0, title="登记资料", state="0", blocks=[
@@ -421,5 +429,5 @@ STEPS = [
         ("tip", "存档：`存档/04-IO表-完成.xlsx`。打开它和你自己的对比。"),
         ("goal", "这一关用到的套路：\n- 按列填，不按行填；先填能照规则填的（[省力的做法](GUIDE/low-effort-guide.md) 第 2 节）\n- 照规则填完一定抽查边界（第 4、5 步）\n- 每种元件的固定问题：断气位置、同SOL、有没有反馈（[怎么想](GUIDE/thinking-guide.md) 2.2 节）\n- 手指走一遍（[怎么想](GUIDE/thinking-guide.md) 6.2 节）\n- 冒出来的想法马上记到停车场（[省力的做法](GUIDE/low-effort-guide.md) 第 1 节）\n- 不确定的写「?」、进 ⑰、带默认值（[怎么想](GUIDE/thinking-guide.md) 第 8 节）\n- Copilot 的结论逐条核对（[和 Copilot 合作](GUIDE/copilot-guide.md) 第 6 节）"),
     ]),
-] + STEPS_58 + STEPS_912 + STEPS_1316
+] + STEPS_58 + STEPS_912 + STEPS_1316 + STEPS_1721
 STATES["blank"] = blank()

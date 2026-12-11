@@ -228,10 +228,12 @@ def build(state, path):
         dyn = sp.get("dyn")
         head = sp["head"] + (list(state.get(dyn, [])) if dyn else [])
         nh = len(head)
+        nrow = sp.get("rows", 40)
+        E = 5 + nrow
         ws = B.sheet(sp["sheet"], sp["title"], sp["note"])
         header(ws, 5, head + [c[0] for c in calc], (sp["widths"] if dyn else sp["widths"] + [11] * len(calc)), calc_from=(nh + 1) if calc else None)
         rows = state.get(key, [])
-        for i in range(40):
+        for i in range(nrow):
             r = 6 + i
             row = rows[i] if i < len(rows) else []
             for j in range(nh):
@@ -243,18 +245,18 @@ def build(state, path):
         if dyn:
             items = [("必填空格", 'SUMPRODUCT(($A$6:$A$45<>"")*($B$5:$R$5<>"")*($B$6:$R$45=""))', "ng")]
         else:
-            items = [("必填空格", "+".join(f'SUMPRODUCT(($A$6:$A$45<>"")*(${CL(j + 1)}$6:${CL(j + 1)}$45=""))' for j in sp["req"]), "ng")]
-        items.append(("待确认(?)", QCOUNT(f"$B$6:${last}$45"), "todo"))
+            items = [("必填空格", "+".join(f'SUMPRODUCT(($A$6:$A${E}<>"")*(${CL(j + 1)}$6:${CL(j + 1)}${E}=""))' for j in sp["req"]), "ng")]
+        items.append(("待确认(?)", QCOUNT(f"$B$6:${last}${E}"), "todo"))
         if any(h.endswith(RECON_SUFFIX) for h, _ in calc):
-            items.append(("对账NG", f'COUNTIF(${CL(nh + 1)}$6:${CL(nh + len(calc))}$45,"NG")', "ng"))
+            items.append(("对账NG", f'COUNTIF(${CL(nh + 1)}$6:${CL(nh + len(calc))}${E},"NG")', "ng"))
         items += sp.get("extra", [])
         B.add_checks(ws, [(a, b, "todo" if c == "info" else c) for a, b, c in items])
         for j in sp["req"]:
             c = CL(j + 1)
-            ws.conditional_formatting.add(f"{c}6:{c}45", FormulaRule(formula=[f'AND($A6<>"",LEN(TRIM({c}6))=0)'], fill=RED, font=RED_F))
+            ws.conditional_formatting.add(f"{c}6:{c}{E}", FormulaRule(formula=[f'AND($A6<>"",LEN(TRIM({c}6))=0)'], fill=RED, font=RED_F))
         if dyn:
             ws.conditional_formatting.add("B6:R45", FormulaRule(formula=['AND($A6<>"",B$5<>"",LEN(TRIM(B6))=0)'], fill=RED, font=RED_F))
-        cf_q(ws, f"B6:{last}45", "B6")
+        cf_q(ws, f"B6:{last}{E}", "B6")
         if calc:
             rng = f"{CL(nh + 1)}6:{CL(nh + len(calc))}45"
             cf_flags(ws, rng, f"{CL(nh + 1)}6")
