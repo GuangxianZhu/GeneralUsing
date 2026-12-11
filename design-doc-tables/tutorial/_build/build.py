@@ -2,7 +2,7 @@
 """生成教程的全部产物：材料、存档、步进页 index.html、彩图、分关文档。
 用法：python build.py        （需要 openpyxl、LibreOffice、playwright + Chrome）
 环境变量 RECALC 指向一个「python recalc.py 文件.xlsx 秒数」形式的重算脚本。"""
-import os, sys, re, json, glob, shutil, subprocess, tempfile, pathlib, html
+import os, sys, re, json, glob, shutil, subprocess, tempfile, pathlib, html, hashlib, pickle
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -16,8 +16,22 @@ from specs import SPECS
 
 GH = "https://github.com/GuangxianZhu/GeneralUsing/blob/main/design-doc-tables/"
 RECALC = os.environ.get("RECALC") or (glob.glob("/root/.claude/skills/synced/*/xlsx/scripts/recalc.py") or [None])[0]
-NG_LABELS = {"必填空格", "对账NG", "位号重复", "缺默认或负责人"}
+NG_LABELS = {"必填空格", "对账NG", "位号重复", "缺默认或负责人", "写法不对", "拒绝码未登记", "报警号重复"}
 TMP = pathlib.Path(tempfile.mkdtemp(prefix="tut_"))
+
+
+CACHE = pathlib.Path(os.environ.get("TUT_CACHE", "/tmp/tut_cache")); CACHE.mkdir(exist_ok=True)
+_SRC = hashlib.md5(b"".join((HERE / n).read_bytes() for n in ("workbook.py", "specs.py"))).hexdigest()
+
+
+def state_file(key):
+    """某个状态重算好的工作簿（按内容缓存）。返回 (路径, 重算结果)。"""
+    h = hashlib.md5((_SRC + json.dumps(STATES[key], ensure_ascii=False, sort_keys=True, default=str)).encode()).hexdigest()
+    p, pj = CACHE / f"{h}.xlsx", CACHE / f"{h}.json"
+    if not (p.exists() and pj.exists()):
+        build_wb(STATES[key], p)
+        pj.write_text(json.dumps(recalc(p)))
+    return p, json.loads(pj.read_text())
 
 
 def recalc(path):
@@ -34,11 +48,9 @@ for s in STEPS:
     if s["state"] not in keys:
         keys.append(s["state"])
 for k in keys:
-    p = TMP / f"state_{k}.xlsx"
-    build_wb(STATES[k], p)
-    recalc(p)
+    p, _ = state_file(k)
     CHK[k], RECON[k], CALC[k] = read_back(p, len(STATES[k]["io"]))
-    print("state", k, CHK[k].get("①IO表"), CHK[k].get("⑰未决事项"))
+    print("state", k, CHK[k].get("①IO表"), CHK[k].get("⑰未决事项"), flush=True)
 
 
 # ------------------------------------------------------------ 2. 文字 → HTML / Markdown
@@ -214,10 +226,14 @@ def fig_data(f, key, prev):
             {"name": "① IO表", "desc": "第 4 关做"},
             {"name": "② 传感器判定、② 液位组合", "desc": "第 5 关做"},
             {"name": "③ 参数表", "desc": "从第 5 关起边做边攒"},
+            {"name": "④ 状态定义、④ 状态迁移", "desc": "第 9 关做"},
             {"name": "⑤ 积木定义", "desc": "第 6 关做"},
-            {"name": "⑦ 输出矩阵", "desc": "第 7 关做"},
             {"name": "⑥ 步骤表", "desc": "第 8 关做"},
-            {"name": "⑧ ⑨ ⑮", "desc": "现在只有表头，后面的关卡做", "later": 1},
+            {"name": "⑦ 输出矩阵", "desc": "第 7 关做"},
+            {"name": "⑧ 联锁CE", "desc": "第 11 关做"},
+            {"name": "⑨ 报警表", "desc": "第 12 关做"},
+            {"name": "⑩ 上位接口", "desc": "第 10 关做"},
+            {"name": "⑮", "desc": "现在只有表头，后面的关卡做", "later": 1},
             {"name": "⑰ 未决事项", "desc": "没定的事，每条带负责人和默认值"},
         ]}
     plain = f.get("plain")
@@ -241,7 +257,12 @@ def fig_data(f, key, prev):
                        key=lambda r: (r[0], r[1], r[2]))
         return {"kind": "table", "cap": "危险清单", "legend": True, "table": t}
     if k == "sheet":
-        sp = SPECS[f["key"]]
+        sp = dict(SPECS[f["key"]])
+        if sp.get("dyn"):
+            sp["head"] = sp["head"] + list(st.get(sp["dyn"], []))
+            sp["req"] = list(range(1, len(sp["head"])))
+        if f.get("names"):
+            f = dict(f, cols=[(sp["head"] + [c[0] for c in sp.get("calc", [])]).index(n) for n in f["names"]])
         rows = st.get(f["key"], [])
         kf = (lambda r: tuple(r[:f["keyn"]])) if f.get("keyn") else (lambda r: r[0])
         t = list_table(sp["head"], [[("" if v is None else str(v)) for v in r] + [""] * (len(sp["head"]) - len(r)) for r in rows],
@@ -326,10 +347,11 @@ ws.freeze_panes = "A2"
 wb.save(MAT / "IO表.xlsx")
 for f in SAVE.glob("*.xlsx"):
     f.unlink()
-for name, key in (("00-空白工作簿", "blank"), ("00-完成", "0"), ("01-完成", "1-7"), ("02-完成", "2-7"), ("03-完成", "3-5"), ("04-完成", "4-11"), ("05-完成", "5-7"), ("06-完成", "6-6"), ("07-完成", "7-6"), ("08-完成", "8-6")):
+for name, key in (("00-空白工作簿", "blank"), ("00-完成", "0"), ("01-完成", "1-7"), ("02-完成", "2-7"), ("03-完成", "3-5"), ("04-完成", "4-11"), ("05-完成", "5-7"), ("06-完成", "6-6"), ("07-完成", "7-6"), ("08-完成", "8-6"),
+                  ("09-完成", "9-8"), ("10-完成", "10-6"), ("11-完成", "11-6"), ("12-完成", "12-6")):
     p = SAVE / f"{name}.xlsx"
-    build_wb(STATES[key], p)
-    j = recalc(p)
+    src, j = state_file(key)
+    shutil.copy(src, p)
     print("存档", name, j["total_formulas"], "formulas, errors:", j.get("total_errors", 0))
 
 # ------------------------------------------------------------ 6. 截图
@@ -337,30 +359,38 @@ from playwright.sync_api import sync_playwright
 for f in IMG.glob("*.png"):
     f.unlink()
 shots, cache = {}, {}
+PAGE_H = hashlib.md5((HERE / "page.html").read_bytes() + unit.flowsheet_svg(True).encode()).hexdigest()
 with sync_playwright() as pw:
     br = pw.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox", "--disable-gpu", "--disable-background-networking", "--no-first-run"])
     pg = br.new_page(viewport={"width": 1400, "height": 900}, device_scale_factor=1.3)
     for i, s in enumerate(data_steps):
-        pg.goto(f"file://{ROOT / 'index.html'}?shot=1#{s['id']}", wait_until="load")
-        pg.evaluate(f"window.scrollTo(0,0)")
+        loaded = False
         k = 0
         for b in s["blocks"]:
             if b["t"] != "fig":
                 continue
             f = b["f"]
-            ck = json.dumps(f, ensure_ascii=False, sort_keys=True) if f["kind"] == "flow" else None
+            js = json.dumps(f, ensure_ascii=False, sort_keys=True)
+            ck = js if f["kind"] == "flow" else None
             if ck and ck in cache:
                 shots[(i, k)] = cache[ck]
             else:
                 name = f"{s['id']}-{k + 1}.png"
-                pg.locator(f"#f-{i}-{k}").screenshot(path=str(IMG / name), timeout=30000)
+                pc = CACHE / (hashlib.md5((PAGE_H + js).encode()).hexdigest() + ".png")
+                if not pc.exists():
+                    if not loaded:
+                        pg.goto(f"file://{ROOT / 'index.html'}?shot=1#{s['id']}", wait_until="load")
+                        pg.evaluate("window.scrollTo(0,0)")
+                        loaded = True
+                    pg.locator(f"#f-{i}-{k}").screenshot(path=str(pc), timeout=30000)
+                shutil.copy(pc, IMG / name)
                 shots[(i, k)] = name
                 if ck:
                     cache[ck] = name
             k += 1
     # 手机宽度整页截图，给自己检查用
     ph = br.new_page(viewport={"width": 390, "height": 800}, device_scale_factor=2)
-    for sid in ("5-3", "7-4", "8-3"):
+    for sid in os.environ.get("PHONE", "9-6,10-3,11-3,12-1").split(","):
         ph.goto(f"file://{ROOT / 'index.html'}#{sid}", wait_until="load")
         ph.screenshot(path=str(TMP / f"phone_{sid}.png"), full_page=True, timeout=30000)
     errs = []
@@ -376,7 +406,8 @@ print("images:", len(list(IMG.glob('*.png'))), "total KB:", sum(f.stat().st_size
 
 # ------------------------------------------------------------ 7. 分关文档
 LAB = {"goal": "目标", "have": "手里有什么", "ask": "问自己", "do": "动手", "found": "发现", "fix": "改", "note": "记一笔", "tip": "提示"}
-FILES = {0: "00-起点材料.md", 1: "01-对号涂色.md", 2: "02-描路径.md", 3: "03-找危险.md", 4: "04-IO表.md", 5: "05-传感器.md", 6: "06-积木.md", 7: "07-输出矩阵.md", 8: "08-步骤表.md"}
+FILES = {0: "00-起点材料.md", 1: "01-对号涂色.md", 2: "02-描路径.md", 3: "03-找危险.md", 4: "04-IO表.md", 5: "05-传感器.md", 6: "06-积木.md", 7: "07-输出矩阵.md", 8: "08-步骤表.md",
+         9: "09-状态表.md", 10: "10-上位接口.md", 11: "11-联锁.md", 12: "12-报警.md"}
 CAP = {"flow": "配管图", "checks": "检查点", "req": "要求书", "book": "工作簿里的页"}
 for L, fn in FILES.items():
     out = [f"# {LESSONS[L]}", "", f"[教程目录](README.md)　·　想一步一步点着看：下载仓库后打开 `tutorial/index.html`", ""]

@@ -23,7 +23,7 @@ BOX = Border(left=thin, right=thin, top=thin, bottom=thin)
 WRAP = Alignment(wrap_text=True, vertical="top")
 CENTER = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
-from specs import SPECS, ORDER
+from specs import SPECS, ORDER, RECON_SUFFIX
 
 IO_KEYS = ["tag", "name", "typ", "own", "opt", "kind", "sol", "share", "air", "pwr", "emo", "fb", "note"]
 IO_HEAD = ["位号", "名称", "种类", "所属", "适用", "品名(型式)", "电磁阀/通道", "同SOL / 同阀体", "断气位置", "断电位置", "EMO位置", "开关反馈", "来源备注"]
@@ -200,7 +200,7 @@ def build(state, path):
         io_like = f'OR({typ}="DI",{typ}="AI")'
         put(ws, r, 14, f'=IF($A{r}="","",IF({io_like},IF(COUNTIF(\'②传感器判定\'!$A$6:$A$300,{base})>0,"OK","NG"),"—"))', calc=True, center=True)
         put(ws, r, 15, f'=IF($A{r}="","",IF({typ}="DO",IF(SUMPRODUCT(ISNUMBER(SEARCH({base},\'⑦输出矩阵\'!$C$5:$Z$5))*(\'⑦输出矩阵\'!$C$6:$Z$45<>""))>0,"OK","NG"),"—"))', calc=True, center=True)
-        put(ws, r, 16, f'=IF($A{r}="","",IF({typ}="DO",IF(COUNTIF(\'⑧联锁CE\'!$C$5:$Z$5,"*"&{base}&"*")>0,"OK","NG"),"—"))', calc=True, center=True)
+        put(ws, r, 16, f'=IF($A{r}="","",IF({typ}="DO",IF(SUMPRODUCT(ISNUMBER(SEARCH({base},\'⑧联锁CE\'!$D$5:$J$5))*(\'⑧联锁CE\'!$D$6:$J$45<>""))>0,"OK","NG"),"—"))', calc=True, center=True)
         put(ws, r, 17, f'=IF($A{r}="","",IF({io_like},IF(COUNTIF(\'⑨报警表\'!$D$6:$D$300,"*"&{base}&"*")>0,"OK","NG"),"—"))', calc=True, center=True)
         put(ws, r, 18, f'=IF($A{r}="","",IF({typ}="DO",IF(COUNTIF(\'⑮手动维护\'!$A$6:$A$100,"*"&{base}&"*")>0,"OK","NG"),"—"))', calc=True, center=True)
     B.add_checks(ws, [
@@ -225,9 +225,11 @@ def build(state, path):
     for key in ORDER:
         sp = SPECS[key]
         calc = sp.get("calc", [])
-        nh = len(sp["head"])
+        dyn = sp.get("dyn")
+        head = sp["head"] + (list(state.get(dyn, [])) if dyn else [])
+        nh = len(head)
         ws = B.sheet(sp["sheet"], sp["title"], sp["note"])
-        header(ws, 5, sp["head"] + [c[0] for c in calc], sp["widths"] + [11] * len(calc), calc_from=(nh + 1) if calc else None)
+        header(ws, 5, head + [c[0] for c in calc], (sp["widths"] if dyn else sp["widths"] + [11] * len(calc)), calc_from=(nh + 1) if calc else None)
         rows = state.get(key, [])
         for i in range(40):
             r = 6 + i
@@ -237,16 +239,21 @@ def build(state, path):
                 put(ws, r, j + 1, None if v in ("", None) else v, center=(j in sp.get("center", ())))
             for k, (h, f) in enumerate(calc):
                 put(ws, r, nh + 1 + k, "=" + f.format(r=r), calc=True, center=True)
-        last = CL(nh)
-        items = [("必填空格", "+".join(f'SUMPRODUCT(($A$6:$A$45<>"")*(${CL(j + 1)}$6:${CL(j + 1)}$45=""))' for j in sp["req"]), "ng"),
-                 ("待确认(?)", QCOUNT(f"$B$6:${last}$45"), "todo")]
-        if any(h.endswith("存在") or h.endswith("有此行") for h, _ in calc):
+        last = "O" if dyn else CL(nh)
+        if dyn:
+            items = [("必填空格", 'SUMPRODUCT(($A$6:$A$45<>"")*($B$5:$O$5<>"")*($B$6:$O$45=""))', "ng")]
+        else:
+            items = [("必填空格", "+".join(f'SUMPRODUCT(($A$6:$A$45<>"")*(${CL(j + 1)}$6:${CL(j + 1)}$45=""))' for j in sp["req"]), "ng")]
+        items.append(("待确认(?)", QCOUNT(f"$B$6:${last}$45"), "todo"))
+        if any(h.endswith(RECON_SUFFIX) for h, _ in calc):
             items.append(("对账NG", f'COUNTIF(${CL(nh + 1)}$6:${CL(nh + len(calc))}$45,"NG")', "ng"))
         items += sp.get("extra", [])
         B.add_checks(ws, [(a, b, "todo" if c == "info" else c) for a, b, c in items])
         for j in sp["req"]:
             c = CL(j + 1)
             ws.conditional_formatting.add(f"{c}6:{c}45", FormulaRule(formula=[f'AND($A6<>"",LEN(TRIM({c}6))=0)'], fill=RED, font=RED_F))
+        if dyn:
+            ws.conditional_formatting.add("B6:O45", FormulaRule(formula=['AND($A6<>"",B$5<>"",LEN(TRIM(B6))=0)'], fill=RED, font=RED_F))
         cf_q(ws, f"B6:{last}45", "B6")
         if calc:
             rng = f"{CL(nh + 1)}6:{CL(nh + len(calc))}45"
@@ -255,9 +262,6 @@ def build(state, path):
             if key == "params":
                 ws.conditional_formatting.add(rng, FormulaRule(formula=[f'AND($A6<>"",{CL(nh + 1)}6=0)'], fill=RED, font=RED_F))
         ws.freeze_panes = "B6"
-    skeleton("⑧联锁CE", "⑧ 联锁因果矩阵", 11, ["原因", "相关位号"], [20, 16])
-    skeleton("⑨报警表", "⑨ 报警表", 12,
-             ["报警号", "名称", "检测条件", "相关位号", "判定延时", "等级", "影响范围", "复位方式"], [8, 18, 26, 16, 16, 6, 8, 10])
     skeleton("⑮手动维护", "⑮ 手动/维护表", 16,
              ["输出", "维护时可手动", "手动时仍有效的联锁(不可绕过)", "另一路自动运行中可否操作", "备注"], [14, 14, 32, 26, 24])
 
