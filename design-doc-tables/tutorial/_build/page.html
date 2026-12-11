@@ -171,7 +171,7 @@ function render(i){
   $('#sel').value = cur; $('#bar').style.width = ((cur + 1) / DATA.steps.length * 100) + '%';
   $('#n').textContent = (cur + 1) + ' / ' + DATA.steps.length;
   $('#prev').disabled = cur === 0; $('#next').disabled = cur === DATA.steps.length - 1;
-  if (location.hash !== '#' + s.id) history.replaceState(null, '', '#' + s.id);
+  try { if (location.hash !== '#' + s.id) history.replaceState(null, '', '#' + s.id); } catch (e) { /* 嵌在预览框里时不让改网址，跳过 */ }
   window.scrollTo(0, 0);
 }
 
