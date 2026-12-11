@@ -1,0 +1,321 @@
+# -*- coding: utf-8 -*-
+"""生成教程的全部产物：材料、存档、步进页 index.html、彩图、分关文档。
+用法：python build.py        （需要 openpyxl、LibreOffice、playwright + Chrome）
+环境变量 RECALC 指向一个「python recalc.py 文件.xlsx 秒数」形式的重算脚本。"""
+import os, sys, re, json, glob, shutil, subprocess, tempfile, pathlib, html
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.path.insert(0, str(HERE))
+import openpyxl
+from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+import unit
+from workbook import build as build_wb, read_back, IO_KEYS, IO_HEAD, IO_CALC
+from steps import STEPS, STATES, LESSONS
+
+GH = "https://github.com/GuangxianZhu/GeneralUsing/blob/main/design-doc-tables/"
+RECALC = os.environ.get("RECALC") or (glob.glob("/root/.claude/skills/synced/*/xlsx/scripts/recalc.py") or [None])[0]
+NG_LABELS = {"必填空格", "对账NG", "位号重复", "缺默认或负责人"}
+TMP = pathlib.Path(tempfile.mkdtemp(prefix="tut_"))
+
+
+def recalc(path):
+    r = subprocess.run([sys.executable, RECALC, str(path), "150"], capture_output=True, text=True, cwd=str(pathlib.Path(RECALC).parent.parent))
+    j = json.loads(r.stdout)
+    assert j.get("status") == "success", (path, r.stdout[:400])
+    return j
+
+
+# ------------------------------------------------------------ 1. 各状态重算
+CHK, RECON = {}, {}
+keys = []
+for s in STEPS:
+    if s["state"] not in keys:
+        keys.append(s["state"])
+for k in keys:
+    p = TMP / f"state_{k}.xlsx"
+    build_wb(STATES[k], p)
+    recalc(p)
+    CHK[k], RECON[k] = read_back(p, len(STATES[k]["io"]))
+    print("state", k, CHK[k].get("①IO表"), CHK[k].get("⑰未决事项"))
+
+
+# ------------------------------------------------------------ 2. 文字 → HTML / Markdown
+def inline(t, mode):
+    t = html.escape(t, quote=False)
+    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
+    t = re.sub(r"`(.+?)`", r"<code>\1</code>", t)
+    t = re.sub(r"\[(.+?)\]\((.+?)\)", lambda m: f'<a href="{m.group(2).replace("GUIDE/", GH)}" target="_blank" rel="noopener">{m.group(1)}</a>', t)
+    return t
+
+
+def to_html(text):
+    out, lines, i = [], text.split("\n"), 0
+    while i < len(lines):
+        ln = lines[i]
+        if not ln.strip():
+            i += 1; continue
+        if ln.startswith("|"):
+            rows = []
+            while i < len(lines) and lines[i].startswith("|"):
+                rows.append([c.strip() for c in lines[i].strip().strip("|").split("|")]); i += 1
+            h = "<table><tr>" + "".join(f"<th>{inline(c, 'h')}</th>" for c in rows[0]) + "</tr>"
+            for r in rows[2:]:
+                h += "<tr>" + "".join(f"<td>{inline(c, 'h')}</td>" for c in r) + "</tr>"
+            out.append(h + "</table>"); continue
+        m = re.match(r"^(\d+\.|-) ", ln)
+        if m:
+            tag = "ol" if m.group(1) != "-" else "ul"
+            items = []
+            while i < len(lines) and re.match(r"^(\d+\.|-) ", lines[i]):
+                items.append(re.sub(r"^(\d+\.|-) ", "", lines[i])); i += 1
+            out.append(f"<{tag}>" + "".join(f"<li>{inline(x, 'h')}</li>" for x in items) + f"</{tag}>"); continue
+        out.append(f"<p>{inline(ln, 'h')}</p>"); i += 1
+    return "".join(out)
+
+
+def fill(text, key):
+    def rep(m):
+        v = CHK[key][m.group(1)][m.group(2)]
+        return str(v)
+    return re.sub(r"\{([^{}.\n]+)\.([^{}\n]+)\}", rep, text)
+
+
+# ------------------------------------------------------------ 3. 图的数据
+def io_table(spec, key, prev):
+    st, pst = STATES[key], STATES[prev] if prev else None
+    tags = [r["tag"] for r in st["io"]]
+    def prev_row(r):
+        if not pst or not pst["io"]:
+            return None
+        hits = [x for x in pst["io"] if x["tag"] == r["tag"]]
+        if len(hits) == 1:
+            return hits[0]
+        hits = [x for x in pst["io"] if x["name"] == r["name"]]
+        return hits[0] if len(hits) == 1 else None
+    head = [IO_HEAD[IO_KEYS.index(c)] for c in spec["cols"]]
+    calc = None
+    if spec.get("recon"):
+        calc = len(head); head += IO_CALC
+    rows = []
+    for t in spec["rows"]:
+        if t == "…":
+            rows.append({"gap": 1}); continue
+        idx = tags.index(t)
+        r = st["io"][idx]
+        pr = prev_row(r)
+        cells = []
+        for c in spec["cols"]:
+            v = r[c] or ""
+            cls = []
+            if c in ("typ", "own", "opt"):
+                cls.append("c")
+                if not v: cls.append("req")
+            if c in ("air", "pwr", "emo", "fb") and r["typ"] == "DO" and not v:
+                cls.append("req")
+            if v.startswith("?"):
+                cls.append("q")
+            if c == "tag" and tags.count(t) > 1:
+                cls.append("dup")
+            if pst is not None and pst["io"] and (pr is None or (pr[c] or "") != v) and v:
+                cls.append("chg")
+            if c == "note":
+                cls.append("wrap")
+            cells.append({"v": v, "c": " ".join(cls)})
+        if spec.get("recon"):
+            for v in RECON[key][idx]:
+                cells.append({"v": v, "c": {"NG": "ng", "OK": "ok"}.get(v, "calc")})
+        rows.append({"rn": 6 + idx, "cells": cells})
+    return {"head": head, "rows": rows, "rn": True, "calc": calc}
+
+
+def list_table(head, rows, prev_rows, center=()):
+    out = []
+    for i, r in enumerate(rows):
+        pr = prev_rows[i] if prev_rows is not None and i < len(prev_rows) else None
+        cells = []
+        for j, v in enumerate(r):
+            v = v or ""
+            cls = ["c"] if j in center else []
+            if len(v) > 14:
+                cls.append("wrap")
+            if prev_rows is not None and (pr is None or (pr[j] or "") != v) and v:
+                cls.append("chg")
+            cells.append({"v": v, "c": " ".join(cls)})
+        out.append({"cells": cells})
+    return {"head": head, "rows": out}
+
+
+def fig_data(f, key, prev):
+    st, pst = STATES[key], (STATES[prev] if prev else None)
+    k = f["kind"]
+    if k == "flow":
+        return f
+    if k == "io":
+        return {"kind": "table", "cap": "① IO表：" + f["cap"], "table": io_table(f, key, prev), "legend": True}
+    if k == "checks":
+        return {"kind": "checks", "sets": [{"sheet": sh, "items": [{"label": l, "value": v, "kind": "ng" if l in NG_LABELS else "todo"} for l, v in CHK[key][sh].items()]} for sh in f["sheets"]]}
+    if k == "raw":
+        rows = [{"cells": [{"v": str(i + 1), "c": "c"}] + [{"v": v, "c": ""} for v in r]} for i, r in enumerate(unit.raw_io())]
+        return {"kind": "table", "cap": "S02 原始 IO 表（32 行）", "table": {"head": ["No", "位号", "名称", "信号", "型式", "通道"], "rows": rows}}
+    if k == "req":
+        items = []
+        for t in unit.REQUIREMENTS:
+            t = html.escape(t)
+            for w in unit.VAGUE:
+                t = t.replace(w, f"<mark>{w}</mark>")
+            items.append(t)
+        return {"kind": "req", "items": items}
+    if k == "book":
+        return {"kind": "book", "pages": [
+            {"name": "总览", "desc": "所有检查点汇总在这里。每天先看这一页"},
+            {"name": "资料清单", "desc": "拿到的每份资料登记一行"},
+            {"name": "停车场", "desc": "冒出来的、属于别的表的想法，先记这里"},
+            {"name": "① IO表", "desc": "第 4 关做"},
+            {"name": "② ⑦ ⑧ ⑨ ⑮", "desc": "现在只有表头，后面的关卡做", "later": 1},
+            {"name": "⑰ 未决事项", "desc": "没定的事，每条带负责人和默认值"},
+        ]}
+    if k == "src":
+        return {"kind": "table", "cap": "资料清单", "legend": bool(pst and pst["sources"]),
+                "table": list_table(["编号", "文件名", "版本/日期", "类型", "里面有什么", "用来做哪张表", "抄了吗", "核对了吗"], st["sources"], pst["sources"] if pst and pst["sources"] else None, (0, 3, 6, 7))}
+    if k == "open":
+        return {"kind": "table", "cap": "⑰ 未决事项", "legend": True,
+                "table": list_table(["No", "内容", "影响的表", "负责人", "期限", "默认（定之前按此）", "状态", "决定内容"], st["open"], (pst["open"] or None) if pst else None, (0, 2, 3, 6))}
+    if k == "park":
+        return {"kind": "table", "cap": "停车场", "legend": True,
+                "table": list_table(["内容", "去哪张表", "处理了吗"], st["parking"], pst["parking"] if pst else None, (1, 2))}
+    raise ValueError(k)
+
+
+# ------------------------------------------------------------ 4. 组装步骤
+data_steps, md_steps = [], []
+count = {l: sum(1 for s in STEPS if s["lesson"] == l) for l in LESSONS}
+no = {l: 0 for l in LESSONS}
+prev_key = None
+for s in STEPS:
+    key = s["state"]
+    no[s["lesson"]] += 1
+    blocks = []
+    for b in s["blocks"]:
+        t, body = b
+        if t == "fig":
+            blocks.append({"t": "fig", "f": fig_data(body, key, prev_key if prev_key != key else None)})
+        elif t == "ai":
+            blocks.append({"t": "ai", "where": body["where"], "model": body["model"], "prompt": body["prompt"],
+                           "reply": to_html(body["reply"]), "judge": to_html(body["judge"]) if body["judge"] else None,
+                           "_md": body})
+        else:
+            txt = fill(body, key)
+            blocks.append({"t": t, "h": to_html(txt), "_md": txt})
+    data_steps.append({"id": s["id"], "lesson": s["lesson"], "title": s["title"], "no": no[s["lesson"]], "of": count[s["lesson"]], "blocks": blocks})
+    if key != "blank":
+        prev_key = key
+
+page_steps = json.loads(json.dumps(data_steps))
+for s in page_steps:
+    for b in s["blocks"]:
+        b.pop("_md", None)
+DATA = {"lessons": {str(k): v for k, v in LESSONS.items()}, "steps": page_steps}
+page = (HERE / "page.html").read_text(encoding="utf-8")
+page = page.replace("/*FLOW_MONO*/", unit.flowsheet_svg(False)).replace("/*FLOW_COLOR*/", unit.flowsheet_svg(True))
+page = page.replace("/*DATA*/", json.dumps(DATA, ensure_ascii=False).replace("</", "<\\/"))
+(ROOT / "index.html").write_text(page, encoding="utf-8")
+print("index.html", len(page) // 1024, "KB")
+
+# ------------------------------------------------------------ 5. 材料和存档
+MAT = ROOT / "材料"; SAVE = ROOT / "存档"; IMG = ROOT / "img"
+for d in (MAT, SAVE, IMG):
+    d.mkdir(exist_ok=True)
+(MAT / "配管图.svg").write_text(unit.flowsheet_svg(False), encoding="utf-8")
+(MAT / "配管图-涂色.svg").write_text(unit.flowsheet_svg(True), encoding="utf-8")
+(MAT / "要求书.md").write_text("# 两路温水供给单元 要求书（教程用，虚构）\n\n" + "\n".join(f"{i + 1}. {t}" for i, t in enumerate(unit.REQUIREMENTS)) + "\n", encoding="utf-8")
+wb = openpyxl.Workbook(); ws = wb.active; ws.title = "IO表"
+thin = Side(style="thin", color="A6A6A6")
+for j, (h, w) in enumerate(zip(["No", "位号", "名称", "信号", "型式", "通道"], [6, 9, 24, 7, 14, 10])):
+    c = ws.cell(1, j + 1, h); c.font = Font(name="Microsoft YaHei", bold=True); c.fill = PatternFill("solid", fgColor="D9E1F2")
+    c.border = Border(left=thin, right=thin, top=thin, bottom=thin); c.alignment = Alignment(horizontal="center")
+    ws.column_dimensions[chr(65 + j)].width = w
+for i, r in enumerate(unit.raw_io()):
+    for j, v in enumerate([i + 1] + r):
+        c = ws.cell(2 + i, j + 1, v); c.font = Font(name="Microsoft YaHei"); c.border = Border(left=thin, right=thin, top=thin, bottom=thin)
+ws.freeze_panes = "A2"
+wb.save(MAT / "IO表.xlsx")
+for name, key in (("00-空白工作簿", "blank"), ("00-完成", "0"), ("04-开始", "4-0"), ("04-IO表-完成", "4-11")):
+    p = SAVE / f"{name}.xlsx"
+    build_wb(STATES[key], p)
+    j = recalc(p)
+    print("存档", name, j["total_formulas"], "formulas, errors:", j.get("total_errors", 0))
+
+# ------------------------------------------------------------ 6. 截图
+from playwright.sync_api import sync_playwright
+for f in IMG.glob("*.png"):
+    f.unlink()
+shots, cache = {}, {}
+with sync_playwright() as pw:
+    br = pw.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox", "--disable-gpu", "--disable-background-networking", "--no-first-run"])
+    pg = br.new_page(viewport={"width": 1400, "height": 900}, device_scale_factor=1.3)
+    for i, s in enumerate(data_steps):
+        pg.goto(f"file://{ROOT / 'index.html'}?shot=1#{s['id']}", wait_until="load")
+        pg.evaluate(f"window.scrollTo(0,0)")
+        k = 0
+        for b in s["blocks"]:
+            if b["t"] != "fig":
+                continue
+            f = b["f"]
+            ck = json.dumps(f, ensure_ascii=False, sort_keys=True) if f["kind"] == "flow" else None
+            if ck and ck in cache:
+                shots[(i, k)] = cache[ck]
+            else:
+                name = f"{s['id']}-{k + 1}.png"
+                pg.locator(f"#f-{i}-{k}").screenshot(path=str(IMG / name), timeout=30000)
+                shots[(i, k)] = name
+                if ck:
+                    cache[ck] = name
+            k += 1
+    # 手机宽度整页截图，给自己检查用
+    ph = br.new_page(viewport={"width": 390, "height": 800}, device_scale_factor=2)
+    for sid in ("0-2", "4-4", "4-7", "4-11"):
+        ph.goto(f"file://{ROOT / 'index.html'}#{sid}", wait_until="load")
+        ph.screenshot(path=str(TMP / f"phone_{sid}.png"), full_page=True, timeout=30000)
+    errs = []
+    ph.on("pageerror", lambda e: errs.append(str(e)))
+    ph.goto(f"file://{ROOT / 'index.html'}", wait_until="load")
+    for _ in range(len(data_steps) + 2):
+        ph.click("#next", force=True) if not ph.is_disabled("#next") else None
+    print("page errors:", errs, "| last step:", ph.inner_text("#n"))
+    br.close()
+shutil.copy(IMG / shots[(1, 0)], MAT / "配管图.png")
+shutil.copy(IMG / shots[(2, 0)], MAT / "配管图-涂色.png")
+print("images:", len(list(IMG.glob('*.png'))), "total KB:", sum(f.stat().st_size for f in IMG.glob('*.png')) // 1024, "| tmp:", TMP)
+
+# ------------------------------------------------------------ 7. 分关文档
+LAB = {"goal": "目标", "have": "手里有什么", "ask": "问自己", "do": "动手", "found": "发现", "fix": "改", "note": "记一笔", "tip": "提示"}
+FILES = {0: "00-起点材料.md", 4: "04-IO表.md"}
+CAP = {"flow": "配管图", "checks": "检查点", "req": "要求书", "book": "工作簿里的页"}
+for L, fn in FILES.items():
+    out = [f"# {LESSONS[L]}", "", f"[教程目录](README.md)　·　想一步一步点着看：下载仓库后打开 `tutorial/index.html`", ""]
+    for i, s in enumerate(data_steps):
+        if s["lesson"] != L:
+            continue
+        out += [f"## 第 {s['no']} 步　{s['title']}", ""]
+        k = 0
+        for b in s["blocks"]:
+            if b["t"] == "fig":
+                f = b["f"]
+                cap = f.get("cap") or CAP.get(f["kind"], "图")
+                out += [f"![{cap}](img/{shots[(i, k)]})", ""]
+                k += 1
+            elif b["t"] == "ai":
+                m = b["_md"]
+                out += [f"**Copilot**（{m['where']} · {m['model']}）", "", "提示词：", "", "```", m["prompt"], "```", "", "它的回答（示意，不是实录）：", "", m["reply"], ""]
+                if m["judge"]:
+                    out += ["**你的判断**", "", m["judge"], ""]
+            else:
+                txt = b["_md"].replace("GUIDE/", "../")
+                if b["t"] == "ask":
+                    out += [f"> **问自己**　{txt}", ""]
+                else:
+                    out += [f"**{LAB[b['t']]}**", "", txt, ""]
+        out += ["---", ""]
+    (ROOT / fn).write_text("\n".join(out), encoding="utf-8")
+    print(fn, len(out), "lines")

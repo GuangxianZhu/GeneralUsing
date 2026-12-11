@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>跟着做：从图纸到 17 张表</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#22221f;--sub:#66655f;--line:#dedcd3;
+--ask:#185FA5;--askbg:#E6F1FB;--do:#3B6D11;--dobg:#EAF3DE;--found:#854F0B;--foundbg:#FAEEDA;
+--fix:#A32D2D;--fixbg:#FCEBEB;--ai:#534AB7;--aibg:#EEEDFE;--note:#5F5E5A;--notebg:#F1EFE8;--tip:#0F6E56;--tipbg:#E1F5EE;}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans CJK SC","Microsoft YaHei","Yu Gothic","PingFang SC",system-ui,sans-serif;padding-bottom:84px}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 14px}
+header .row{display:flex;gap:10px;align-items:center;max-width:980px;margin:0 auto}
+header h1{font-size:15px;margin:0;font-weight:700;white-space:nowrap}
+header select{flex:1;min-width:0;font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.bar{height:4px;background:var(--line);max-width:980px;margin:8px auto 0;border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--tip);width:0;transition:width .2s}
+main{max-width:980px;margin:0 auto;padding:14px}
+.lesson{font-size:13px;color:var(--sub);margin:6px 0 0}
+h2{font-size:22px;margin:2px 0 14px;font-weight:700}
+.blk{border-left:5px solid var(--line);background:var(--card);border-radius:0 10px 10px 0;padding:10px 14px;margin:12px 0}
+.blk .lab{font-size:13px;font-weight:700;letter-spacing:.04em;display:block;margin-bottom:2px}
+.blk p{margin:6px 0}.blk ol,.blk ul{margin:6px 0;padding-left:1.4em}.blk li{margin:4px 0}
+.blk code{background:#0000000d;border-radius:4px;padding:1px 5px;font-size:.92em}
+.ask{border-color:var(--ask);background:var(--askbg)}.ask .lab{color:var(--ask)}
+.do{border-color:var(--do);background:var(--dobg)}.do .lab{color:var(--do)}
+.found{border-color:var(--found);background:var(--foundbg)}.found .lab{color:var(--found)}
+.fix{border-color:var(--fix);background:var(--fixbg)}.fix .lab{color:var(--fix)}
+.ai{border-color:var(--ai);background:var(--aibg)}.ai .lab{color:var(--ai)}
+.note{border-color:var(--note);background:var(--notebg)}.note .lab{color:var(--note)}
+.tip,.goal,.have{border-color:var(--tip);background:var(--tipbg)}.tip .lab,.goal .lab,.have .lab{color:var(--tip)}
+.ask p{font-size:17px;font-weight:600}
+pre{white-space:pre-wrap;background:#fff;border:1px solid #cfcbee;border-radius:8px;padding:10px 12px;font:13px/1.6 ui-monospace,Consolas,monospace;margin:8px 0}
+.fig{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:14px 0;overflow:hidden}
+.fig .cap{font-size:13px;color:var(--sub);margin:0 2px 8px;font-weight:600}
+.scroll{overflow-x:auto}
+svg.flow{display:block;width:100%;height:auto;min-width:560px}
+svg.flow.hasfocus .el,svg.flow.hasfocus .pipe,svg.flow.hasfocus>text,svg.flow.hasfocus>polygon,svg.flow.hasfocus>g:not(.el){opacity:.28}
+svg.flow.hasfocus .el.focus{opacity:1}
+svg.flow .el.focus .halo{opacity:.9}
+table{border-collapse:collapse;font-size:13px;line-height:1.45}
+table.x th{background:#D9E1F2;font-weight:700;white-space:nowrap}
+table.x th.calc{background:#D0CECE}
+table.x th,table.x td{border:1px solid #a6a6a6;padding:4px 8px;vertical-align:top;text-align:left;white-space:nowrap}
+table.x td.wrap{white-space:normal;min-width:230px}
+table.x td{background:#fff;min-width:44px}
+table.x td.c{text-align:center}
+table.x td.req{background:#FFC7CE}
+table.x td.q{background:#FFEB9C;color:#7F6000}
+table.x td.dup{background:#FFC7CE;color:#9C0006;font-weight:700}
+table.x td.ng{background:#FFC7CE;color:#9C0006;text-align:center}
+table.x td.ok{background:#C6EFCE;color:#006100;text-align:center}
+table.x td.calc{background:#F2F2F2;text-align:center}
+table.x td.chg{box-shadow:inset 0 0 0 3px #1976D2}
+table.x tr.gap td{background:#f3f3f3;color:#888;text-align:center;font-size:12px;padding:1px}
+table.x td.rn,table.x th.rn{background:#ececec;color:#777;text-align:center;font-size:11px;min-width:0;padding:4px 5px}
+.blk table{border-collapse:collapse;font-size:14px;margin:8px 0;background:#fff}
+.blk table th,.blk table td{border:1px solid #c9c6e6;padding:4px 8px;text-align:left;vertical-align:top}
+.blk table th{background:#f4f3ff}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chipset{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.chipset b{display:block;font-size:12px;color:var(--sub);margin-bottom:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:3px 10px;margin:2px 6px 2px 0;font-size:13px;font-weight:600}
+.chip i{font-style:normal;font-size:16px;font-weight:700}
+.chip.zero{background:#C6EFCE;color:#006100}.chip.ng{background:#FFC7CE;color:#9C0006}.chip.todo{background:#FFEB9C;color:#7F6000}
+.legend{font-size:12px;color:var(--sub);margin:8px 2px 0}
+.legend span{display:inline-block;padding:0 6px;margin-right:6px;border:1px solid #a6a6a6}
+.req-doc{font-size:15px}.req-doc ol{margin:4px 0;padding-left:1.5em}.req-doc li{margin:6px 0}
+mark{background:#FFEB9C;padding:0 3px;border-radius:3px}
+.book{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.book div{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
+.book b{display:block;font-size:14px}.book .later{opacity:.55}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 14px;z-index:6}
+nav .row{display:flex;gap:10px;max-width:980px;margin:0 auto;align-items:center}
+nav button{flex:1;font:inherit;font-size:16px;font-weight:700;padding:12px;border-radius:10px;border:1px solid var(--line);background:#fff;cursor:pointer}
+nav button.next{background:var(--tip);border-color:var(--tip);color:#fff}
+nav button:disabled{opacity:.4;cursor:default}
+nav .n{font-size:13px;color:var(--sub);white-space:nowrap}
+body.shot header,body.shot nav{display:none}body.shot{padding:0;background:#fff}body.shot main{padding:8px;max-width:none}
+body.shot .fig{display:table;overflow:visible}body.shot .scroll{overflow:visible}body.shot svg.flow{width:940px}
+.hint,.zoombtn{display:none}
+@media (max-width:700px){.hint{display:block;font-size:12px;color:var(--sub);margin:4px 2px 0}.zoombtn{display:inline-block;font:inherit;font-size:13px;padding:4px 10px;margin:6px 2px 0;border:1px solid var(--line);border-radius:8px;background:#fff}}
+body.shot .hint,body.shot .zoombtn{display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="row"><h1>从图纸到 17 张表</h1><select id="sel" aria-label="跳到某一步"></select></div>
+  <div class="bar"><i id="bar"></i></div>
+</header>
+<main id="main"></main>
+<nav><div class="row"><button id="prev">← 上一步</button><span class="n" id="n"></span><button id="next" class="next">下一步 →</button></div></nav>
+<template id="flow-mono">/*FLOW_MONO*/</template>
+<template id="flow-color">/*FLOW_COLOR*/</template>
+<script>
+const DATA = /*DATA*/;
+const LAB = {goal:'目标',have:'手里有什么',ask:'问自己',do:'动手',found:'发现',fix:'改',note:'记一笔',tip:'提示',ai:'Copilot'};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+let cur = 0;
+
+function tableHTML(t){
+  let h = '<div class="scroll"><table class="x"><tr>';
+  if (t.rn) h += '<th class="rn"></th>';
+  t.head.forEach((x,i) => h += `<th class="${t.calc && i >= t.calc ? 'calc' : ''}">${esc(x)}</th>`);
+  h += '</tr>';
+  t.rows.forEach(r => {
+    if (r.gap) { h += `<tr class="gap"><td colspan="${t.head.length + (t.rn ? 1 : 0)}">⋯</td></tr>`; return; }
+    h += '<tr>';
+    if (t.rn) h += `<td class="rn">${r.rn ?? ''}</td>`;
+    r.cells.forEach(c => h += `<td class="${c.c || ''}">${esc(c.v)}</td>`);
+    h += '</tr>';
+  });
+  return h + '</table></div>';
+}
+
+function figHTML(f, id){
+  let inner = '';
+  if (f.kind === 'flow') {
+    inner = `<div class="cap">${f.colored ? '配管图（按所属涂色）' : '配管图'}</div><div class="scroll" data-flow="${f.colored ? 'color' : 'mono'}" data-focus="${(f.focus || []).join(',')}"></div>` + ((f.focus || []).length ? '<button class="zoombtn" type="button">看全图</button>' : '<div class="hint">左右滑动可以看到整张图</div>');
+  } else if (f.kind === 'checks') {
+    inner = '<div class="cap">检查点（每页第 3 行）</div><div class="chips">' + f.sets.map(s =>
+      `<div class="chipset"><b>${esc(s.sheet)}</b>` + s.items.map(i =>
+        `<span class="chip ${i.value === 0 ? 'zero' : i.kind}">${esc(i.label)} <i>${i.value}</i></span>`).join('') + '</div>').join('') + '</div>';
+  } else if (f.kind === 'req') {
+    inner = '<div class="cap">要求书（S03）</div><div class="req-doc"><ol>' + f.items.map(x => `<li>${x}</li>`).join('') + '</ol></div>';
+  } else if (f.kind === 'book') {
+    inner = '<div class="cap">工作簿里的页</div><div class="book">' + f.pages.map(p => `<div class="${p.later ? 'later' : ''}"><b>${esc(p.name)}</b>${esc(p.desc)}</div>`).join('') + '</div>';
+  } else {
+    inner = `<div class="cap">${esc(f.cap)}</div>` + tableHTML(f.table) +
+      (f.legend ? '<div class="legend"><span style="box-shadow:inset 0 0 0 3px #1976D2">　</span>这一步新填或改过　<span style="background:#FFC7CE">　</span>必填还空着　<span style="background:#FFEB9C">　</span>带 ? 待确认</div>' : '');
+  }
+  return `<div class="fig" id="${id}">${inner}</div>`;
+}
+
+function render(i){
+  cur = Math.max(0, Math.min(DATA.steps.length - 1, i));
+  const s = DATA.steps[cur];
+  let h = `<p class="lesson">${esc(DATA.lessons[s.lesson])}　·　第 ${s.no} 步 / 共 ${s.of} 步</p><h2>${esc(s.title)}</h2>`;
+  let k = 0;
+  s.blocks.forEach(b => {
+    if (b.t === 'fig') { h += figHTML(b.f, `f-${cur}-${k++}`); return; }
+    if (b.t === 'ai') {
+      h += `<div class="blk ai"><span class="lab">Copilot　·　${esc(b.where)}　·　${esc(b.model)}</span><p>提示词：</p><pre>${esc(b.prompt)}</pre><p>它的回答（示意，不是实录）：</p>${b.reply}${b.judge ? '<p><b>你的判断</b></p>' + b.judge : ''}</div>`;
+      return;
+    }
+    h += `<div class="blk ${b.t}"><span class="lab">${LAB[b.t]}</span>${b.h}</div>`;
+  });
+  $('#main').innerHTML = h;
+  document.querySelectorAll('[data-flow]').forEach(d => {
+    d.appendChild($('#flow-' + d.dataset.flow).content.cloneNode(true));
+    const svg = d.querySelector('svg'), fs = d.dataset.focus ? d.dataset.focus.split(',') : [];
+    if (fs.length) {
+      svg.classList.add('hasfocus'); svg.querySelectorAll('.el').forEach(e => { if (fs.includes(e.dataset.tag)) e.classList.add('focus'); });
+      if (window.innerWidth < 700 && !document.body.classList.contains('shot')) {
+        let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        svg.querySelectorAll('.el.focus').forEach(e => { const b = e.getBBox(); x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height); });
+        const full = svg.getAttribute('viewBox');
+        let w = Math.max(x1 - x0 + 90, 430), h = Math.max(y1 - y0 + 90, 300);
+        let x = Math.max(0, Math.min(960 - w, (x0 + x1) / 2 - w / 2)), y = Math.max(0, Math.min(670 - h, (y0 + y1) / 2 - h / 2));
+        const zoom = `${x} ${y} ${Math.min(w, 960)} ${Math.min(h, 670)}`;
+        const btn = d.parentNode.querySelector('.zoombtn');
+        const set = z => { svg.setAttribute('viewBox', z ? zoom : full); svg.style.minWidth = z ? '0' : ''; btn.textContent = z ? '看全图' : '只看标出来的部分'; btn.dataset.z = z ? 1 : ''; };
+        set(true); btn.onclick = () => set(!btn.dataset.z);
+      }
+    }
+  });
+  $('#sel').value = cur; $('#bar').style.width = ((cur + 1) / DATA.steps.length * 100) + '%';
+  $('#n').textContent = (cur + 1) + ' / ' + DATA.steps.length;
+  $('#prev').disabled = cur === 0; $('#next').disabled = cur === DATA.steps.length - 1;
+  if (location.hash !== '#' + s.id) history.replaceState(null, '', '#' + s.id);
+  window.scrollTo(0, 0);
+}
+
+let g = '';
+DATA.steps.forEach((s, i) => {
+  const L = DATA.lessons[s.lesson];
+  if (L !== g) { $('#sel').insertAdjacentHTML('beforeend', `<optgroup label="${esc(L)}"></optgroup>`); g = L; }
+  $('#sel').lastElementChild.insertAdjacentHTML('beforeend', `<option value="${i}">${s.no}. ${esc(s.title)}</option>`);
+});
+$('#sel').onchange = e => render(+e.target.value);
+$('#prev').onclick = () => render(cur - 1);
+$('#next').onclick = () => render(cur + 1);
+document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') render(cur + 1); if (e.key === 'ArrowLeft') render(cur - 1); });
+if (new URLSearchParams(location.search).has('shot')) document.body.classList.add('shot');
+const start = DATA.steps.findIndex(s => '#' + s.id === location.hash);
+render(start < 0 ? 0 : start);
+window.addEventListener('hashchange', () => { const j = DATA.steps.findIndex(s => '#' + s.id === location.hash); if (j >= 0 && j !== cur) render(j); });
+</script>
+</body>
+</html>
