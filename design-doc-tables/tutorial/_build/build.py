@@ -129,21 +129,57 @@ def io_table(spec, key, prev):
     return {"head": head, "rows": rows, "rn": True, "calc": calc}
 
 
-def list_table(head, rows, prev_rows, center=()):
+def list_table(head, rows, prev_rows, center=(), req=(), need=lambda r: True, key=lambda r: r[0]):
     out = []
+    pmap = {key(r): r for r in prev_rows} if prev_rows is not None else None
     for i, r in enumerate(rows):
-        pr = prev_rows[i] if prev_rows is not None and i < len(prev_rows) else None
+        pr = pmap.get(key(r)) if pmap is not None else None
         cells = []
         for j, v in enumerate(r):
             v = v or ""
             cls = ["c"] if j in center else []
             if len(v) > 14:
                 cls.append("wrap")
+            if j in req and not v and need(r):
+                cls.append("req")
+            if v.startswith("?"):
+                cls.append("q")
             if prev_rows is not None and (pr is None or (pr[j] or "") != v) and v:
                 cls.append("chg")
             cells.append({"v": v, "c": " ".join(cls)})
-        out.append({"cells": cells})
-    return {"head": head, "rows": out}
+        out.append({"rn": 6 + i, "cells": cells})
+    return {"head": head, "rows": out, "rn": True}
+
+
+def match_table(st, pst, mode):
+    d, io = st["match_draw"], st["match_io"]
+    pd = pst["match_draw"] if pst else None
+    n = max(len(d), len(io))
+    def row(i, full):
+        a = d[i] if i < len(d) else ""
+        x = io[i] if i < len(io) else ""
+        ca = "chg" if (pd is not None and pd and a and (i >= len(pd) or pd[i] != a)) else ""
+        cells = [{"v": a, "c": ca}]
+        if full:
+            b = "" if not a else ("有" if a in io else "没有")
+            e = "" if not x else ("有" if x in d else "没有")
+            f = "重复" if x and io.count(x) > 1 else ""
+            cells += [{"v": b, "c": "ng" if b == "没有" else "calc"}, {"v": x, "c": ""},
+                      {"v": e, "c": "ng" if e == "没有" else "calc"}, {"v": f, "c": "ng" if f else "calc"}]
+        return {"rn": 6 + i, "cells": cells}
+    full = mode == "bad"
+    if mode == "bad":
+        idx = [i for i in range(n) if (i < len(d) and d[i] not in io) or (i < len(io) and (io[i] not in d or io.count(io[i]) > 1))]
+    else:
+        k = next(i for i, t in enumerate(d) if t in ("VSB", "V5B"))
+        idx = ([0, 1, 2] if mode == "draw" else []) + [k - 1, k, k + 1] + list(range(len(d) - 3, len(d)))
+    rows, last = [], None
+    for i in idx:
+        if last is not None and i != last + 1:
+            rows.append({"gap": 1})
+        rows.append(row(i, full)); last = i
+    head = ["图上的位号", "在 IO 表里？", "IO 表的位号", "在图上？", "重复？"] if full else ["图上的位号"]
+    return {"head": head, "rows": rows, "rn": True, "calc": 99}
 
 
 def fig_data(f, key, prev):
@@ -171,19 +207,35 @@ def fig_data(f, key, prev):
             {"name": "总览", "desc": "所有检查点汇总在这里。每天先看这一页"},
             {"name": "资料清单", "desc": "拿到的每份资料登记一行"},
             {"name": "停车场", "desc": "冒出来的、属于别的表的想法，先记这里"},
+            {"name": "对号", "desc": "草稿页。第 1 关用：图纸和 IO 表对号"},
+            {"name": "路径表", "desc": "草稿页。第 2 关用：水能走的每一条路"},
+            {"name": "危险清单", "desc": "草稿页。第 3 关用：会出事的地方"},
             {"name": "① IO表", "desc": "第 4 关做"},
             {"name": "② ⑦ ⑧ ⑨ ⑮", "desc": "现在只有表头，后面的关卡做", "later": 1},
             {"name": "⑰ 未决事项", "desc": "没定的事，每条带负责人和默认值"},
         ]}
+    plain = f.get("plain")
+    def prev_of(name):
+        return None if (plain or pst is None) else pst[name]
     if k == "src":
         return {"kind": "table", "cap": "资料清单", "legend": bool(pst and pst["sources"]),
                 "table": list_table(["编号", "文件名", "版本/日期", "类型", "里面有什么", "用来做哪张表", "抄了吗", "核对了吗"], st["sources"], pst["sources"] if pst and pst["sources"] else None, (0, 3, 6, 7))}
     if k == "open":
         return {"kind": "table", "cap": "⑰ 未决事项", "legend": True,
-                "table": list_table(["No", "内容", "影响的表", "负责人", "期限", "默认（定之前按此）", "状态", "决定内容"], st["open"], (pst["open"] or None) if pst else None, (0, 2, 3, 6))}
+                "table": list_table(["No", "内容", "影响的表", "负责人", "期限", "默认（定之前按此）", "状态", "决定内容"], st["open"], prev_of("open"), (0, 2, 3, 6),
+                                    req=(3, 5), need=lambda r: r[6] == "未决")}
     if k == "park":
         return {"kind": "table", "cap": "停车场", "legend": True,
-                "table": list_table(["内容", "去哪张表", "处理了吗"], st["parking"], pst["parking"] if pst else None, (1, 2))}
+                "table": list_table(["内容", "去哪张表", "处理了吗"], st["parking"], prev_of("parking"), (1, 2))}
+    if k == "paths":
+        return {"kind": "table", "cap": "路径表", "legend": True,
+                "table": list_table(["路径名", "源", "汇", "要开的阀", "必须关的阀", "靠什么推动", "靠什么知道通了"], st["paths"], prev_of("paths"), req=(1, 2, 3, 4, 5, 6))}
+    if k == "hazards":
+        t = list_table(["词", "哪里", "会怎样", "靠什么发现", "去哪张表"], st["hazards"], prev_of("hazards"), (0, 4), req=(1, 2, 3, 4),
+                       key=lambda r: (r[0], r[1], r[2]))
+        return {"kind": "table", "cap": "危险清单", "legend": True, "table": t}
+    if k == "match":
+        return {"kind": "table", "cap": "对号：" + f["cap"], "legend": True, "table": match_table(st, None if plain else pst, f["rows"])}
     raise ValueError(k)
 
 
@@ -240,7 +292,9 @@ for i, r in enumerate(unit.raw_io()):
         c = ws.cell(2 + i, j + 1, v); c.font = Font(name="Microsoft YaHei"); c.border = Border(left=thin, right=thin, top=thin, bottom=thin)
 ws.freeze_panes = "A2"
 wb.save(MAT / "IO表.xlsx")
-for name, key in (("00-空白工作簿", "blank"), ("00-完成", "0"), ("04-开始", "4-0"), ("04-IO表-完成", "4-11")):
+for f in SAVE.glob("*.xlsx"):
+    f.unlink()
+for name, key in (("00-空白工作簿", "blank"), ("00-完成", "0"), ("01-完成", "1-7"), ("02-完成", "2-7"), ("03-完成", "3-5"), ("04-完成", "4-11")):
     p = SAVE / f"{name}.xlsx"
     build_wb(STATES[key], p)
     j = recalc(p)
@@ -274,7 +328,7 @@ with sync_playwright() as pw:
             k += 1
     # 手机宽度整页截图，给自己检查用
     ph = br.new_page(viewport={"width": 390, "height": 800}, device_scale_factor=2)
-    for sid in ("0-2", "4-4", "4-7", "4-11"):
+    for sid in ("1-3", "2-6", "3-3"):
         ph.goto(f"file://{ROOT / 'index.html'}#{sid}", wait_until="load")
         ph.screenshot(path=str(TMP / f"phone_{sid}.png"), full_page=True, timeout=30000)
     errs = []
@@ -290,7 +344,7 @@ print("images:", len(list(IMG.glob('*.png'))), "total KB:", sum(f.stat().st_size
 
 # ------------------------------------------------------------ 7. 分关文档
 LAB = {"goal": "目标", "have": "手里有什么", "ask": "问自己", "do": "动手", "found": "发现", "fix": "改", "note": "记一笔", "tip": "提示"}
-FILES = {0: "00-起点材料.md", 4: "04-IO表.md"}
+FILES = {0: "00-起点材料.md", 1: "01-对号涂色.md", 2: "02-描路径.md", 3: "03-找危险.md", 4: "04-IO表.md"}
 CAP = {"flow": "配管图", "checks": "检查点", "req": "要求书", "book": "工作簿里的页"}
 for L, fn in FILES.items():
     out = [f"# {LESSONS[L]}", "", f"[教程目录](README.md)　·　想一步一步点着看：下载仓库后打开 `tutorial/index.html`", ""]

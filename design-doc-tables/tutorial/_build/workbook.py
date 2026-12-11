@@ -126,6 +126,63 @@ def build(state, path):
     B.add_checks(ws, [("未处理", 'SUMPRODUCT(($A$6:$A$200<>"")*($C$6:$C$200<>"是"))', "todo")])
     ws.freeze_panes = "A6"
 
+    # ---- 对号
+    ws = B.sheet("对号", "对号：图纸 ↔ IO 表", "A 列贴图上抄下来的位号，D 列贴 IO 表的位号。灰底列自动判断。每一处「没有」「重复」都要在 ⑰ 登记一行。")
+    header(ws, 5, ["图上的位号", "在 IO 表里？", "", "IO 表的位号", "在图上？", "重复？"], [14, 14, 3, 14, 12, 10])
+    for c in (2, 5, 6):
+        ws.cell(5, c).fill = FILL_HDRC
+    md, mi = state.get("match_draw", []), state.get("match_io", [])
+    for i in range(80):
+        r = 6 + i
+        put(ws, r, 1, md[i] if i < len(md) else None)
+        put(ws, r, 2, f'=IF($A{r}="","",IF(COUNTIF($D$6:$D$100,$A{r})>0,"有","没有"))', calc=True, center=True)
+        put(ws, r, 4, mi[i] if i < len(mi) else None)
+        put(ws, r, 5, f'=IF($D{r}="","",IF(COUNTIF($A$6:$A$100,$D{r})>0,"有","没有"))', calc=True, center=True)
+        put(ws, r, 6, f'=IF($D{r}="","",IF(COUNTIF($D$6:$D$100,$D{r})>1,"重复",""))', calc=True, center=True)
+    B.add_checks(ws, [
+        ("只在图上", 'COUNTIF($B$6:$B$100,"没有")', "todo"),
+        ("只在表里", 'COUNTIF($E$6:$E$100,"没有")', "todo"),
+        ("表里重复", 'COUNTIF($F$6:$F$100,"重复")', "todo"),
+    ])
+    for rng, tl in (("B6:B100", "B6"), ("E6:E100", "E6")):
+        ws.conditional_formatting.add(rng, FormulaRule(formula=[f'{tl}="没有"'], fill=RED, font=RED_F))
+    ws.conditional_formatting.add("F6:F100", FormulaRule(formula=['F6="重复"'], fill=RED, font=RED_F))
+    ws.freeze_panes = "A6"
+
+    # ---- 路径表（草稿）
+    ws = B.sheet("路径表", "路径表（草稿，不进设计书）", "只写第1路和公用的路径，第2路相同。没有阀的写「—」。拿不准的写「?」加猜测。")
+    header(ws, 5, ["路径名", "源", "汇", "要开的阀", "必须关的阀", "靠什么推动", "靠什么知道通了"], [12, 12, 12, 12, 18, 18, 30])
+    rows = state.get("paths", [])
+    for i in range(len(rows) + 20):
+        row = rows[i] if i < len(rows) else [None] * 7
+        for j, v in enumerate(row):
+            put(ws, 6 + i, j + 1, v or None)
+    B.add_checks(ws, [
+        ("必填空格", "+".join(f'SUMPRODUCT(($A$6:$A$60<>"")*(${c}$6:${c}$60=""))' for c in "BCDEFG"), "ng"),
+        ("待确认(?)", QCOUNT("$B$6:$G$60"), "todo"),
+        ("没用到的阀", "SUMPRODUCT((LEFT('对号'!$A$6:$A$100,1)=\"V\")*(RIGHT('对号'!$A$6:$A$100,1)<>\"B\")*(COUNTIF($D$6:$D$60,\"*\"&'对号'!$A$6:$A$100&\"*\")=0))", "ng"),
+    ])
+    ws.conditional_formatting.add("B6:G60", FormulaRule(formula=['AND($A6<>"",LEN(TRIM(B6))=0)'], fill=RED, font=RED_F))
+    cf_q(ws, "B6:G60", "B6")
+    ws.freeze_panes = "B6"
+
+    # ---- 危险清单（草稿）
+    ws = B.sheet("危险清单", "危险清单（草稿，第 11 关做 ⑧ 时用）", "六个词：溢、干、热、压、混、漏。每个词至少一行；真的没有就写一行，「哪里」填「无」。")
+    header(ws, 5, ["词", "哪里", "会怎样", "靠什么发现", "去哪张表"], [6, 18, 44, 30, 10])
+    rows = state.get("hazards", [])
+    for i in range(len(rows) + 20):
+        row = rows[i] if i < len(rows) else [None] * 5
+        for j, v in enumerate(row):
+            put(ws, 6 + i, j + 1, v or None, center=(j in (0, 4)))
+    B.add_checks(ws, [
+        ("必填空格", "+".join(f'SUMPRODUCT(($A$6:$A$60<>"")*(${c}$6:${c}$60=""))' for c in "BCDE"), "ng"),
+        ("待确认(?)", QCOUNT("$B$6:$E$60"), "todo"),
+        ("没问过的词", "+".join(f'(COUNTIF($A$6:$A$60,"{w}")=0)' for w in "溢干热压混漏"), "ng"),
+    ])
+    ws.conditional_formatting.add("B6:E60", FormulaRule(formula=['AND($A6<>"",LEN(TRIM(B6))=0)'], fill=RED, font=RED_F))
+    cf_q(ws, "B6:E60", "B6")
+    ws.freeze_panes = "B6"
+
     # ---- ① IO表
     ws = B.sheet("①IO表", "① IO表",
                  "DO 行必须填 断气 / 断电 / EMO 位置和开关反馈（没有反馈写「无」）。第2路的位号 = 第1路位号把末尾 A 换成 B，灰底的对账列按第1路去查。")
