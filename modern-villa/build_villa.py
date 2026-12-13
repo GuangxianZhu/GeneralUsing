@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.join(HERE, "plan"))
 sys.path.insert(0, HERE)
 import villa_plan as vp  # noqa: E402
 import villa_interior  # noqa: E402
+import villa_soft  # noqa: E402
 import villa_placeholders  # noqa: E402
 import export_web  # noqa: E402
 
@@ -1026,6 +1027,7 @@ def main():
     ap.add_argument("--res", default="1920x1080")
     ap.add_argument("--device", default="auto", choices=["auto", "cpu"])
     ap.add_argument("--placeholders", action="store_true", help="摆上软装占位体块（沙发、床、桌椅等）")
+    ap.add_argument("--export-soft", default="", help="单独导出软装 GLB")
     ap.add_argument("--export-web", default="", metavar="DIR", help="导出网页用的 villa.glb 和 villa_data.json 到这个目录")
     ap.add_argument("--only", default="", help="只渲染名字里含这个词的机位")
     ap.add_argument("--out", default=os.path.join(HERE, "out"))
@@ -1047,6 +1049,7 @@ def main():
     build_screens(B)
     build_site(B)
     villa_interior.build_all(B)
+    villa_soft.build_all(B)
     if args.placeholders:
         villa_placeholders.build_all(B)
     B.commit(mats)
@@ -1070,6 +1073,8 @@ def main():
             bpy.ops.render.render(write_still=True)
             print("已渲染", bpy.context.scene.render.filepath)
 
+    if args.export_soft:
+        villa_soft.export_glb(args.export_soft)
     if args.export_web:
         export_web.export(args.export_web, mats, B, SUN_DIR)
 
