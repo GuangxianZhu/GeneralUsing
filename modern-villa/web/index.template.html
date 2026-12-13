@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>暖现代别墅看房</title>
+<meta name="claude:search" content="一栋暖现代风格别墅的 Web 3D 看房演示，用 Three.js 实时渲染。可以用键盘鼠标在三层楼里自由行走，也可以按引导路线逐个房间参观，或切到俯视剖切看户型。右侧面板有楼层小地图、房间跳转、太阳时间滑块和软装预留位开关。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600&display=swap" rel="stylesheet">
+<style>
+/* 布局：全屏 3D 画面，左上是标题和模式切换，右侧是可收起的面板，左下是当前房间说明卡。单一深色主题。 */
+:root {
+  color-scheme: dark;
+  --ink: #171513;            /* 面板底色：带一点暖调的炭黑 */
+  --ink-2: #24211e;          /* 面板里的次级底色 */
+  --line: #3a3531;           /* 分隔线 */
+  --text: #f1ece4;           /* 正文 */
+  --muted: #a89f93;          /* 次要文字 */
+  --wood: #d39a5c;           /* 强调色：木饰面 */
+  --wood-ink: #2a1a0b;       /* 强调色上的文字 */
+  --font-body: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-display: "Noto Serif SC", "Songti SC", "SimSun", serif;
+  --panel-w: 304px;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--ink); color: var(--text);
+  font: 14px/1.6 var(--font-body);
+  overflow: hidden;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--wood); outline-offset: 2px; }
+
+#stage { position: absolute; inset: 0 var(--panel-w) 0 0; }
+body[data-panel="closed"] #stage { right: 0; }
+#view { width: 100%; height: 100%; display: block; touch-action: none; }
+
+.glass {
+  background: color-mix(in srgb, var(--ink) 86%, transparent);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+/* 左上：标题 + 模式 */
+#top {
+  position: absolute; left: 16px; top: 16px; right: 16px;
+  display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; pointer-events: none;
+}
+#top > * { pointer-events: auto; }
+#brand { padding: 8px 14px; display: flex; gap: 12px; align-items: baseline; }
+#brand h1 { font: 600 18px/1.2 var(--font-display); margin: 0; letter-spacing: 0.04em; }
+#brand span { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.seg { display: flex; padding: 4px; gap: 4px; }
+.seg button {
+  border: 0; background: transparent; padding: 6px 14px; border-radius: 7px; color: var(--muted);
+}
+.seg button:hover { color: var(--text); background: var(--ink-2); }
+.seg button[aria-pressed="true"] { background: var(--wood); color: var(--wood-ink); font-weight: 700; }
+
+/* 左下：房间说明卡 */
+#card {
+  position: absolute; left: 16px; bottom: 16px; width: min(380px, calc(100% - 32px));
+  padding: 14px 16px; display: flex; flex-direction: column; gap: 6px;
+}
+#card-level { color: var(--wood); font-size: 12px; letter-spacing: 0.12em; }
+#card-title { font: 600 20px/1.3 var(--font-display); margin: 0; text-wrap: balance; }
+#card-meta { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+#card-note { margin: 0; }
+#card-soft { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#card-soft:empty, #card-note:empty, #card-meta:empty { display: none; }
+.soft-head { color: var(--muted); font-size: 12px; margin-right: 2px; }
+.soft-tag {
+  font-size: 12px; padding: 1px 8px; border: 1px dashed var(--wood); border-radius: 999px; color: var(--wood);
+  font-variant-numeric: tabular-nums;
+}
+.soft-tag.filled { border-style: solid; background: var(--wood); color: var(--wood-ink); }
+body[data-mode="tour"] #card, body[data-mode="overview"] #card { display: none; }
+
+/* 行走提示 */
+#hint {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  padding: 14px 20px; text-align: center; pointer-events: none; transition: opacity 0.3s;
+}
+#hint[data-locked="true"] { opacity: 0; }
+#hint b { color: var(--wood); font-weight: 700; }
+#hint p { margin: 0; }
+#hint p + p { color: var(--muted); font-size: 12px; margin-top: 4px; }
+kbd {
+  font: inherit; font-size: 12px; padding: 0 6px; border: 1px solid var(--line); border-bottom-width: 2px;
+  border-radius: 5px; background: var(--ink-2);
+}
+
+/* 引导看房条 */
+#tour {
+  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+  width: min(620px, calc(100% - 32px)); padding: 14px 16px; display: none; flex-direction: column; gap: 8px;
+}
+body[data-mode="tour"] #tour { display: flex; }
+#tour-head { display: flex; gap: 10px; align-items: baseline; }
+#tour-step { color: var(--wood); font-size: 12px; font-variant-numeric: tabular-nums; }
+#tour-title { font: 600 20px/1.3 var(--font-display); margin: 0; }
+#tour-text { margin: 0; min-height: 3.2em; }
+#tour-dots { display: flex; gap: 6px; flex-wrap: wrap; }
+.dot { width: 22px; height: 6px; border-radius: 3px; border: 0; background: var(--line); padding: 0; }
+.dot[aria-current="true"] { background: var(--wood); }
+#tour-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn {
+  border: 1px solid var(--line); background: var(--ink-2); padding: 6px 14px; border-radius: 7px;
+}
+.btn:hover { border-color: var(--wood); }
+.btn.primary { background: var(--wood); border-color: var(--wood); color: var(--wood-ink); font-weight: 700; }
+.btn[aria-pressed="true"] { border-color: var(--wood); color: var(--wood); }
+#tour-btns .spacer { flex: 1; }
+
+/* 俯视剖切条 */
+#cut {
+  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+  display: none; flex-direction: column; align-items: center; gap: 6px; padding: 8px 10px;
+}
+body[data-mode="overview"] #cut { display: flex; }
+#cut p { margin: 0; color: var(--muted); font-size: 12px; }
+#cut .seg { padding: 0; }
+
+/* 右侧面板 */
+#panel {
+  position: absolute; top: 0; right: 0; bottom: 0; width: var(--panel-w);
+  background: var(--ink); border-left: 1px solid var(--line);
+  overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 18px;
+}
+body[data-panel="closed"] #panel { display: none; }
+#panel-toggle {
+  position: absolute; top: 16px; right: calc(var(--panel-w) + 16px); padding: 6px 12px; z-index: 2;
+}
+body[data-panel="closed"] #panel-toggle { right: 16px; }
+section h2 {
+  font: 500 12px/1 var(--font-body); color: var(--muted); letter-spacing: 0.14em; margin: 0 0 10px;
+  display: flex; justify-content: space-between; align-items: baseline;
+}
+section h2 small { font-size: 12px; letter-spacing: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+#minimap { width: 100%; aspect-ratio: 25 / 20; display: block; background: #5d7a4a; border-radius: 8px; cursor: crosshair; }
+.levels { display: flex; gap: 4px; margin-bottom: 8px; }
+.levels button { flex: 1; border: 1px solid var(--line); background: var(--ink-2); border-radius: 7px; padding: 5px 0; color: var(--muted); }
+.levels button[aria-pressed="true"] { background: var(--wood); border-color: var(--wood); color: var(--wood-ink); font-weight: 700; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; color: var(--muted); font-size: 12px; }
+.legend i { display: inline-block; width: 14px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 5px; }
+.room-level { color: var(--wood); font-size: 12px; margin: 8px 0 6px; }
+.room-level:first-child { margin-top: 0; }
+.room-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--ink-2); border-radius: 999px; padding: 2px 11px; font-size: 13px; }
+.chip:hover { border-color: var(--wood); }
+.chip[aria-current="true"] { background: var(--wood); border-color: var(--wood); color: var(--wood-ink); font-weight: 700; }
+.row { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.row + .row { margin-top: 10px; }
+.row label { flex: 1; }
+.row output { color: var(--wood); font-variant-numeric: tabular-nums; min-width: 3.2em; text-align: right; }
+input[type="range"] { width: 100%; accent-color: var(--wood); margin: 8px 0 0; }
+input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--wood); }
+.keys { margin: 0; padding: 0; list-style: none; color: var(--muted); display: grid; gap: 6px; font-size: 13px; }
+.keys b { color: var(--text); font-weight: 500; }
+
+#loading {
+  position: absolute; inset: 0; display: grid; place-items: center; background: var(--ink); z-index: 5;
+  font: 600 18px var(--font-display); letter-spacing: 0.1em; padding: 24px; text-align: center;
+}
+[hidden] { display: none !important; }
+
+@media (max-width: 760px) {
+  :root { --panel-w: min(304px, 86vw); }
+  #stage { right: 0; }
+  #panel { z-index: 3; box-shadow: -12px 0 40px rgba(0, 0, 0, 0.5); }
+  #panel-toggle { z-index: 4; right: 16px; top: auto; bottom: 16px; }
+  body[data-panel="open"] #panel-toggle { right: 16px; }
+  #brand span { display: none; }
+  #hint { width: 80vw; }
+  #card { bottom: 64px; }
+  #tour, #cut { bottom: 64px; }
+}
+@media (prefers-reduced-motion: reduce) { #hint { transition: none; } }
+</style>
+</head>
+<body data-mode="walk" data-panel="open">
+<div id="stage">
+  <canvas id="view" aria-label="别墅三维画面"></canvas>
+
+  <div id="top">
+    <div id="brand" class="glass"><h1>暖现代别墅</h1><span>三层 · <span id="total-area">651 m²</span> · 硬装完成</span></div>
+    <div class="seg glass" role="group" aria-label="浏览模式">
+      <button type="button" data-mode-btn="walk" aria-pressed="true">自由行走</button>
+      <button type="button" data-mode-btn="tour" aria-pressed="false">引导看房</button>
+      <button type="button" data-mode-btn="overview" aria-pressed="false">俯视剖切</button>
+    </div>
+  </div>
+
+  <div id="hint" class="glass" data-locked="false" hidden>
+    <p><b>点一下画面</b>开始转视角，<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 走动</p>
+    <p>按住 <kbd>Shift</kbd> 加速，<kbd>Esc</kbd> 放开鼠标。走近门会自动打开。</p>
+  </div>
+
+  <div id="card" class="glass" aria-live="polite">
+    <span id="card-level"></span>
+    <h2 id="card-title"></h2>
+    <span id="card-meta"></span>
+    <p id="card-note"></p>
+    <div id="card-soft"></div>
+  </div>
+
+  <div id="tour" class="glass">
+    <div id="tour-head"><span id="tour-step"></span><h2 id="tour-title"></h2></div>
+    <p id="tour-text"></p>
+    <div id="tour-dots"></div>
+    <div id="tour-btns">
+      <button type="button" class="btn" id="tour-prev">上一站</button>
+      <button type="button" class="btn primary" id="tour-next">下一站</button>
+      <button type="button" class="btn" id="tour-auto" aria-pressed="false">自动播放</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="tour-walk">从这里自己走</button>
+    </div>
+  </div>
+
+  <div id="cut" class="glass">
+    <div class="seg" role="group" aria-label="剖切高度">
+      <button type="button" data-cut="all" aria-pressed="true">完整</button>
+      <button type="button" data-cut="roof" aria-pressed="false">掀开屋顶</button>
+      <button type="button" data-cut="f1" aria-pressed="false">看一层</button>
+      <button type="button" data-cut="b1" aria-pressed="false">看地下</button>
+    </div>
+    <p>拖动旋转，滚轮缩放，双击地面走到那里</p>
+  </div>
+
+  <div id="loading">正在搭建别墅…</div>
+</div>
+
+<button type="button" id="panel-toggle" class="btn" aria-expanded="true" aria-controls="panel">面板</button>
+
+<aside id="panel" aria-label="控制面板">
+  <section>
+    <h2>楼层小地图 <small>点地图跳到那里</small></h2>
+    <div class="levels" role="group" aria-label="楼层">
+      <button type="button" data-level="2F" aria-pressed="false">二层</button>
+      <button type="button" data-level="1F" aria-pressed="true">一层</button>
+      <button type="button" data-level="B1" aria-pressed="false">地下</button>
+    </div>
+    <canvas id="minimap"></canvas>
+    <div class="legend">
+      <span><i style="border-color:#8fd0e6"></i>落地玻璃</span>
+      <span><i style="border-color:#f0c48f;border-top-style:dashed"></i>软装位</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>房间</h2>
+    <div id="rooms"></div>
+  </section>
+
+  <section>
+    <h2>光照</h2>
+    <div class="row"><label for="sun-hour">太阳时间</label><output id="sun-label" for="sun-hour">13:30</output></div>
+    <input type="range" id="sun-hour" min="6.5" max="17.5" step="0.25" value="13.5">
+  </section>
+
+  <section>
+    <h2>显示</h2>
+    <div class="row"><label for="toggle-slots">软装预留位 <small id="slot-count" style="color:var(--muted)"></small></label><input type="checkbox" id="toggle-slots" checked></div>
+    <div class="row"><label for="toggle-ao">墙角阴影（费显卡）</label><input type="checkbox" id="toggle-ao" checked></div>
+  </section>
+
+  <section>
+    <h2>操作</h2>
+    <ul class="keys">
+      <li><b>W A S D</b> 或方向键：走动</li>
+      <li><b>鼠标</b>：转视角（先点一下画面）</li>
+      <li><b>Shift</b>：加速　<b>Esc</b>：放开鼠标</li>
+      <li><b>触屏</b>：左侧拖动走，右侧拖动看</li>
+      <li>看房模式下 <b>← →</b> 切换站点</li>
+    </ul>
+  </section>
+</aside>
+<!--APP-->
+</body>
+</html>

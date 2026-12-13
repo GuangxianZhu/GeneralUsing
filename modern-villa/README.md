@@ -8,6 +8,7 @@
 - [x] 建筑外壳和庭院（`build_villa.py`）
 - [x] 客厅、全屋隔墙、楼梯（`villa_interior.py`）
 - [x] 全屋硬装：各房间地面、固定柜体、卫浴、车库、影音室
+- [x] 网页看房（`web/`）：自由行走、引导看房、俯视剖切、软装占位
 - [ ] 软装（见 `HANDOVER.md`）
 
 ## 一键生成
@@ -30,6 +31,26 @@ python build_villa.py --render --samples 256 --res 1920x1080
 - 不加 `--render` 只生成 `villa.blend`。
 - `--only 客厅` 只渲染名字里含"客厅"的机位。
 - `--placeholders` 摆上软装占位体块。
+
+## 网页看房
+
+直接双击打开 `web/dist/villa.html`，单个文件，不需要服务器和网络。
+
+- 自由行走：点一下画面后用鼠标转视角，`W` `A` `S` `D` 走动，`Shift` 加速，走近门自动打开。
+- 引导看房：15 站，可手动翻页或自动播放，随时可以从当前站接着自己走。
+- 俯视剖切：掀开屋顶、只看一层、只看地下。
+- 右侧面板：楼层小地图（点击跳转）、房间列表、太阳时间、软装占位开关。
+
+改了模型以后重新生成网页（需要 Node 18 以上）：
+
+```bash
+python build_villa.py --export-web web/assets
+cd web
+npm install
+npm run build
+```
+
+软装模型放到 `web/assets/soft.glb` 后再 `npm run build`，页面会自动加载并隐藏对应的占位框。
 
 ## 预览（云端 CPU 低采样）
 

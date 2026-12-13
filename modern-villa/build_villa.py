@@ -20,6 +20,7 @@ sys.path.insert(0, HERE)
 import villa_plan as vp  # noqa: E402
 import villa_interior  # noqa: E402
 import villa_placeholders  # noqa: E402
+import export_web  # noqa: E402
 
 WALL_T = 0.30      # 外墙厚
 SLAB_T = 0.30      # 楼板厚
@@ -28,12 +29,34 @@ ROOF_Z = vp.FLOOR_Z["2F"] + vp.FLOOR_HEIGHT["2F"]   # 6.5
 VOID = next(r for r in vp.ROOMS["2F"] if r[0] in vp.VOIDS)[1:]
 
 
+def _box_uv(mesh, origin=(0.0, 0.0, 0.0)):
+    """按面的朝向做盒式投影贴图坐标，单位是米（网页端的贴图靠它平铺）。"""
+    uv = mesh.uv_layers.new(name="UVMap")
+    for poly in mesh.polygons:
+        n = poly.normal
+        ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+        for li in poly.loop_indices:
+            v = mesh.vertices[mesh.loops[li].vertex_index].co
+            x, y, z = v.x + origin[0], v.y + origin[1], v.z + origin[2]
+            if az >= ax and az >= ay:
+                uv.data[li].uv = (x, y)
+            elif ax >= ay:
+                uv.data[li].uv = (y, z)
+            else:
+                uv.data[li].uv = (x, z)
+
+
 # ----------------------------------------------------------------------------
 # 网格收集器：所有方盒按 (分组, 材质) 攒起来，最后每组生成一个物体
 # ----------------------------------------------------------------------------
 class Builder:
     def __init__(self):
         self.parts = {}
+        self.doors = []
+
+    def door(self, name, parts, hinge, kind="swing", level="1F"):
+        """单独成物体的门，原点在门轴上（网页里要能开合）。parts = [(材质, (x0, y0, z0, x1, y1, z1)), ...]"""
+        self.doors.append({"name": name, "parts": parts, "hinge": hinge, "kind": kind, "level": level})
 
     def _part(self, group, mat):
         return self.parts.setdefault((group, mat), ([], []))
@@ -87,11 +110,37 @@ class Builder:
         faces.append(tuple(range(n, n + len(pts))))
 
     def commit(self, materials):
+        coll = bpy.data.collections.new("Doors")
+        bpy.context.scene.collection.children.link(coll)
+        for d in self.doors:
+            hx, hy = d["hinge"]
+            sub = Builder()
+            for mat, b in d["parts"]:
+                sub.box("d", mat, b[0] - hx, b[1] - hy, b[2], b[3] - hx, b[4] - hy, b[5])
+            verts, faces, slots, mats_used = [], [], [], []
+            for (_, mat), (v, f) in sub.parts.items():
+                off = len(verts)
+                verts += v
+                faces += [tuple(i + off for i in face) for face in f]
+                slots += [len(mats_used)] * len(f)
+                mats_used.append(mat)
+            mesh = bpy.data.meshes.new(d["name"])
+            mesh.from_pydata(verts, [], faces)
+            for mat in mats_used:
+                mesh.materials.append(materials[mat])
+            for poly, slot in zip(mesh.polygons, slots):
+                poly.material_index = slot
+            mesh.update()
+            _box_uv(mesh, (hx, hy, 0.0))
+            obj = bpy.data.objects.new(d["name"], mesh)
+            obj.location = (hx, hy, 0.0)
+            coll.objects.link(obj)
         for (group, mat), (verts, faces) in self.parts.items():
             mesh = bpy.data.meshes.new(f"{group}_{mat}")
             mesh.from_pydata(verts, [], faces)
             mesh.materials.append(materials[mat])
             mesh.update()
+            _box_uv(mesh)
             obj = bpy.data.objects.new(f"{group}_{mat}", mesh)
             coll = bpy.data.collections.get(group)
             if coll is None:
@@ -600,11 +649,19 @@ def build_walls(B, level):
             put("Walls", mat, a0, a1, z0, oz0, 0, WALL_T)        # 窗台下
             put("Walls", mat, a0, a1, oz1, z1, 0, WALL_T)        # 窗顶上
             if kind in ("glazing", "window"):
-                put("Glazing", "glass", a0, a1, oz0, oz1, 0.14, 0.16)
                 fw = 0.06
+                n = max(1, math.ceil((a1 - a0) / 2.0))
+                for i in range(n):
+                    b0, b1 = a0 + (a1 - a0) * i / n, a0 + (a1 - a0) * (i + 1) / n
+                    is_open = any(lv == level and (ax_ == "x") == horiz and abs(cc - c) < 1e-6 and b0 < pos < b1
+                                  for lv, ax_, cc, pos in vp.SLIDING_OPEN)
+                    if is_open:                 # 这一格推开：玻璃滑到旁边一格的内侧
+                        s0, s1 = (b0 - (b1 - b0), b0) if i > 0 else (b1, b1 + (b1 - b0))
+                        put("Glazing", "glass", s0 + 0.05, s1 + 0.05, oz0 + fw, oz1 - fw, 0.19, 0.21)
+                    else:
+                        put("Glazing", "glass", b0, b1, oz0, oz1, 0.14, 0.16)
                 put("Glazing", "metal", a0, a1, oz0, oz0 + fw, 0.10, 0.20)
                 put("Glazing", "metal", a0, a1, oz1 - fw, oz1, 0.10, 0.20)
-                n = max(1, math.ceil((a1 - a0) / 2.0))
                 for i in range(n + 1):
                     p = a0 + (a1 - a0) * i / n
                     p0 = min(max(p - fw / 2, a0), a1 - fw)
@@ -613,7 +670,8 @@ def build_walls(B, level):
                 put("Doors", "timber", a0, a1, oz0, oz1, 0.10, 0.16)
                 put("Doors", "metal", a1 - 0.12, a1 - 0.08, oz0 + 0.9, oz0 + 1.3, 0.04, 0.10)   # 拉手
             elif kind == "garage":
-                put("Doors", "metal", a0, a1, oz0, oz1, 0.10, 0.16)
+                B.door("Door_garage", [("metal", (a0, c + ny * 0.10, oz0, a1, c + ny * 0.16, oz1))],
+                       (a0, c + ny * 0.13), kind="lift", level="B1")
 
 
 # ----------------------------------------------------------------------------
@@ -710,14 +768,15 @@ def build_screens(B):
     B.box("Facade", "stone", ix0 + lin, yb, 0.02, ix1 - lin, 17.98, 0.035)
     # 门：一樘 1.2 m 宽的整板木门 + 两侧玻璃 + 通长拉手
     dx0, dx1 = 4.95, 6.15
-    B.box("Doors", "walnut", dx0, yb - 0.06, 0.02, dx1, yb, h1 - lin)
+    door_parts = [("walnut", (dx0, yb - 0.06, 0.02, dx1, yb, h1 - lin)),
+                  ("metal", (dx1 - 0.16, yb + 0.05, 0.5, dx1 - 0.13, yb + 0.08, 2.1)),
+                  ("metal", (dx1 - 0.155, yb, 0.6, dx1 - 0.135, yb + 0.05, 0.62)),
+                  ("metal", (dx1 - 0.155, yb, 2.0, dx1 - 0.135, yb + 0.05, 2.02))]
+    B.door("Door_entry", door_parts, (dx0, yb - 0.03), level="1F")
     for a, b_ in ((ix0 + lin, dx0), (dx1, ix1 - lin)):
         B.box("Glazing", "glass", a, yb - 0.04, 0.02, b_, yb - 0.02, h1 - lin)
         B.box("Glazing", "metal", a, yb - 0.06, h1 - lin - 0.04, b_, yb, h1 - lin)
         B.box("Glazing", "metal", a, yb - 0.06, 0.02, b_, yb, 0.06)
-    B.box("Doors", "metal", dx1 - 0.16, yb + 0.05, 0.5, dx1 - 0.13, yb + 0.08, 2.1)
-    for zz in (0.6, 2.0):
-        B.box("Doors", "metal", dx1 - 0.155, yb, zz, dx1 - 0.135, yb + 0.05, zz + 0.02)
     B.cyl("Lights", "glow", (ix0 + ix1) / 2, 17.5, h1 - lin - 0.01, h1 - lin + 0.01, 0.06)
 
 
@@ -790,7 +849,7 @@ def build_site(B):
         w = (r[2] - r[0]) > (r[3] - r[1])
         B.box("Site", "coping", r[0] - (0 if w else 0.05), r[1] - (0.05 if w else 0), h,
               r[2] + (0 if w else 0.05), r[3] + (0.05 if w else 0), h + 0.06)
-    B.box("Doors", "timber", ex0, sy1 - 0.20, 0.0, ex1, sy1 - 0.15, 2.0)   # 院门
+    B.door("Door_gate", [("timber", (ex0, sy1 - 0.20, 0.0, ex1, sy1 - 0.15, 2.0))], (ex0, sy1 - 0.175), level="1F")   # 院门
     # 街道和场地外的地面
     B.box("Site", "asphalt", sx0 - 60, sy1, -0.25, sx1 + 60, sy1 + 9, -0.04)
     for c in cells_minus((sx0 - 60, sy0 - 60, sx1 + 60, sy1 + 60),
@@ -801,8 +860,11 @@ def build_site(B):
 # ----------------------------------------------------------------------------
 # 光照、相机、渲染
 # ----------------------------------------------------------------------------
+SUN_DIR = (0.30, 0.70, -0.62)      # 光线前进方向：太阳在南偏西，光往北偏东照
+
+
 def setup_light():
-    sun_dir = Vector((0.30, 0.70, -0.62)).normalized()      # 光线前进方向：太阳在南偏西，光往北偏东照
+    sun_dir = Vector(SUN_DIR).normalized()
     light = bpy.data.lights.new("Sun", "SUN")
     light.energy = 6.5
     light.angle = math.radians(0.6)
@@ -909,6 +971,7 @@ def main():
     ap.add_argument("--res", default="1920x1080")
     ap.add_argument("--device", default="auto", choices=["auto", "cpu"])
     ap.add_argument("--placeholders", action="store_true", help="摆上软装占位体块（沙发、床、桌椅等）")
+    ap.add_argument("--export-web", default="", metavar="DIR", help="导出网页用的 villa.glb 和 villa_data.json 到这个目录")
     ap.add_argument("--only", default="", help="只渲染名字里含这个词的机位")
     ap.add_argument("--out", default=os.path.join(HERE, "out"))
     args = ap.parse_args(argv)
@@ -951,6 +1014,9 @@ def main():
             bpy.context.scene.render.filepath = os.path.join(args.out, name + ".jpg")
             bpy.ops.render.render(write_still=True)
             print("已渲染", bpy.context.scene.render.filepath)
+
+    if args.export_web:
+        export_web.export(args.export_web, mats, B, SUN_DIR)
 
 
 if __name__ == "__main__":

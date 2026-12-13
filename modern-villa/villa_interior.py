@@ -52,7 +52,20 @@ def build_partitions(B):
             put("Partitions", "plaster", a0, d0, z0, z1)
             put("Partitions", "plaster", d1, a1, z0, z1)
             put("Partitions", "plaster", d0, d1, z0 + DOOR_H, z1)
-            put("Doors", "timber", d0 + 0.01, d1 - 0.01, z0 + 0.02, z0 + DOOR_H - 0.01, t=0.02)
+            n_door = sum(1 for d in B.doors if d["name"].startswith(f"Door_{level}_")) + 1
+            zb, zt = z0 + 0.02, z0 + DOOR_H - 0.01
+            if vertical:
+                parts = [("timber", (x0 - 0.02, d0 + 0.01, zb, x0 + 0.02, d1 - 0.01, zt)),
+                         ("metal", (x0 - 0.07, d1 - 0.14, z0 + 1.0, x0 + 0.07, d1 - 0.12, z0 + 1.02)),
+                         ("metal", (x0 - 0.07, d1 - 0.14, z0 + 1.0, x0 - 0.05, d1 - 0.04, z0 + 1.02)),
+                         ("metal", (x0 + 0.05, d1 - 0.14, z0 + 1.0, x0 + 0.07, d1 - 0.04, z0 + 1.02))]
+                B.door(f"Door_{level}_{n_door:02d}", parts, (x0, d0 + 0.01), level=level)
+            else:
+                parts = [("timber", (d0 + 0.01, y0 - 0.02, zb, d1 - 0.01, y0 + 0.02, zt)),
+                         ("metal", (d1 - 0.14, y0 - 0.07, z0 + 1.0, d1 - 0.12, y0 + 0.07, z0 + 1.02)),
+                         ("metal", (d1 - 0.14, y0 - 0.07, z0 + 1.0, d1 - 0.04, y0 - 0.05, z0 + 1.02)),
+                         ("metal", (d1 - 0.14, y0 + 0.05, z0 + 1.0, d1 - 0.04, y0 + 0.07, z0 + 1.02))]
+                B.door(f"Door_{level}_{n_door:02d}", parts, (d0 + 0.01, y0), level=level)
 
 
 # ----------------------------------------------------------------------------
@@ -458,7 +471,7 @@ def build_b1(B):
         B.box("Lights", "metal", lx - 0.06, 11.0, zc - 0.05, lx + 0.06, 17.0, zc)
         B.box("Lights", "striplight", lx - 0.04, 11.02, zc - 0.058, lx + 0.04, 16.98, zc - 0.05)
     # 健身房：北墙通长镜面
-    B.box("Sanitary", "mirror", 0.5, 17.68, z + 0.1, 7.0, 17.69, z + 2.3)
+    B.box("Sanitary", "mirror", 0.5, 17.68, z + 0.1, 5.2, 17.69, z + 2.3)
     # 设备间：两个储水罐 + 配电箱
     for cy in (11.0, 12.1):
         B.cyl("Builtins", "lacquer", 0.95, cy, z, z + 1.7, 0.38)
@@ -474,7 +487,7 @@ def build_b1(B):
     x = 0.4
     while x < 6.5:
         B.box("Builtins", "timber", x, 3.31, z, x + 0.06, 3.35, zc)
-        if not 4.75 < x < 5.75:                                # 北墙门洞处不做
+        if not 5.72 < x < 6.72:                                # 北墙门洞处不做
             B.box("Builtins", "timber", x, 9.90, z, x + 0.06, 9.94, zc)
         x += 0.14
     for px in (1.1, 2.7, 4.3, 5.6):
