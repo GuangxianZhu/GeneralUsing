@@ -5,6 +5,7 @@ import os
 import bpy
 
 import villa_plan as vp
+import villa_soft
 
 
 def export(out_dir, mats, B, sun_dir):
@@ -12,11 +13,10 @@ def export(out_dir, mats, B, sun_dir):
     for key, m in mats.items():          # 网页按材质键名换成自己的材质
         m.name = key
     glb = os.path.join(out_dir, "villa.glb")
-    bpy.ops.object.select_all(action="DESELECT")
-    for o in bpy.context.scene.objects:  # 软装单独导出成 soft.glb，这里只带硬装
-        o.select_set(not any(c.name.startswith("Soft_") for c in o.users_collection))
-    bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB", export_apply=True, export_yup=True,
-                              use_selection=True,
+    # 软装独立输出，不把家具重复烘进硬装文件。
+    for obj in bpy.context.scene.objects:
+        obj.select_set(obj.type == 'MESH' and not obj.name.startswith(tuple(a[0]+'_' for a in vp.SOFT_ANCHORS)))
+    bpy.ops.export_scene.gltf(filepath=glb, use_selection=True, export_format="GLB", export_apply=True, export_yup=True,
                               export_cameras=False, export_lights=False, export_texcoords=True,
                               export_normals=True, export_materials="EXPORT")
 
@@ -31,9 +31,9 @@ def export(out_dir, mats, B, sun_dir):
     soft = []
     for a in vp.SOFT_ANCHORS:
         aid, level, kind, x0, y0, x1, y1, facing, room = a
-        cn, h = vp.SOFT_KINDS[kind]
+        cn, h = vp.SOFT_KINDS[kind][:2]
         soft.append({"id": aid, "level": level, "kind": kind, "label": cn, "rect": [x0, y0, x1, y1],
-                     "z": vp.soft_floor_z(a), "h": h, "facing": facing, "room": room})
+                     "z": villa_soft.mount_z(a), "h": h, "facing": facing, "room": room})
     doors = []
     for d in B.doors:
         b = d["parts"][0][1]
