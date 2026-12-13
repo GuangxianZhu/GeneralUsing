@@ -12,7 +12,11 @@ def export(out_dir, mats, B, sun_dir):
     for key, m in mats.items():          # 网页按材质键名换成自己的材质
         m.name = key
     glb = os.path.join(out_dir, "villa.glb")
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in bpy.context.scene.objects:  # 软装单独导出成 soft.glb，这里只带硬装
+        o.select_set(not any(c.name.startswith("Soft_") for c in o.users_collection))
     bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB", export_apply=True, export_yup=True,
+                              use_selection=True,
                               export_cameras=False, export_lights=False, export_texcoords=True,
                               export_normals=True, export_materials="EXPORT")
 

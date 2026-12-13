@@ -2,6 +2,8 @@
 
 软装（沙发、床、椅、植物、车等）不在这里，位置见 villa_plan.SOFT_ANCHORS。
 """
+import math
+
 import villa_plan as vp
 
 PART_T = 0.10          # 隔墙厚
@@ -566,11 +568,23 @@ def _pendant(B, cx, cy, z_bottom, z_ceiling, r=0.11, h=0.28):
 def build_1f(B):
     z = vp.FLOOR_Z["1F"] + 0.02
     top = lambda room: ceiling_z("1F", room) - z - 0.01            # 通顶柜体的高度
-    # 客厅：北墙橡木饰面（四周留阴影缝）+ 内嵌深色石材电视位 + 悬挑矮柜（柜底灯带）+ 通高组合吊灯
-    B.box("Builtins", "oak", 7.62, 17.66, z + 0.02, 15.38, 17.69, 2.98)
+    # 客厅：北墙橡木饰面（四周留阴影缝）+ 内凹的波浪竖条浮雕（顶部洗墙灯）+ 悬挑矮柜（柜底灯带）+ 通高组合吊灯
+    ax0, ax1, az0, az1 = 10.2, 13.4, 0.90, 2.40                    # 浮雕壁龛，中线 x = 11.8 对沙发
+    for c in cells_minus((7.62, z + 0.02, 15.38, 2.98), [(ax0, az0, ax1, az1)]):
+        B.box("Builtins", "oak", c[0], 17.66, c[1], c[2], 17.69, c[3])
     B.box("Lights", "cove", 7.7, 17.665, 2.984, 15.3, 17.695, 2.994)
-    B.box("Builtins", "darkstone", 10.45, 17.652, 0.82, 13.15, 17.66, 2.32)
-    B.box("Builtins", "blackglass", 10.6, 17.644, 0.95, 13.0, 17.652, 2.20)
+    B.box("Builtins", "darkstone", ax0, 17.682, az0, ax1, 17.69, az1)              # 壁龛深色底板
+    fw = 0.012                                                                     # 深色金属收边框
+    for c in cells_minus((ax0 - fw, az0 - fw, ax1 + fw, az1 + fw), [(ax0, az0, ax1, az1)]):
+        B.box("Builtins", "metal", c[0], 17.654, c[1], c[2], 17.66, c[3])
+    B.box("Lights", "cove", ax0 + 0.03, 17.555, az1 - 0.012, ax1 - 0.03, 17.575, az1 - 0.004)  # 顶部洗墙灯
+    pitch = 0.05
+    n = int(round((ax1 - ax0 - 0.04) / pitch))
+    for i in range(n):                                                             # 竖条出墙深度沿两道正弦起伏
+        u = (i + 0.5) / n
+        d = 0.012 + 0.085 * (0.5 + 0.36 * math.sin(u * math.tau * 1.5 - 0.6) + 0.14 * math.sin(u * math.tau * 4.0 + 1.1))
+        fx = ax0 + 0.02 + i * pitch
+        B.box("Builtins", "plaster", fx + 0.001, 17.682 - d, az0 + 0.02, fx + pitch - 0.001, 17.682, az1 - 0.03)
     B.box("Builtins", "walnut", 9.4, 17.26, 0.30, 14.2, 17.66, 0.58)
     B.box("Builtins", "darkstone", 9.38, 17.24, 0.58, 14.22, 17.66, 0.61)
     B.box("Lights", "cove", 9.5, 17.5, 0.288, 14.1, 17.62, 0.30)
