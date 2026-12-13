@@ -16,7 +16,9 @@ from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "plan"))
+sys.path.insert(0, HERE)
 import villa_plan as vp  # noqa: E402
+import villa_interior  # noqa: E402
 
 WALL_T = 0.30      # 外墙厚
 SLAB_T = 0.30      # 楼板厚
@@ -55,6 +57,34 @@ class Builder:
         verts += list(pts)
         faces.append((n, n + 1, n + 2, n + 3))
 
+    def hexa(self, group, mat, bottom, top):
+        """任意六面体：bottom、top 各 4 个点，顺序一致。"""
+        verts, faces = self._part(group, mat)
+        n = len(verts)
+        verts += list(bottom) + list(top)
+        faces += [(n, n + 3, n + 2, n + 1), (n + 4, n + 5, n + 6, n + 7),
+                  (n, n + 1, n + 5, n + 4), (n + 1, n + 2, n + 6, n + 5),
+                  (n + 2, n + 3, n + 7, n + 6), (n + 3, n, n + 4, n + 7)]
+
+    def cyl(self, group, mat, cx, cy, z0, z1, r, n=24):
+        verts, faces = self._part(group, mat)
+        b = len(verts)
+        for z in (z0, z1):
+            for i in range(n):
+                a = 2 * math.pi * i / n
+                verts.append((cx + r * math.cos(a), cy + r * math.sin(a), z))
+        faces.append(tuple(b + i for i in reversed(range(n))))
+        faces.append(tuple(b + n + i for i in range(n)))
+        for i in range(n):
+            j = (i + 1) % n
+            faces.append((b + i, b + j, b + n + j, b + n + i))
+
+    def poly(self, group, mat, pts):
+        verts, faces = self._part(group, mat)
+        n = len(verts)
+        verts += list(pts)
+        faces.append(tuple(range(n, n + len(pts))))
+
     def commit(self, materials):
         for (group, mat), (verts, faces) in self.parts.items():
             mesh = bpy.data.meshes.new(f"{group}_{mat}")
@@ -67,6 +97,12 @@ class Builder:
                 coll = bpy.data.collections.new(group)
                 bpy.context.scene.collection.children.link(coll)
             coll.objects.link(obj)
+            if group == "Soft":                       # 软包家具：倒圆角 + 平滑着色
+                mod = obj.modifiers.new("Bevel", "BEVEL")
+                mod.width = 0.03
+                mod.segments = 4
+                for poly in mesh.polygons:
+                    poly.use_smooth = True
 
 
 # ----------------------------------------------------------------------------
@@ -110,6 +146,57 @@ def _noise_color(nt, bsdf, c1, c2, scale, stretch=(1, 1, 1), bump=0.0, bump_scal
         nt.links.new(bp.outputs["Normal"], bsdf.inputs["Normal"])
 
 
+def _math(nt, op, a, b=None):
+    n = nt.nodes.new("ShaderNodeMath")
+    n.operation = op
+    for i, v in enumerate((a, b)):
+        if v is None:
+            continue
+        if isinstance(v, (int, float)):
+            n.inputs[i].default_value = v
+        else:
+            nt.links.new(v, n.inputs[i])
+    return n.outputs[0]
+
+
+def _formwork(nt, bsdf, panel_w=1.8, panel_h=0.825):
+    """清水混凝土模板分缝 + 拉杆孔。只作用在竖直面上；分缝高度对齐楼层线（3.3 / 4）。"""
+    color = bsdf.inputs["Base Color"].links[0].from_socket
+    normal = bsdf.inputs["Normal"].links[0].from_socket if bsdf.inputs["Normal"].links else None
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sp = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Object"], sp.inputs[0])
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    sn = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(geo.outputs["Normal"], sn.inputs[0])
+    x, y, z = sp.outputs[0], sp.outputs[1], sp.outputs[2]
+    facing_x = _math(nt, "GREATER_THAN", _math(nt, "ABSOLUTE", sn.outputs[0]), 0.5)
+    u = _math(nt, "ADD", x, _math(nt, "MULTIPLY", facing_x, _math(nt, "SUBTRACT", y, x)))
+    vertical = _math(nt, "LESS_THAN", _math(nt, "ABSOLUTE", sn.outputs[2]), 0.5)
+
+    def near(coord, period, offset):          # 到最近一条网格线的距离（米）
+        t = _math(nt, "FRACT", _math(nt, "DIVIDE", _math(nt, "SUBTRACT", coord, offset), period))
+        return _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", 0.5, _math(nt, "ABSOLUTE", _math(nt, "SUBTRACT", t, 0.5))), period)
+
+    joint = _math(nt, "MAXIMUM", _math(nt, "LESS_THAN", near(u, panel_w, 0.0), 0.007),
+                  _math(nt, "LESS_THAN", near(z, panel_h, 0.0), 0.007))
+    hu, hv = near(u, panel_w / 3, panel_w / 6), near(z, panel_h / 2, panel_h / 4)
+    dist = _math(nt, "SQRT", _math(nt, "ADD", _math(nt, "MULTIPLY", hu, hu), _math(nt, "MULTIPLY", hv, hv)))
+    mask = _math(nt, "MULTIPLY", _math(nt, "MAXIMUM", joint, _math(nt, "LESS_THAN", dist, 0.018)), vertical)
+
+    hsv = nt.nodes.new("ShaderNodeHueSaturation")
+    nt.links.new(color, hsv.inputs["Color"])
+    nt.links.new(_math(nt, "SUBTRACT", 1.0, _math(nt, "MULTIPLY", mask, 0.5)), hsv.inputs["Value"])
+    nt.links.new(hsv.outputs["Color"], bsdf.inputs["Base Color"])
+    bp = nt.nodes.new("ShaderNodeBump")
+    bp.inputs["Strength"].default_value = 1.0
+    bp.inputs["Distance"].default_value = 0.01
+    nt.links.new(_math(nt, "SUBTRACT", 1.0, mask), bp.inputs["Height"])
+    if normal is not None:
+        nt.links.new(normal, bp.inputs["Normal"])
+    nt.links.new(bp.outputs["Normal"], bsdf.inputs["Normal"])
+
+
 def _see_through_shadow(nt, bsdf, out):
     """让阳光能穿过玻璃和水面：阴影光线直接当透明处理。"""
     lp = nt.nodes.new("ShaderNodeLightPath")
@@ -126,9 +213,20 @@ def make_materials():
     M = {}
 
     m, nt, b, o = _new_mat("清水混凝土")
-    _noise_color(nt, b, (0.27, 0.27, 0.26), (0.40, 0.39, 0.37), 1.2, bump=0.25, bump_scale=60)
-    b.inputs["Roughness"].default_value = 0.75
+    _noise_color(nt, b, (0.29, 0.29, 0.28), (0.37, 0.36, 0.35), 0.7, bump=0.2, bump_scale=90, detail=12)
+    _formwork(nt, b)
+    b.inputs["Roughness"].default_value = 0.7
     M["concrete"] = m
+
+    m, nt, b, o = _new_mat("深灰石材勒脚")
+    _noise_color(nt, b, (0.07, 0.07, 0.075), (0.12, 0.12, 0.125), 6.0, bump=0.15, bump_scale=60)
+    b.inputs["Roughness"].default_value = 0.55
+    M["plinth"] = m
+
+    m, nt, b, o = _new_mat("绿篱")
+    _noise_color(nt, b, (0.02, 0.07, 0.015), (0.06, 0.15, 0.03), 30.0, bump=1.0, bump_scale=90, detail=10)
+    b.inputs["Roughness"].default_value = 0.8
+    M["hedge"] = m
 
     m, nt, b, o = _new_mat("木饰面")
     _noise_color(nt, b, (0.30, 0.16, 0.07), (0.50, 0.29, 0.14), 3.0, stretch=(14, 14, 0.6),
@@ -158,6 +256,16 @@ def make_materials():
     b.inputs["Transmission Weight"].default_value = 1.0
     b.inputs["Roughness"].default_value = 0.0
     b.inputs["IOR"].default_value = 1.45
+    tc = nt.nodes.new("ShaderNodeTexCoord")              # 轻微的玻璃不平整，让反射有变化
+    nz = nt.nodes.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = 0.35
+    nz.inputs["Detail"].default_value = 1.0
+    nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+    bp = nt.nodes.new("ShaderNodeBump")
+    bp.inputs["Strength"].default_value = 0.03
+    bp.inputs["Distance"].default_value = 0.2
+    nt.links.new(nz.outputs["Fac"], bp.inputs["Height"])
+    nt.links.new(bp.outputs["Normal"], b.inputs["Normal"])
     _see_through_shadow(nt, b, o)
     M["glass"] = m
 
@@ -198,6 +306,77 @@ def make_materials():
     _noise_color(nt, b, (0.035, 0.035, 0.035), (0.07, 0.07, 0.07), 30.0, bump=0.5, bump_scale=200)
     b.inputs["Roughness"].default_value = 0.85
     M["asphalt"] = m
+
+    m, nt, b, o = _new_mat("围墙混凝土")          # 带横向模板纹
+    _noise_color(nt, b, (0.27, 0.27, 0.26), (0.40, 0.39, 0.37), 1.2)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    wv = nt.nodes.new("ShaderNodeTexWave")
+    wv.wave_type = "BANDS"
+    wv.bands_direction = "Z"
+    wv.inputs["Scale"].default_value = 1.6
+    wv.inputs["Distortion"].default_value = 0.3
+    nt.links.new(tc.outputs["Object"], wv.inputs["Vector"])
+    bp = nt.nodes.new("ShaderNodeBump")
+    bp.inputs["Strength"].default_value = 0.5
+    bp.inputs["Distance"].default_value = 0.03
+    nt.links.new(wv.outputs["Fac"], bp.inputs["Height"])
+    nt.links.new(bp.outputs["Normal"], b.inputs["Normal"])
+    b.inputs["Roughness"].default_value = 0.75
+    M["concrete_board"] = m
+
+    m, nt, b, o = _new_mat("屋面碎石")
+    _noise_color(nt, b, (0.20, 0.19, 0.18), (0.38, 0.36, 0.34), 60.0, bump=0.8, bump_scale=120)
+    b.inputs["Roughness"].default_value = 0.9
+    M["gravel"] = m
+
+    m, nt, b, o = _new_mat("浅色压顶石")
+    _noise_color(nt, b, (0.62, 0.60, 0.56), (0.74, 0.72, 0.68), 5.0, bump=0.1, bump_scale=50)
+    b.inputs["Roughness"].default_value = 0.5
+    M["coping"] = m
+
+    m, nt, b, o = _new_mat("布艺")
+    _noise_color(nt, b, (0.55, 0.52, 0.47), (0.66, 0.63, 0.58), 40.0, bump=0.4, bump_scale=400)
+    b.inputs["Roughness"].default_value = 0.9
+    M["fabric"] = m
+
+    m, nt, b, o = _new_mat("皮革")
+    _noise_color(nt, b, (0.36, 0.17, 0.07), (0.46, 0.24, 0.11), 6.0, bump=0.15, bump_scale=250)
+    b.inputs["Roughness"].default_value = 0.45
+    M["leather"] = m
+
+    m, nt, b, o = _new_mat("地毯")
+    _noise_color(nt, b, (0.60, 0.57, 0.50), (0.74, 0.71, 0.64), 25.0, bump=0.8, bump_scale=500)
+    b.inputs["Roughness"].default_value = 1.0
+    M["rug"] = m
+
+    m, nt, b, o = _new_mat("胡桃木")
+    _noise_color(nt, b, (0.14, 0.07, 0.035), (0.27, 0.15, 0.08), 3.0, stretch=(1.2, 12, 12))
+    b.inputs["Roughness"].default_value = 0.35
+    M["walnut"] = m
+
+    m, nt, b, o = _new_mat("灯罩")
+    b.inputs["Base Color"].default_value = (1.0, 0.85, 0.65, 1)
+    b.inputs["Emission Color"].default_value = (1.0, 0.72, 0.42, 1)
+    b.inputs["Emission Strength"].default_value = 12.0
+    M["glow"] = m
+
+    m, nt, b, o = _new_mat("陶盆")
+    b.inputs["Base Color"].default_value = (0.09, 0.09, 0.085, 1)
+    b.inputs["Roughness"].default_value = 0.6
+    M["pot"] = m
+
+    m, nt, b, o = _new_mat("盆土")
+    b.inputs["Base Color"].default_value = (0.03, 0.02, 0.015, 1)
+    M["soil"] = m
+
+    m, nt, b, o = _new_mat("枝干")
+    b.inputs["Base Color"].default_value = (0.12, 0.08, 0.05, 1)
+    M["bark"] = m
+
+    m, nt, b, o = _new_mat("叶片")
+    _noise_color(nt, b, (0.03, 0.10, 0.02), (0.07, 0.20, 0.04), 8.0)
+    b.inputs["Roughness"].default_value = 0.4
+    M["leaf"] = m
 
     m, nt, b, o = _new_mat("白色涂料")
     b.inputs["Base Color"].default_value = (0.85, 0.84, 0.81, 1)
@@ -276,8 +455,8 @@ def level_openings(level):
         if w[0] == level:
             ops.append((w[1], w[2], w[3], w[4], z + w[5], z + w[6], "window"))
     if level == "1F":
-        d = next(d for d in vp.DOORS if d[0] == "1F")
-        ops.append((d[1] - 0.7, d[2], d[1] + 0.7, d[2], z, z + 2.6, "door"))
+        pt = vp.PORTAL
+        ops.append((pt["x0"] + pt["fin"], 18, pt["x1"] - pt["fin"], 18, z, z + pt["head_1f"], "recess"))
     if level == "B1":
         gx0, gy, gx1, _, gh = vp.GARAGE_DOOR
         ops.append((gx0, gy, gx1, gy, z, z + gh, "garage"))
@@ -333,8 +512,12 @@ def build_walls(B, level):
             op = next((m for m in mine if m[0] <= mid <= m[1]), None)
             if op is None:
                 put("Walls", mat, a0, a1, z0, z1, 0, WALL_T)
+                if level == "1F":
+                    put("Plinth", "plinth", a0, a1, z0, z0 + 0.30, -0.04, 0)
                 continue
             _, _, oz0, oz1, kind = op
+            if level == "1F" and oz0 - z0 >= 0.30:
+                put("Plinth", "plinth", a0, a1, z0, z0 + 0.30, -0.04, 0)
             put("Walls", mat, a0, a1, z0, oz0, 0, WALL_T)        # 窗台下
             put("Walls", mat, a0, a1, oz1, z1, 0, WALL_T)        # 窗顶上
             if kind in ("glazing", "window"):
@@ -370,20 +553,25 @@ def build_slabs(B):
         x0, y0, x1, y1 = inset_rect(r, "1F")
         if r is WING:
             y1 = 10.0
-        B.box("Slabs", "concrete", x0, y0, -SLAB_T, x1, y1, 0)
         if r is BAR:
-            B.box("Floors", "floor", x0 + WALL_T, 10.0, 0, x1 - WALL_T, y1 - WALL_T, 0.02)
+            for c in cells_minus((x0, y0, x1, y1), [vp.STAIR_HOLE]):
+                B.box("Slabs", "concrete", c[0], c[1], -SLAB_T, c[2], c[3], 0)
+            for c in cells_minus((x0 + WALL_T, 10.0, x1 - WALL_T, y1 - WALL_T), [vp.STAIR_HOLE]):
+                B.box("Floors", "floor", c[0], c[1], 0, c[2], c[3], 0.02)
         else:
+            B.box("Slabs", "concrete", x0, y0, -SLAB_T, x1, y1, 0)
             B.box("Floors", "floor", x0 + WALL_T, y0 + WALL_T, 0, x1 - 0.1, 10.0, 0.02)
     # 二层楼板（客厅上空留洞）
     z = vp.FLOOR_Z["2F"]
     for r in ((0, 10, 7.5, 18), (15.5, 10, 22, 18), (7.5, 16.5, 15.5, 18), WING):
         x0, y0, x1, y1 = inset_rect(r, "2F")
-        B.box("Slabs", "concrete", x0, y0, z - SLAB_T, x1, y1, z)
-        B.box("Floors", "floor", x0 + 0.01, y0 + 0.01, z, x1 - 0.01, y1 - 0.01, z + 0.02)
+        for c in cells_minus((x0, y0, x1, y1), [vp.STAIR_HOLE]):
+            B.box("Slabs", "concrete", c[0], c[1], z - SLAB_T, c[2], c[3], z)
+        for c in cells_minus((x0 + 0.01, y0 + 0.01, x1 - 0.01, y1 - 0.01), [vp.STAIR_HOLE]):
+            B.box("Floors", "floor", c[0], c[1], z, c[2], c[3], z + 0.02)
     # 连廊和楼梯厅朝客厅上空的玻璃栏板
     B.box("Glazing", "glass", 7.5, 16.48, z, 15.5, 16.5, z + 1.1)
-    B.box("Glazing", "glass", 7.48, 10.3, z, 7.5, 16.5, z + 1.1)
+    B.box("Glazing", "glass", 7.48, 10.3, z, 7.495, 16.48, z + 1.1)
     # 屋顶：混凝土板 + 木吊顶一直延伸到挑檐底
     for r in ((-0.6, 8.2, 22.8, 18.6), (-0.6, -0.5, 8.6, 8.2)):
         B.box("Roof", "concrete", r[0], r[1], ROOF_Z, r[2], r[3], ROOF_Z + 0.35)
@@ -393,26 +581,70 @@ def build_slabs(B):
     for r in ((-0.63, 18.6, 22.83, 18.63), (22.8, 8.17, 22.83, 18.6), (8.6, 8.17, 22.8, 8.2),
               (8.6, -0.53, 8.63, 8.17), (-0.63, -0.53, 8.6, -0.5), (-0.63, -0.5, -0.6, 18.6)):
         B.box("Roof", "metal", r[0], r[1], f0, r[2], r[3], f1)
+    # 女儿墙（从檐口退进 0.5 m）+ 金属压顶 + 屋面碎石
+    pz0, pz1 = ROOF_Z + 0.35, ROOF_Z + 0.80
+    for r in ((-0.1, 17.9, 22.3, 18.1), (22.1, 8.7, 22.3, 17.9), (8.1, 8.7, 22.1, 8.9),
+              (7.9, 0.0, 8.1, 8.9), (-0.1, 0.0, 7.9, 0.2), (-0.1, 0.2, 0.1, 17.9)):
+        B.box("Roof", "concrete", r[0], r[1], pz0, r[2], r[3], pz1)
+        w = (r[2] - r[0]) > (r[3] - r[1])
+        B.box("Roof", "metal", r[0] - (0 if w else 0.03), r[1] - (0.03 if w else 0), pz1,
+              r[2] + (0 if w else 0.03), r[3] + (0.03 if w else 0), pz1 + 0.04)
+    B.box("Roof", "gravel", 0.1, 8.9, pz0, 22.1, 17.9, pz0 + 0.03)
+    B.box("Roof", "gravel", 0.1, 0.2, pz0, 7.9, 8.9, pz0 + 0.03)
     # 一层餐厅和西翼上方的出挑雨篷板（二层楼板外伸）
     B.box("Slabs", "concrete", 15.5, 8.6, z - 0.2, 22.3, 9.99, z)
-    # 入户雨篷
-    B.box("Roof", "metal", 3.3, 18.0, 2.75, 7.7, 19.8, 2.87)
+
+
+def _metal_frame(B, x0, x1, z0, z1, fin, proj, sill=False):
+    """贴在北墙外的深色金属框套：两侧竖板 + 顶板（+ 底板）。"""
+    B.box("Facade", "metal", x0, 18.0, z0, x0 + fin, 18.0 + proj, z1 + fin)
+    B.box("Facade", "metal", x1 - fin, 18.0, z0, x1, 18.0 + proj, z1 + fin)
+    B.box("Facade", "metal", x0 + fin, 18.0, z1, x1 - fin, 18.0 + proj, z1 + fin)
+    if sill:
+        B.box("Facade", "metal", x0 + fin, 18.0, z0, x1 - fin, 18.0 + proj, z0 + fin)
 
 
 def build_screens(B):
-    """二层连廊北立面的竖向木格栅 + 入户门周围木饰面。"""
-    z0, z1 = vp.FLOOR_Z["2F"], ROOF_Z
-    x = 7.5
-    while x < 15.5 - 0.05:
-        B.box("Screens", "timber", x, 18.06, z0, x + 0.05, 18.20, z1)
+    """北立面：落地带框木格栅 + 通高入户体块（内退门廊）。"""
+    head = ROOF_Z - SLAB_T                       # 6.2，北立面所有洞口的统一顶标高
+    pt = vp.PORTAL
+    fin, proj = pt["fin"], 0.30
+
+    # 木格栅：从地面到 6.2，外面一圈金属框
+    sx0, sx1 = vp.SCREEN
+    _metal_frame(B, sx0, sx1, 0.0, head, fin, proj, sill=True)
+    x = sx0 + fin + 0.05
+    while x < sx1 - fin - 0.06:
+        B.box("Facade", "timber", x, 18.10, fin, x + 0.05, 18.24, head)
         x += 0.16
-    for zz in (z0 + 0.05, (z0 + z1) / 2, z1 - 0.1):
-        B.box("Screens", "metal", 7.5, 18.0, zz, 15.5, 18.06, zz + 0.04)
-    # 入户门两侧木饰面
-    d = next(d for d in vp.DOORS if d[0] == "1F")
-    B.box("Screens", "timber", 3.5, 18.0, 0, d[1] - 0.7, 18.03, 2.75)
-    B.box("Screens", "timber", d[1] + 0.7, 18.0, 0, 7.5, 18.03, 2.75)
-    B.box("Screens", "timber", d[1] - 0.7, 18.0, 2.6, d[1] + 0.7, 18.03, 2.75)
+    for zz in (1.1, 3.25, 5.3):
+        B.box("Facade", "metal", sx0 + fin, 18.04, zz, sx1 - fin, 18.10, zz + 0.05)
+
+    # 入户体块：金属框把一层门廊和二层高窗框成一个整体
+    px0, px1 = pt["x0"], pt["x1"]
+    ix0, ix1 = px0 + fin, px1 - fin
+    h1 = pt["head_1f"]
+    _metal_frame(B, px0, px1, 0.0, head, fin, proj)
+    B.box("Facade", "timber", ix0, 18.0, h1, ix1, 18.04, vp.FLOOR_Z["2F"])        # 门廊与高窗之间的木饰面
+    # 门廊内衬：两侧和顶面木饰面，地面石材
+    yb = 18.0 - pt["depth"]                       # 门所在的面
+    lin = 0.08
+    B.box("Facade", "timber", ix0, yb, 0.02, ix0 + lin, 17.98, h1 - lin)
+    B.box("Facade", "timber", ix1 - lin, yb, 0.02, ix1, 17.98, h1 - lin)
+    B.box("Facade", "timber", ix0, yb, h1 - lin, ix1, 17.98, h1)
+    B.box("Facade", "plaster", ix0, yb - 0.06, h1, ix1, 17.70, 3.0)                # 门廊上方封板（室内一侧）
+    B.box("Facade", "stone", ix0 + lin, yb, 0.02, ix1 - lin, 17.98, 0.035)
+    # 门：一樘 1.2 m 宽的整板木门 + 两侧玻璃 + 通长拉手
+    dx0, dx1 = 4.95, 6.15
+    B.box("Doors", "walnut", dx0, yb - 0.06, 0.02, dx1, yb, h1 - lin)
+    for a, b_ in ((ix0 + lin, dx0), (dx1, ix1 - lin)):
+        B.box("Glazing", "glass", a, yb - 0.04, 0.02, b_, yb - 0.02, h1 - lin)
+        B.box("Glazing", "metal", a, yb - 0.06, h1 - lin - 0.04, b_, yb, h1 - lin)
+        B.box("Glazing", "metal", a, yb - 0.06, 0.02, b_, yb, 0.06)
+    B.box("Doors", "metal", dx1 - 0.16, yb + 0.05, 0.5, dx1 - 0.13, yb + 0.08, 2.1)
+    for zz in (0.6, 2.0):
+        B.box("Doors", "metal", dx1 - 0.155, yb, zz, dx1 - 0.135, yb + 0.05, zz + 0.02)
+    B.cyl("Lights", "glow", (ix0 + ix1) / 2, 17.5, h1 - lin - 0.01, h1 - lin + 0.01, 0.06)
 
 
 # ----------------------------------------------------------------------------
@@ -425,37 +657,66 @@ def build_site(B):
     ramp_hole = (rx0 - 0.25, ry0, rx1 + 0.25, sy1)
     building = [BAR, WING]
 
+    def grow(r, d):
+        return (r[0] - d, r[1] - d, r[2] + d, r[3] + d)
+
+    pool_zone = grow(vp.POOL, 0.42)                 # 泳池 + 压顶石 + 溢水槽
+    tx0, ty0, tx1, ty1 = vp.TERRACE
+    curbs = [(tx0, ty0 - 0.12, tx1 + 0.12, ty0), (tx1, ty0, tx1 + 0.12, ty1)]
     # 草坪
-    holes = building + [vp.POOL, vp.TERRACE, ramp_hole, vp.ENTRY_PATH]
+    pt = vp.PORTAL
+    stoop = (pt["x0"], 18.0, pt["x1"], 19.6)                                   # 门前平台
+    planter = (vp.SCREEN[0], 19.5, vp.SCREEN[1], 20.3)                          # 格栅前的矮景墙花池
+    gravel = cells_minus((-0.5, 18.0, 22.5, 18.5), [stoop, ramp_hole])          # 墙根碎石散水带
+    gravel += [(-0.5, 0.5, 0.0, 18.0), (22.0, 10.0, 22.5, 18.0), (0.0, 0.5, 7.0, 1.0)]
+    for c in gravel:
+        B.box("Site", "gravel", c[0], c[1], -0.25, c[2], c[3], -0.02)
+    B.box("Site", "concrete_board", planter[0], planter[1], -0.25, planter[2], planter[3], 0.45)
+    B.box("Soft", "hedge", planter[0] + 0.08, planter[1] + 0.08, 0.38, planter[2] - 0.08, planter[3] - 0.08, 1.0)
+    holes = building + [pool_zone, vp.TERRACE, ramp_hole, vp.ENTRY_PATH, stoop, planter] + curbs + gravel
     for c in cells_minus(vp.SITE, holes):
         B.box("Site", "lawn", c[0], c[1], -0.25, c[2], c[3], -0.04)
-    # 木平台
-    for c in cells_minus(vp.TERRACE, building + [vp.POOL]):
+    # 木平台 + 与草坪交界的路缘石
+    for c in cells_minus(vp.TERRACE, building + [pool_zone]):
         B.box("Site", "deck", c[0], c[1], -0.25, c[2], c[3], 0.0)
+    for c in curbs:
+        B.box("Site", "coping", c[0], c[1], -0.25, c[2], c[3], 0.02)
     # 泳池：池底、池壁、水
     depth = 1.5
     B.box("Pool", "pool_tile", px0 - 0.2, py0 - 0.2, -depth - 0.2, px1 + 0.2, py1 + 0.2, -depth)
     for r in ((px0 - 0.2, py0 - 0.2, px0, py1 + 0.2), (px1, py0 - 0.2, px1 + 0.2, py1 + 0.2),
               (px0, py0 - 0.2, px1, py0), (px0, py1, px1, py1 + 0.2)):
-        B.box("Pool", "pool_tile", r[0], r[1], -depth, r[2], r[3], -0.26)
-    B.box("Pool", "water", px0 + 0.01, py0 + 0.01, -depth + 0.01, px1 - 0.01, py1 - 0.01, -0.12)   # 略小于池体，避免共面
+        B.box("Pool", "pool_tile", r[0], r[1], -depth, r[2], r[3], -0.03)
+    B.box("Pool", "water", px0 + 0.01, py0 + 0.01, -depth + 0.01, px1 - 0.01, py1 - 0.01, -0.05)   # 略小于池体，避免共面
+    # 压顶石（向池内挑出 3 cm）和外圈溢水槽格栅
+    for c in cells_minus(grow(vp.POOL, 0.30), [grow(vp.POOL, -0.03)]):
+        B.box("Pool", "coping", c[0], c[1], -0.03, c[2], c[3], 0.03)
+    for c in cells_minus(pool_zone, [grow(vp.POOL, 0.30)]):
+        B.box("Pool", "metal", c[0], c[1], -0.25, c[2], c[3], -0.005)
+    # 下水台阶：西端通长 4 级
+    for i in range(1, 5):
+        B.box("Pool", "pool_tile", px0 + 0.02 + 0.35 * (i - 1), py0 + 0.02, -depth + 0.02,
+              px0 + 0.02 + 0.35 * i, py1 - 0.02, -0.05 - 0.28 * i)
     # 入户步道
     ex0, ey0, ex1, ey1 = vp.ENTRY_PATH
     B.box("Site", "stone", ex0, ey0, -0.25, ex1, ey1, -0.01)
-    B.box("Site", "stone", 3.3, 18.0, -0.25, 7.7, 19.8, 0.0)          # 门前平台
+    B.box("Site", "stone", stoop[0], stoop[1], -0.25, stoop[2], stoop[3], 0.0)
     # 车库坡道 + 两侧挡土墙
     drop = vp.FLOOR_Z["B1"]
     B.quad("Site", "asphalt", [(rx0, ry1, -0.04), (rx0, ry0, drop), (rx1, ry0, drop), (rx1, ry1, -0.04)])
-    B.box("Site", "concrete", rx0 - 0.25, ry0, drop - 0.3, rx0, ry1, 0.15)
-    B.box("Site", "concrete", rx1, ry0, drop - 0.3, rx1 + 0.25, ry1, 0.15)
-    # 围墙（北侧给步道和坡道留口）
-    t, h = 0.25, 2.2
-    B.box("Site", "concrete", sx0, sy0, -0.25, sx1, sy0 + t, h)
-    B.box("Site", "concrete", sx0, sy0, -0.25, sx0 + t, sy1, h)
-    B.box("Site", "concrete", sx1 - t, sy0, -0.25, sx1, sy1, h)
-    for a, b in ((sx0, ex0), (ex1, rx0 - 0.25), (rx1 + 0.25, sx1)):
-        B.box("Site", "concrete", a, sy1 - t, -0.25, b, sy1, h)
-    B.box("Doors", "timber", ex0, sy1 - 0.15, 0.0, ex1, sy1 - 0.10, 2.0)   # 院门
+    for a, b_ in ((rx0 - 0.25, rx0), (rx1, rx1 + 0.25)):                # 挡土墙做成和围墙同一套语言
+        B.box("Site", "concrete_board", a, ry0 + 0.01, drop - 0.3, b_, ry1 - 0.36, 0.45)
+        B.box("Site", "coping", a - 0.05, ry0 + 0.01, 0.45, b_ + 0.05, ry1 - 0.36, 0.51)
+    # 围墙（北侧给步道和坡道留口）：加厚 + 模板纹 + 压顶石
+    t, h = 0.35, 2.2
+    walls = [(sx0, sy0, sx1, sy0 + t), (sx0, sy0 + t, sx0 + t, sy1 - t), (sx1 - t, sy0 + t, sx1, sy1 - t)]
+    walls += [(a, sy1 - t, b, sy1) for a, b in ((sx0, ex0), (ex1, rx0 - 0.25), (rx1 + 0.25, sx1))]
+    for r in walls:
+        B.box("Site", "concrete_board", r[0], r[1], -0.25, r[2], r[3], h)
+        w = (r[2] - r[0]) > (r[3] - r[1])
+        B.box("Site", "coping", r[0] - (0 if w else 0.05), r[1] - (0.05 if w else 0), h,
+              r[2] + (0 if w else 0.05), r[3] + (0.05 if w else 0), h + 0.06)
+    B.box("Doors", "timber", ex0, sy1 - 0.20, 0.0, ex1, sy1 - 0.15, 2.0)   # 院门
     # 街道和场地外的地面
     B.box("Site", "asphalt", sx0 - 60, sy1, -0.25, sx1 + 60, sy1 + 9, -0.04)
     for c in cells_minus((sx0 - 60, sy0 - 60, sx1 + 60, sy1 + 60),
@@ -502,6 +763,7 @@ CAMERAS = {
     "02_鸟瞰": ((34.0, -16.0, 22.0), (10.0, 13.0, 0.0), 32),
     "03_客厅向外": ((11.5, 17.3, 1.6), (13.0, 4.0, 0.8), 20),
     "04_街道入口": ((-1.0, 38.5, 1.7), (9.0, 18.0, 3.0), 26),
+    "05_客厅全景": ((15.1, 10.7, 1.5), (9.6, 15.6, 1.7), 18),
 }
 
 
@@ -581,6 +843,7 @@ def main():
     build_slabs(B)
     build_screens(B)
     build_site(B)
+    villa_interior.build_all(B)
     B.commit(mats)
 
     setup_light()
