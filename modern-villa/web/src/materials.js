@@ -147,7 +147,8 @@ export function buildMaterials(renderer) {
   M.concrete_board = std({ map: board, bumpMap: board, bumpScale: 0.8, roughness: 0.8 });
   M.timber = std({ map: T(woodTex(21, [150, 96, 52], [186, 128, 76], 8, 'v'), [0.96, 2.4]), roughness: 0.55 });
   M.walnut = std({ map: T(woodTex(22, [78, 46, 26], [112, 70, 42], 4, 'v', 0.15), [1.2, 1.8]), roughness: 0.42 });
-  M.floor = std({ map: T(woodTex(23, [176, 132, 88], [204, 162, 114], 8, 'u', 0.3), [2.4, 1.2]), roughness: 0.4 });
+  M.floor = std({ map: T(woodTex(23, [196, 176, 148], [218, 200, 172], 8, 'u', 0.22), [2.4, 1.2]), roughness: 0.5 });
+  M.oak = std({ map: T(woodTex(42, [176, 140, 98], [198, 162, 118], 2, 'v', 0.5), [1.2, 2.4]), roughness: 0.5 });
   const deck = T(woodTex(24, [140, 98, 62], [172, 126, 84], 8, 'u', 0.6), [2.4, 1.12]);
   M.deck = std({ map: deck, bumpMap: deck, bumpScale: 0.5, roughness: 0.7 });
   const tile = T(gridTex(25, [176, 172, 164], [196, 192, 184], 1, 1, 'rgba(90,88,84,0.7)', 4), [1.2, 1.2]);
@@ -171,14 +172,21 @@ export function buildMaterials(renderer) {
   M.tatami = std({ map: T(gridTex(40, [178, 176, 120], [198, 194, 138], 0, 64, 'rgba(90,90,50,0.25)', 1, 16), [0.9, 0.9]), roughness: 0.85 });
   M.pool_tile = std({ map: T(gridTex(41, [118, 196, 214], [150, 220, 232], 8, 8, 'rgba(230,245,250,0.7)', 2, 8), [0.8, 0.8]), roughness: 0.25 });
 
-  M.plaster = std({ color: 0xe9e6df, roughness: 0.9 });
+  M.plaster = std({ color: 0xebe7dd, roughness: 0.9 });
+  const sw = T(gridTex(43, [186, 176, 158], [202, 192, 174], 1, 1, 'rgba(120,114,104,0.45)', 2, 3), [1.2, 2.4]);
+  M.stonewall = std({ map: sw, roughness: 0.4 });
+  const sf = T(gridTex(44, [176, 166, 150], [192, 182, 164], 1, 1, 'rgba(120,114,104,0.45)', 2, 3), [1.2, 0.6]);
+  M.stonefloor = std({ map: sf, roughness: 0.65 });
+  M.darkstone = std({ map: T(plainTex(45, [44, 43, 42], [70, 68, 65], 6, 1.4), [1.5, 1.5]), roughness: 0.3 });
+  M.heri = std({ color: 0x1c2420, roughness: 0.9 });
   M.lacquer = std({ color: 0xe6e5e1, roughness: 0.35 });
   M.ceramic = std({ color: 0xf4f3f0, roughness: 0.08 });
   M.screen = std({ color: 0xdedede, roughness: 0.95 });
   M.carcass = std({ color: 0x2b1c13, roughness: 0.7 });
   M.metal = std({ color: 0x1a1b1e, metalness: 0.9, roughness: 0.42 });
   M.blackglass = std({ color: 0x070709, metalness: 0.2, roughness: 0.06 });
-  M.mirror = std({ color: 0xffffff, metalness: 1, roughness: 0.02 });
+  // 网页端没有真实镜面反射，做成偏灰的柔和反光，免得照出一片天空
+  M.mirror = std({ color: 0xa9aeac, metalness: 0.65, roughness: 0.22, envMapIntensity: 0.55 });
   M.pot = std({ color: 0x2c2c2b, roughness: 0.6 });
   M.soil = std({ color: 0x1c140f, roughness: 1 });
   M.bark = std({ color: 0x4a3524, roughness: 0.9 });
@@ -195,10 +203,11 @@ export function buildMaterials(renderer) {
   M.glow = std({ color: 0xfff0d8, emissive: 0xffc98a, emissiveIntensity: 2.2 });
   M.downlight = std({ color: 0xfff0d8, emissive: 0xffd9a8, emissiveIntensity: 3.5 });
   M.striplight = std({ color: 0xfff6ea, emissive: 0xfff0dc, emissiveIntensity: 2.6 });
+  M.cove = std({ color: 0xffe9c8, emissive: 0xffc27a, emissiveIntensity: 2.4 });
 
   for (const [k, m] of Object.entries(M)) m.name = k;
   return M;
 }
 
 // 这些材质不投影、不参与碰撞
-export const NO_SHADOW = new Set(['glass', 'water', 'glow', 'downlight', 'striplight']);
+export const NO_SHADOW = new Set(['glass', 'water', 'glow', 'downlight', 'striplight', 'cove']);

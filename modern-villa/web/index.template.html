@@ -95,15 +95,20 @@ kbd {
 
 /* 引导看房条 */
 #tour {
-  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
-  width: min(620px, calc(100% - 32px)); padding: 14px 16px; display: none; flex-direction: column; gap: 8px;
+  position: absolute; left: 16px; bottom: 16px;
+  width: min(400px, calc(100% - 32px)); padding: 12px 14px; display: none; flex-direction: column; gap: 7px;
 }
 body[data-mode="tour"] #tour { display: flex; }
 #tour-head { display: flex; gap: 10px; align-items: baseline; }
 #tour-step { color: var(--wood); font-size: 12px; font-variant-numeric: tabular-nums; }
 #tour-title { font: 600 20px/1.3 var(--font-display); margin: 0; }
-#tour-text { margin: 0; min-height: 3.2em; }
+#tour-text { margin: 0; min-height: 1.6em; }
+#tour-go { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+#tour-go .go-head { color: var(--muted); font-size: 12px; margin-right: 2px; }
+#tour-go:empty { display: none; }
 #tour-dots { display: flex; gap: 6px; flex-wrap: wrap; }
+#fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+#fade[data-on="true"] { opacity: 1; }
 .dot { width: 22px; height: 6px; border-radius: 3px; border: 0; background: var(--line); padding: 0; }
 .dot[aria-current="true"] { background: var(--wood); }
 #tour-btns { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -114,6 +119,7 @@ body[data-mode="tour"] #tour { display: flex; }
 .btn.primary { background: var(--wood); border-color: var(--wood); color: var(--wood-ink); font-weight: 700; }
 .btn[aria-pressed="true"] { border-color: var(--wood); color: var(--wood); }
 #tour-btns .spacer { flex: 1; }
+#tour .tip { margin: 0; color: var(--muted); font-size: 12px; }
 
 /* 俯视剖切条 */
 #cut {
@@ -184,6 +190,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--wood); }
 <body data-mode="walk" data-panel="open">
 <div id="stage">
   <canvas id="view" aria-label="别墅三维画面"></canvas>
+  <div id="fade"></div>
 
   <div id="top">
     <div id="brand" class="glass"><h1>暖现代别墅</h1><span>三层 · <span id="total-area">651 m²</span> · 硬装完成</span></div>
@@ -210,6 +217,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--wood); }
   <div id="tour" class="glass">
     <div id="tour-head"><span id="tour-step"></span><h2 id="tour-title"></h2></div>
     <p id="tour-text"></p>
+    <div id="tour-go"></div>
     <div id="tour-dots"></div>
     <div id="tour-btns">
       <button type="button" class="btn" id="tour-prev">上一站</button>
@@ -218,6 +226,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--wood); }
       <span class="spacer"></span>
       <button type="button" class="btn" id="tour-walk">从这里自己走</button>
     </div>
+    <p class="tip">拖动画面转头。点地上的圆环或它的名字，就沿真实路线走过去。</p>
   </div>
 
   <div id="cut" class="glass">
@@ -237,7 +246,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--wood); }
 
 <aside id="panel" aria-label="控制面板">
   <section>
-    <h2>楼层小地图 <small>点地图跳到那里</small></h2>
+    <h2>楼层小地图 <small>点地图去那里</small></h2>
     <div class="levels" role="group" aria-label="楼层">
       <button type="button" data-level="2F" aria-pressed="false">二层</button>
       <button type="button" data-level="1F" aria-pressed="true">一层</button>

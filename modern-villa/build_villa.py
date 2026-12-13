@@ -25,6 +25,7 @@ import export_web  # noqa: E402
 WALL_T = 0.30      # 外墙厚
 SLAB_T = 0.30      # 楼板厚
 EPS = 0.02         # 楼板从外墙面内缩，避免共面闪烁
+LINING_T = 0.03    # 外墙内侧饰面层厚（算在墙厚里）
 ROOF_Z = vp.FLOOR_Z["2F"] + vp.FLOOR_HEIGHT["2F"]   # 6.5
 VOID = next(r for r in vp.ROOMS["2F"] if r[0] in vp.VOIDS)[1:]
 
@@ -209,7 +210,7 @@ def _math(nt, op, a, b=None):
     return n.outputs[0]
 
 
-def _formwork(nt, bsdf, panel_w=1.8, panel_h=0.825, floor=False):
+def _formwork(nt, bsdf, panel_w=1.8, panel_h=0.825, floor=False, holes=True, joint_w=0.007, dark=0.5):
     """清水混凝土模板分缝 + 拉杆孔。只作用在竖直面上；分缝高度对齐楼层线（3.3 / 4）。"""
     color = bsdf.inputs["Base Color"].links[0].from_socket
     normal = bsdf.inputs["Normal"].links[0].from_socket if bsdf.inputs["Normal"].links else None
@@ -231,16 +232,16 @@ def _formwork(nt, bsdf, panel_w=1.8, panel_h=0.825, floor=False):
         t = _math(nt, "FRACT", _math(nt, "DIVIDE", _math(nt, "SUBTRACT", coord, offset), period))
         return _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", 0.5, _math(nt, "ABSOLUTE", _math(nt, "SUBTRACT", t, 0.5))), period)
 
-    joint = _math(nt, "MAXIMUM", _math(nt, "LESS_THAN", near(u, panel_w, 0.0), 0.007),
-                  _math(nt, "LESS_THAN", near(z, panel_h, 0.0), 0.007))
+    joint = _math(nt, "MAXIMUM", _math(nt, "LESS_THAN", near(u, panel_w, 0.0), joint_w),
+                  _math(nt, "LESS_THAN", near(z, panel_h, 0.0), joint_w))
     hu, hv = near(u, panel_w / 3, panel_w / 6), near(z, panel_h / 2, panel_h / 4)
     dist = _math(nt, "SQRT", _math(nt, "ADD", _math(nt, "MULTIPLY", hu, hu), _math(nt, "MULTIPLY", hv, hv)))
-    holes = _math(nt, "LESS_THAN", dist, -1.0 if floor else 0.018)
-    mask = _math(nt, "MULTIPLY", _math(nt, "MAXIMUM", joint, holes), vertical)
+    hole_mask = _math(nt, "LESS_THAN", dist, 0.018 if (holes and not floor) else -1.0)
+    mask = _math(nt, "MULTIPLY", _math(nt, "MAXIMUM", joint, hole_mask), vertical)
 
     hsv = nt.nodes.new("ShaderNodeHueSaturation")
     nt.links.new(color, hsv.inputs["Color"])
-    nt.links.new(_math(nt, "SUBTRACT", 1.0, _math(nt, "MULTIPLY", mask, 0.5)), hsv.inputs["Value"])
+    nt.links.new(_math(nt, "SUBTRACT", 1.0, _math(nt, "MULTIPLY", mask, dark)), hsv.inputs["Value"])
     nt.links.new(hsv.outputs["Color"], bsdf.inputs["Base Color"])
     bp = nt.nodes.new("ShaderNodeBump")
     bp.inputs["Strength"].default_value = 1.0
@@ -294,10 +295,17 @@ def make_materials():
     b.inputs["Roughness"].default_value = 0.6
     M["deck"] = m
 
-    m, nt, b, o = _new_mat("木地板")
-    _noise_color(nt, b, (0.45, 0.30, 0.17), (0.62, 0.44, 0.27), 2.5, stretch=(0.4, 8, 8))
-    b.inputs["Roughness"].default_value = 0.35
+    m, nt, b, o = _new_mat("浅白橡木地板")
+    _noise_color(nt, b, (0.50, 0.42, 0.32), (0.64, 0.56, 0.45), 2.5, stretch=(0.4, 8, 8))
+    b.inputs["Roughness"].default_value = 0.5
     M["floor"] = m
+
+    m, nt, b, o = _new_mat("橡木饰面")                 # 室内墙面木饰面：竖纹，0.6 m 一道自然分缝
+    _noise_color(nt, b, (0.44, 0.31, 0.19), (0.58, 0.43, 0.28), 3.0, stretch=(12, 12, 0.5),
+                 bump=0.15, bump_scale=6)
+    _formwork(nt, b, panel_w=0.6, panel_h=50.0, holes=False, joint_w=0.003, dark=0.55)
+    b.inputs["Roughness"].default_value = 0.5
+    M["oak"] = m
 
     m, nt, b, o = _new_mat("深色金属")
     b.inputs["Base Color"].default_value = (0.03, 0.03, 0.035, 1)
@@ -506,10 +514,38 @@ def make_materials():
     b.inputs["Emission Strength"].default_value = 50.0
     M["striplight"] = m
 
-    m, nt, b, o = _new_mat("白色涂料")
-    b.inputs["Base Color"].default_value = (0.85, 0.84, 0.81, 1)
-    b.inputs["Roughness"].default_value = 0.8
+    m, nt, b, o = _new_mat("暖白涂料")
+    b.inputs["Base Color"].default_value = (0.87, 0.85, 0.80, 1)
+    b.inputs["Roughness"].default_value = 0.85
     M["plaster"] = m
+
+    m, nt, b, o = _new_mat("米灰石材墙面")             # 卫生间墙面大板：1.2 × 2.4 m 细缝
+    _noise_color(nt, b, (0.60, 0.57, 0.51), (0.72, 0.69, 0.63), 1.2, detail=10.0)
+    _formwork(nt, b, panel_w=1.2, panel_h=2.4, holes=False, joint_w=0.002, dark=0.35)
+    b.inputs["Roughness"].default_value = 0.4
+    M["stonewall"] = m
+
+    m, nt, b, o = _new_mat("米灰石材地面")             # 同色系哑光
+    _noise_color(nt, b, (0.56, 0.53, 0.48), (0.67, 0.64, 0.58), 1.2, detail=10.0)
+    _formwork(nt, b, panel_w=1.2, panel_h=0.6, floor=True, joint_w=0.002, dark=0.35)
+    b.inputs["Roughness"].default_value = 0.65
+    M["stonefloor"] = m
+
+    m, nt, b, o = _new_mat("深色天然石材")
+    _noise_color(nt, b, (0.05, 0.05, 0.05), (0.12, 0.11, 0.10), 2.0, detail=10.0)
+    b.inputs["Roughness"].default_value = 0.3
+    M["darkstone"] = m
+
+    m, nt, b, o = _new_mat("间接灯带")                 # 藏在柜底、床头、镜后的暖光
+    b.inputs["Base Color"].default_value = (1.0, 0.86, 0.68, 1)
+    b.inputs["Emission Color"].default_value = (1.0, 0.70, 0.42, 1)
+    b.inputs["Emission Strength"].default_value = 24.0
+    M["cove"] = m
+
+    m, nt, b, o = _new_mat("榻榻米包边")
+    b.inputs["Base Color"].default_value = (0.035, 0.045, 0.04, 1)
+    b.inputs["Roughness"].default_value = 0.9
+    M["heri"] = m
     return M
 
 
@@ -624,6 +660,25 @@ def build_walls(B, level):
             else:
                 B.box(group, mat, c + nx * d0, a0, zz0, c + nx * d1, a1, zz1)
 
+        def wall(a0, a1, zz0, zz1, mat):
+            """一段实墙。内侧 LINING_T 厚按相邻房间换饰面；落地的段带一条内凹感的深色踢脚。"""
+            if zz1 - zz0 < 1e-6:
+                return
+            edges_along = {r[1 if horiz else 2] for r in vp.ROOMS[level]} | {r[3 if horiz else 4] for r in vp.ROOMS[level]}
+            cs = sorted({a0, a1, *[v for v in edges_along if a0 + 1e-6 < v < a1 - 1e-6]})
+            for s0, s1 in zip(cs, cs[1:]):
+                m_ = (s0 + s1) / 2
+                px_, py_ = (m_, c + ny * (WALL_T + 0.2)) if horiz else (c + nx * (WALL_T + 0.2), m_)
+                room = vp.room_at(level, px_, py_)
+                fin = vp.finish(room[0])[0] if room and room[0] not in vp.VOIDS else None
+                if fin and fin != mat:
+                    put("Walls", mat, s0, s1, zz0, zz1, 0, WALL_T - LINING_T)
+                    put("Linings", fin, s0, s1, zz0, zz1, WALL_T - LINING_T, WALL_T)
+                else:
+                    put("Walls", mat, s0, s1, zz0, zz1, 0, WALL_T)
+                if fin == "plaster" and abs(zz0 - z0) < 1e-6 and not any(k in room[0] for k in vp.SKIRT_SKIP):
+                    put("Trim", "metal", s0, s1, z0 + 0.02, z0 + 0.08, WALL_T, WALL_T + 0.006)
+
         mine = []
         for o in ops:
             if horiz and o[1] == o[3] == c and o[0] >= lo - 1e-9 and o[2] <= hi + 1e-9 and o[0] != o[2]:
@@ -639,15 +694,15 @@ def build_walls(B, level):
             mat = wall_material(level, cx, cy)
             op = next((m for m in mine if m[0] <= mid <= m[1]), None)
             if op is None:
-                put("Walls", mat, a0, a1, z0, z1, 0, WALL_T)
+                wall(a0, a1, z0, z1, mat)
                 if level == "1F":
                     put("Plinth", "plinth", a0, a1, z0, z0 + 0.30, -0.04, 0)
                 continue
             _, _, oz0, oz1, kind = op
             if level == "1F" and oz0 - z0 >= 0.30:
                 put("Plinth", "plinth", a0, a1, z0, z0 + 0.30, -0.04, 0)
-            put("Walls", mat, a0, a1, z0, oz0, 0, WALL_T)        # 窗台下
-            put("Walls", mat, a0, a1, oz1, z1, 0, WALL_T)        # 窗顶上
+            wall(a0, a1, z0, oz0, mat)                           # 窗台下
+            wall(a0, a1, oz1, z1, mat)                           # 窗顶上
             if kind in ("glazing", "window"):
                 fw = 0.06
                 n = max(1, math.ceil((a1 - a0) / 2.0))

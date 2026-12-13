@@ -19,7 +19,7 @@ const $ = (id) => document.getElementById(id);
 // Blender 坐标 (x 东, y 北, z 上) → three 坐标 (x, y 上, z 南)
 const B2T = (x, y, z) => new THREE.Vector3(x, z, -y);
 const LEVEL_NAMES = { B1: '地下一层', '1F': '一层', '2F': '二层' };
-const FLOOR_CN = { floor: '木地板', tile: '石材地砖', epoxy: '环氧地坪', rubber: '橡胶地垫', carpet: '地毯' };
+const FLOOR_CN = { floor: '浅白橡木地板', tile: '石材地砖', stonefloor: '米灰石材', epoxy: '环氧地坪', rubber: '橡胶地垫', carpet: '地毯' };
 
 // ---------------------------------------------------------------------------
 // 载入资源：单文件版本把模型和数据内嵌在 window.__VILLA_INLINE__ 里
@@ -148,7 +148,8 @@ const S = {
   data: null, mode: 'walk', level: '1F', room: null,
   colliders: [], doors: [], slots: new Map(), slotGroup: new THREE.Group(),
   showSlots: true, useAO: true, cut: 'all', tourIdx: 0, tourAuto: false, tourTimer: 0,
-  fly: null, basementLights: [], mapLevel: '1F', followLevel: true,
+  basementLights: [], mapLevel: '1F', followLevel: true,
+  nav: null, navAt: null, walk: null, settle: null, spots: [], spotGroup: new THREE.Group(), hover: null,
 };
 let player, orbit;
 const clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1000);
@@ -289,6 +290,9 @@ function teleport(bx, by, level, look) {
   const z = S.data.levels[level].z + 0.05;
   setMode('walk');
   player.place(bx, z, -by, look ? B2T(...look) : null);
+  const f = $('fade');                                     // 跳转时闪一下黑，不让人觉得是穿墙
+  f.dataset.on = 'true';
+  setTimeout(() => { f.dataset.on = 'false'; }, 120);
 }
 
 function teleportRoom(r) {
@@ -303,7 +307,7 @@ function teleportRoom(r) {
 // ---------------------------------------------------------------------------
 // 小地图
 // ---------------------------------------------------------------------------
-const MAP_COL = { floor: '#b9916a', tile: '#a9a59c', epoxy: '#7d8288', rubber: '#3d3d40', carpet: '#444a5e' };
+const MAP_COL = { floor: '#c9ae88', tile: '#a9a59c', stonefloor: '#bdb6a6', epoxy: '#7d8288', rubber: '#3d3d40', carpet: '#444a5e' };
 const mapCv = $('minimap');
 const mapCtx = mapCv.getContext('2d');
 let mapXf = null;
@@ -367,6 +371,23 @@ function drawMap() {
     const name = r.name.replace(/（.*）/, '');
     if ((x1 - x0) * sc > name.length * 9.5 && (y1 - y0) * sc > 13) g.fillText(name, X((x0 + x1) / 2), Y((y0 + y1) / 2));
   }
+  if (S.mode === 'tour' && S.nav) {                       // 看房路线：正在走的那一段和可以去的点
+    if (S.walk) {
+      g.strokeStyle = '#ffd9a8'; g.lineWidth = 2; g.setLineDash([4, 3]); g.beginPath();
+      g.moveTo(X(camera.position.x), Y(-camera.position.z));
+      for (let k = S.walk.i + 1; k < S.walk.ids.length; k++) {
+        const n = S.nav.nodes.get(S.walk.ids[k]);
+        if (n.level === lv) g.lineTo(X(n.p.x), Y(-n.p.z));
+      }
+      g.stroke(); g.setLineDash([]);
+    }
+    for (const n of S.nav.nodes.values()) {
+      if (!n.name || n.level !== lv) continue;
+      g.beginPath(); g.arc(X(n.p.x), Y(-n.p.z), n.id === S.navAt ? 4.5 : 3, 0, Math.PI * 2);
+      g.fillStyle = n.id === S.navAt ? '#ffd9a8' : 'rgba(28,26,24,0.75)'; g.fill();
+      g.strokeStyle = '#ffd9a8'; g.lineWidth = 1.2; g.stroke();
+    }
+  }
   // 人的位置和朝向
   const p = S.mode === 'overview' ? null : camera.position;
   if (p && levelOfY(p.y - 1.5) === lv) {
@@ -386,6 +407,11 @@ mapCv.addEventListener('click', (e) => {
   if (!mapXf) return;
   const rc = mapCv.getBoundingClientRect();
   const [bx, by] = mapXf.inv(e.clientX - rc.left, e.clientY - rc.top);
+  if (S.mode === 'tour') {
+    const n = nearestNode(B2T(bx, by, S.data.levels[S.mapLevel].z), { named: true, level: S.mapLevel });
+    if (n) walkTo(n.id);
+    return;
+  }
   const r = roomAt(S.mapLevel, bx, by);
   if (r) teleport(bx, by, S.mapLevel);
   else if (S.mapLevel === '1F') teleport(bx, by, '1F');
@@ -408,7 +434,12 @@ function buildRoomList() {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'chip'; b.dataset.room = lv + '|' + r.name;
       b.textContent = r.name.replace(/（.*）/, '');
-      b.addEventListener('click', () => teleportRoom(r));
+      b.addEventListener('click', () => {
+        if (S.mode !== 'tour') { teleportRoom(r); return; }
+        const [x0, y0, x1, y1] = r.rect;
+        const n = nearestNode(B2T((x0 + x1) / 2, (y0 + y1) / 2, S.data.levels[r.level].z), { named: true, level: r.level });
+        if (n) walkTo(n.id);
+      });
       wrap.append(b);
     }
     box.append(wrap);
@@ -446,14 +477,16 @@ function showRoomCard(r, level) {
 }
 
 function setMode(mode) {
-  if (S.mode === mode && mode !== 'tour') return;
+  if (S.mode === mode) return;
   const prev = S.mode;
   S.mode = mode;
   document.body.dataset.mode = mode;
   for (const b of document.querySelectorAll('[data-mode-btn]')) b.setAttribute('aria-pressed', String(b.dataset.modeBtn === mode));
   player.enabled = mode === 'walk';
+  player.lookOnly = mode === 'tour';
   orbit.enabled = mode === 'overview';
-  S.fly = null;
+  S.walk = null; S.settle = null;
+  S.spotGroup.visible = mode === 'tour';
   if (mode !== 'walk') player.unlock();
   if (mode === 'overview') {
     camera.position.copy(B2T(28, -10, 19));
@@ -465,16 +498,9 @@ function setMode(mode) {
     renderer.clippingPlanes = [];
     if (prev === 'overview') player.place(5.5, 0.05, -24, B2T(5.5, 18, 2));
   }
-  if (mode === 'tour') gotoStop(S.tourIdx, true);
-  if (mode === 'walk' && prev === 'tour') {
-    // 从看房模式接着走：站到当前机位正下方
-    player.pos.set(camera.position.x, camera.position.y - 1.6, camera.position.z);
-    const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
-    player.yaw = e.y; player.pitch = e.x;
-    player.snapToGround(60);
-    player.apply();
-  }
+  if (mode === 'tour') enterTour(prev);
   $('hint').hidden = mode !== 'walk';
+  canvas.style.cursor = '';
 }
 
 function applyCut() {
@@ -487,46 +513,305 @@ function applyCut() {
 }
 
 // ---------------------------------------------------------------------------
-// 引导看房
+// 引导看房：沿路网步行。每到一个有名字的点，显示从这里能去的地方，点了就走过去。
 // ---------------------------------------------------------------------------
-function gotoStop(i, instant) {
-  const tour = S.data.tour;
-  S.tourIdx = (i + tour.length) % tour.length;
-  const st = tour[S.tourIdx];
-  const pos = B2T(...st.pos), look = B2T(...st.look);
-  const m = new THREE.Matrix4().lookAt(pos, look, new THREE.Vector3(0, 1, 0));
-  const q = new THREE.Quaternion().setFromRotationMatrix(m);
-  S.fly = instant
-    ? null
-    : { p0: camera.position.clone(), q0: camera.quaternion.clone(), p1: pos, q1: q, t: 0, dur: THREE.MathUtils.clamp(camera.position.distanceTo(pos) / 7, 1.4, 3.2) };
-  if (instant) { camera.position.copy(pos); camera.quaternion.copy(q); }
-  S.tourTimer = 0;
-  $('tour-step').textContent = `${S.tourIdx + 1} / ${tour.length}`;
-  $('tour-title').textContent = st.title;
-  $('tour-text').textContent = st.text;
+const WALK_SPEED = 3.0;
+
+function buildNav() {
+  const nodes = new Map(), adj = new Map();
+  for (const n of S.data.nav.nodes) {
+    nodes.set(n.id, { ...n, p: B2T(n.pos[0], n.pos[1], S.data.levels[n.level].z + 0.02) });
+    adj.set(n.id, []);
+  }
+  for (const [a, b] of S.data.nav.edges) {
+    const pa = nodes.get(a).p, pb = nodes.get(b).p;
+    const w = Math.hypot(pa.x - pb.x, pa.z - pb.z) + Math.abs(pa.y - pb.y) * 1.5;
+    adj.get(a).push({ to: b, w }); adj.get(b).push({ to: a, w });
+  }
+  S.nav = { nodes, adj };
+  scene.add(S.spotGroup);
+  S.spotGroup.visible = false;
+}
+
+// 最短路线，返回节点编号数组（含起点和终点）
+function navRoute(from, to) {
+  const { nodes, adj } = S.nav;
+  const dist = new Map([[from, 0]]), prev = new Map(), open = new Set([from]);
+  while (open.size) {
+    let u = null;
+    for (const k of open) if (u === null || dist.get(k) < dist.get(u)) u = k;
+    open.delete(u);
+    if (u === to) break;
+    for (const e of adj.get(u)) {
+      const d = dist.get(u) + e.w;
+      if (!dist.has(e.to) || d < dist.get(e.to)) { dist.set(e.to, d); prev.set(e.to, u); open.add(e.to); }
+    }
+  }
+  if (!dist.has(to)) return null;
+  const out = [to];
+  while (out[0] !== from) out.unshift(prev.get(out[0]));
+  return nodes.has(from) ? out : null;
+}
+
+// 从一个点出发，只经过无名路点能到的所有有名字的点
+function navTargets(from) {
+  const { nodes, adj } = S.nav;
+  const seen = new Set([from]), out = [], queue = [[from]];
+  while (queue.length) {
+    const path = queue.shift();
+    for (const e of adj.get(path[path.length - 1])) {
+      if (seen.has(e.to)) continue;
+      seen.add(e.to);
+      const next = [...path, e.to];
+      if (nodes.get(e.to).name) out.push({ id: e.to, path: next });
+      else queue.push(next);
+    }
+  }
+  return out;
+}
+
+function nearestNode(pos, { named = false, level = null } = {}) {
+  let best = null, bd = Infinity;
+  for (const n of S.nav.nodes.values()) {
+    if (named && !n.name) continue;
+    if (level && n.level !== level) continue;
+    const d = Math.hypot(n.p.x - pos.x, n.p.z - pos.z) + Math.abs(n.p.y - pos.y) * 4;
+    if (d < bd) { bd = d; best = n; }
+  }
+  return best;
+}
+
+function fadeJump(fn) {
+  const f = $('fade');
+  f.dataset.on = 'true';
+  setTimeout(() => { fn(); f.dataset.on = 'false'; }, 220);
+}
+
+function lookAngles(from, to) {
+  const d = new THREE.Vector3().subVectors(to, from);
+  return { yaw: Math.atan2(-d.x, -d.z), pitch: Math.atan2(d.y, Math.hypot(d.x, d.z)) };
+}
+
+function standAt(id) {
+  const n = S.nav.nodes.get(id);
+  S.walk = null;
+  player.pos.copy(n.p); player.pos.y += 0.3;
+  player.snapToGround(4);
+  if (n.look) {
+    const a = lookAngles(new THREE.Vector3(player.pos.x, player.pos.y + 1.6, player.pos.z), B2T(...n.look));
+    player.yaw = a.yaw; player.pitch = a.pitch;
+  }
+  player.eyeY = player.pos.y + 1.6;
+  player.apply();
+  arrive(id, true);
+}
+
+function enterTour(prev) {
+  const here = prev === 'walk' ? nearestNode(player.pos, { named: true }) : null;
+  const near = here && Math.hypot(here.p.x - player.pos.x, here.p.z - player.pos.z) < 5 && Math.abs(here.p.y - player.pos.y) < 1;
+  const id = near ? here.id : S.data.tour[S.tourIdx].node;
+  fadeJump(() => standAt(id));
+}
+
+function walkTo(id) {
+  if (!S.navAt) return;
+  const from = S.walk ? S.walk.ids[S.walk.i + 1] : S.navAt;      // 走到半路改主意：从正要去的那个点接着算
+  const tail = navRoute(from, id);
+  if (!tail) return;
+  const ids = S.walk ? [S.walk.ids[S.walk.i], ...tail] : tail;
+  if (ids.length < 2) { arrive(id); return; }
+  let total = 0;
+  for (let k = 1; k < ids.length; k++) total += S.nav.nodes.get(ids[k]).p.distanceTo(S.nav.nodes.get(ids[k - 1]).p);
+  S.walk = { ids, i: 0, target: id, speed: total > 30 ? 4.4 : WALK_SPEED };
+  S.settle = null;
+  clearSpots();
+  const n = S.nav.nodes.get(id);
+  $('tour-step').textContent = '';
+  $('tour-title').textContent = `前往 ${n.name}`;
+  $('tour-text').textContent = '';
+  $('tour-go').textContent = '';
+  drawTourDots();
+}
+
+function arrive(id, instant) {
+  const n = S.nav.nodes.get(id);
+  S.navAt = id; S.walk = null; S.tourTimer = 0;
+  const k = S.data.tour.findIndex((t) => t.node === id);
+  if (k >= 0) S.tourIdx = k;
+  if (n.look && !instant) {
+    S.settle = lookAngles(new THREE.Vector3(player.pos.x, player.pos.y + 1.6, player.pos.z), B2T(...n.look));
+  }
+  const room = S.data.rooms.find((r) => r.level === n.level && r.name.replace(/（.*）/, '') === n.name);
+  $('tour-step').textContent = k >= 0 ? `${k + 1} / ${S.data.tour.length}` : LEVEL_NAMES[n.level];
+  $('tour-title').textContent = n.name;
+  $('tour-text').textContent = k >= 0 ? S.data.tour[k].text : (room ? room.note : '');
+  drawTourDots();
+  buildSpots(id);
+}
+
+function drawTourDots() {
   const dots = $('tour-dots');
   dots.textContent = '';
-  tour.forEach((s, k) => {
+  S.data.tour.forEach((t, k) => {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'dot'; b.title = s.title;
-    b.setAttribute('aria-label', `第 ${k + 1} 站 ${s.title}`);
-    b.setAttribute('aria-current', String(k === S.tourIdx));
+    b.type = 'button'; b.className = 'dot'; b.title = t.title;
+    b.setAttribute('aria-label', `第 ${k + 1} 站 ${t.title}`);
+    b.setAttribute('aria-current', String(!S.walk && t.node === S.navAt));
     b.addEventListener('click', () => gotoStop(k));
     dots.append(b);
   });
 }
 
+function gotoStop(i, instant) {
+  const tour = S.data.tour;
+  S.tourIdx = (i + tour.length) % tour.length;
+  const id = tour[S.tourIdx].node;
+  if (S.mode !== 'tour') { setMode('tour'); return; }
+  if (instant || !S.navAt) standAt(id); else walkTo(id);
+}
+
+// 路线上离起点 dist 米的那个点（脚底位置）
+function pointAlong(ids, dist) {
+  const N = S.nav.nodes;
+  let left = dist;
+  for (let k = 1; k < ids.length; k++) {
+    const a = N.get(ids[k - 1]).p, b = N.get(ids[k]).p, len = a.distanceTo(b);
+    if (left <= len || k === ids.length - 1) {
+      const p = new THREE.Vector3().lerpVectors(a, b, Math.min(1, left / len));
+      const ray = new THREE.Raycaster(new THREE.Vector3(p.x, p.y + 0.9, p.z), new THREE.Vector3(0, -1, 0), 0, 2.4);
+      ray.firstHitOnly = true;
+      const hit = ray.intersectObjects(S.colliders, false)[0];
+      if (hit) p.y = hit.point.y;
+      return p;
+    }
+    left -= len;
+  }
+  return N.get(ids[ids.length - 1]).p.clone();
+}
+
+function clearSpots() {
+  for (const sp of S.spots) { S.spotGroup.remove(sp.group); sp.label.material.map.dispose(); }
+  S.spots = []; S.hover = null;
+  canvas.style.cursor = '';
+}
+
+const ringGeo = new THREE.RingGeometry(0.2, 0.29, 40).rotateX(-Math.PI / 2);
+const discGeo = new THREE.CircleGeometry(0.2, 32).rotateX(-Math.PI / 2);
+
+function spotLabel(text) {
+  const c = document.createElement('canvas');
+  const g = c.getContext('2d');
+  const font = '600 40px "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+  g.font = font;
+  const w = Math.ceil(g.measureText(text).width) + 56;
+  c.width = w; c.height = 76;
+  g.font = font;
+  g.fillStyle = 'rgba(24,22,20,0.86)';
+  g.beginPath(); g.roundRect(2, 2, w - 4, 72, 36); g.fill();
+  g.strokeStyle = '#e9b277'; g.lineWidth = 3; g.stroke();
+  g.fillStyle = '#f3ede3'; g.textBaseline = 'middle'; g.textAlign = 'center';
+  g.fillText(text, w / 2, 40);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+  sp.renderOrder = 10;
+  sp.userData.aspect = w / 76;
+  return sp;
+}
+
+function buildSpots(id) {
+  clearSpots();
+  const targets = navTargets(id);
+  const placed = [];
+  for (const t of targets) {
+    let total = 0;
+    for (let k = 1; k < t.path.length; k++) total += S.nav.nodes.get(t.path[k]).p.distanceTo(S.nav.nodes.get(t.path[k - 1]).p);
+    let d = Math.min(3.6, total), p = pointAlong(t.path, d);
+    for (let tries = 0; tries < 4 && placed.some((q) => q.distanceTo(p) < 0.9) && d < total; tries++) {
+      d = Math.min(total, d + 1.4); p = pointAlong(t.path, d);          // 两个去向挤在一起时，往前挪开
+    }
+    placed.push(p);
+    const group = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0xe9b277, transparent: true, opacity: 0.95, depthWrite: false });
+    const fill = new THREE.MeshBasicMaterial({ color: 0xe9b277, transparent: true, opacity: 0.28, depthWrite: false });
+    const ring = new THREE.Mesh(ringGeo, mat), disc = new THREE.Mesh(discGeo, fill);
+    ring.renderOrder = disc.renderOrder = 4;
+    const label = spotLabel(S.nav.nodes.get(t.id).name);
+    label.position.y = 0.95;
+    group.add(ring, disc, label);
+    group.position.copy(p); group.position.y += 0.025;
+    S.spotGroup.add(group);
+    S.spots.push({ id: t.id, group, label, ring });
+  }
+  const box = $('tour-go');
+  box.textContent = '';
+  if (targets.length) {
+    const h = document.createElement('span');
+    h.className = 'go-head'; h.textContent = '从这里可以去';
+    box.append(h);
+  }
+  for (const t of targets) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.textContent = S.nav.nodes.get(t.id).name;
+    b.addEventListener('click', () => walkTo(t.id));
+    box.append(b);
+  }
+}
+
+const _v = new THREE.Vector3();
+function spotAt(clientX, clientY) {
+  const rc = canvas.getBoundingClientRect();
+  let best = null, bd = 64;
+  for (const sp of S.spots) {
+    for (const y of [0.95, 0]) {
+      _v.copy(sp.group.position); _v.y += y; _v.project(camera);
+      if (_v.z > 1) continue;
+      const d = Math.hypot((_v.x * 0.5 + 0.5) * rc.width + rc.left - clientX, (-_v.y * 0.5 + 0.5) * rc.height + rc.top - clientY);
+      if (d < bd) { bd = d; best = sp; }
+    }
+  }
+  return best;
+}
+
+function turnToward(cur, target, k) {
+  let d = target - cur;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  return cur + d * k;
+}
+
 function updateTour(dt) {
-  if (S.fly) {
-    const f = S.fly;
-    f.t = Math.min(1, f.t + dt / f.dur);
-    const e = f.t * f.t * (3 - 2 * f.t);
-    camera.position.lerpVectors(f.p0, f.p1, e);
-    camera.quaternion.slerpQuaternions(f.q0, f.q1, e);
-    if (f.t >= 1) S.fly = null;
+  const w = S.walk;
+  if (w) {
+    let step = w.speed * dt;
+    while (step > 0 && S.walk) {
+      const to = S.nav.nodes.get(w.ids[w.i + 1]).p;
+      const dx = to.x - player.pos.x, dz = to.z - player.pos.z, len = Math.hypot(dx, dz);
+      if (len <= step) {
+        player.pos.x = to.x; player.pos.z = to.z; step -= len; w.i++;
+        if (w.i >= w.ids.length - 1) { player.followGround(); arrive(w.target); break; }
+      } else {
+        player.pos.x += dx / len * step; player.pos.z += dz / len * step;
+        player.yaw = turnToward(player.yaw, Math.atan2(-dx, -dz), Math.min(1, dt * 5));
+        player.pitch += (0 - player.pitch) * Math.min(1, dt * 3);
+        step = 0;
+      }
+    }
+    player.followGround();
+  } else if (S.settle) {
+    const k = Math.min(1, dt * 3.5);
+    player.yaw = turnToward(player.yaw, S.settle.yaw, k);
+    player.pitch += (S.settle.pitch - player.pitch) * k;
+    if (Math.abs(Math.sin(player.yaw - S.settle.yaw)) < 0.004 && Math.abs(player.pitch - S.settle.pitch) < 0.004) S.settle = null;
   } else if (S.tourAuto) {
     S.tourTimer += dt;
-    if (S.tourTimer > 6.5) gotoStop(S.tourIdx + 1);
+    if (S.tourTimer > 6) gotoStop(S.tourIdx + 1);
+  }
+  player.apply(dt);
+  for (const sp of S.spots) {                                 // 标签保持差不多的屏幕大小；悬停时放大一点
+    const d = sp.group.position.distanceTo(camera.position);
+    const h = THREE.MathUtils.clamp(d * 0.062, 0.14, 0.5) * (S.hover === sp ? 1.15 : 1);
+    sp.label.scale.set(h * sp.label.userData.aspect, h, 1);
+    sp.ring.scale.setScalar(S.hover === sp ? 1.25 : 1);
   }
 }
 
@@ -553,6 +838,14 @@ async function init() {
     l.position.copy(B2T(x, y, z));
     scene.add(l);
     S.basementLights.push(l);
+  }
+
+  for (const r of data.rooms) {                            // 没有窗的小房间：补一盏暖色灯
+    if (!/卫|前室|储藏|洗衣/.test(r.name)) continue;
+    const [x0, y0, x1, y1] = r.rect;
+    const l = new THREE.PointLight(0xffdcb0, 5.5, 6, 1.4);
+    l.position.copy(B2T((x0 + x1) / 2, (y0 + y1) / 2, data.levels[r.level].z + 2.3));
+    scene.add(l);
   }
 
   {
@@ -584,12 +877,14 @@ async function init() {
   orbit.enableDamping = true;
 
   buildRoomList();
+  buildNav();
   $('total-area').textContent = `${data.total_area} m²`;
   for (const b of document.querySelectorAll('[data-mode-btn]')) b.addEventListener('click', () => setMode(b.dataset.modeBtn));
   for (const b of document.querySelectorAll('[data-level]')) {
     b.addEventListener('click', () => {
       const spot = { B1: [8.5, 12.5], '1F': [5.2, 15.6], '2F': [5.0, 12.6] }[b.dataset.level];
       S.followLevel = true;
+      if (S.mode === 'tour') { walkTo({ B1: 'sb', '1F': 'en', '2F': 's2' }[b.dataset.level]); return; }
       teleport(spot[0], spot[1], b.dataset.level);
     });
   }
@@ -609,6 +904,19 @@ async function init() {
     e.currentTarget.textContent = S.tourAuto ? '暂停' : '自动播放';
   });
   $('tour-walk').addEventListener('click', () => setMode('walk'));
+  // 看房模式：拖动转头；点一下去向（地上的圆环或它的名字）就走过去
+  let downAt = null;
+  canvas.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; if (S.mode === 'tour') S.settle = null; });
+  canvas.addEventListener('pointerup', (e) => {
+    if (S.mode !== 'tour' || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+    const sp = spotAt(e.clientX, e.clientY);
+    if (sp) walkTo(sp.id);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (S.mode !== 'tour') return;
+    S.hover = e.buttons ? null : spotAt(e.clientX, e.clientY);
+    canvas.style.cursor = S.hover ? 'pointer' : '';
+  });
   if (innerWidth <= 760) {                                 // 窄屏：面板默认收起，不挡画面
     document.body.dataset.panel = 'closed';
     $('panel-toggle').setAttribute('aria-expanded', 'false');
@@ -645,7 +953,7 @@ async function init() {
   $('loading').hidden = true;
   if (location.hash === '#tour') setMode('tour');
   if (location.hash === '#overview') setMode('overview');
-  window.__villa = { S, player, camera, setMode, teleport, gotoStop, renderer };
+  window.__villa = { S, player, camera, setMode, teleport, gotoStop, walkTo, standAt, navRoute, renderer, B2T, step: updateTour };
 
   const clock = new THREE.Clock();
   let mapT = 0, envI = 0.55;
@@ -659,7 +967,9 @@ async function init() {
     updateDoors(dt, feet);
     const lv = S.mode === 'overview' ? S.mapLevel : levelOfY(feet.y + 0.3);
     const inside = lv === 'B1' && feet.y < -1.6 && S.mode !== 'overview';
-    envI += ((inside ? 0.1 : 0.55) - envI) * Math.min(1, dt * 3);
+    const roomNow = S.mode === 'overview' ? null : roomAt(lv, camera.position.x, -camera.position.z);
+    const dim = roomNow && /卫|前室|储藏|洗衣/.test(roomNow.name);
+    envI += ((inside ? 0.1 : dim ? 0.2 : 0.55) - envI) * Math.min(1, dt * 3);
     scene.environmentIntensity = envI;
     hemi.intensity = envI * 0.6;
     const room = S.mode === 'overview' ? null : roomAt(lv, camera.position.x, -camera.position.z);

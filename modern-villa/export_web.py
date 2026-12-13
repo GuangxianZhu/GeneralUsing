@@ -46,7 +46,12 @@ def export(out_dir, mats, B, sun_dir):
         "site": list(vp.SITE), "pool": list(vp.POOL), "terrace": list(vp.TERRACE), "ramp": list(vp.RAMP),
         "soft": soft,
         "doors": doors,
-        "tour": [{"title": t[0], "pos": list(t[1:4]), "look": list(t[4:7]), "text": t[7]} for t in vp.TOUR],
+        "nav": {
+            "nodes": [{"id": k, "level": v[0], "pos": [v[1], v[2]], "name": v[3], "look": list(v[4]) if v[4] else None}
+                      for k, v in vp.NAV_NODES.items()],
+            "edges": [list(e) for e in vp.NAV_EDGES],
+        },
+        "tour": [{"node": n, "title": vp.NAV_NODES[n][3], "text": t} for n, t in vp.TOUR],
         "sun_dir": list(sun_dir),
         "total_area": round(sum(vp.floor_area(l) for l in vp.ROOMS)),
     }

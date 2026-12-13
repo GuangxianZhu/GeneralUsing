@@ -17,6 +17,7 @@ export class Player {
     this.eyeY = EYE;
     this.keys = new Set();
     this.enabled = false;
+    this.lookOnly = false;             // 看房模式：只能拖动转头，不能走
     this.locked = false;
     this.touchMove = new THREE.Vector2();
     this.bounds = null;                // [xmin, xmax, zmin, zmax]，走不出这个范围
@@ -46,14 +47,14 @@ export class Player {
     // 拿不到指针锁定时（或触屏）：按住拖动转视角；触屏左半屏拖动是移动
     const drags = new Map();
     dom.addEventListener('pointerdown', (e) => {
-      if (!this.enabled || this.locked) return;
-      const left = e.pointerType === 'touch' && e.clientX < dom.clientWidth * 0.4;
+      if (!(this.enabled || this.lookOnly) || this.locked) return;
+      const left = this.enabled && e.pointerType === 'touch' && e.clientX < dom.clientWidth * 0.4;
       drags.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, move: left, moved: 0 });
-      dom.setPointerCapture(e.pointerId);
+      try { dom.setPointerCapture(e.pointerId); } catch (_) { /* 合成事件没有可捕获的指针 */ }
     });
     dom.addEventListener('pointermove', (e) => {
       const d = drags.get(e.pointerId);
-      if (!d || !this.enabled) return;
+      if (!d || !(this.enabled || this.lookOnly)) return;
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
       d.x = e.clientX; d.y = e.clientY; d.moved += Math.abs(dx) + Math.abs(dy);
       if (d.move) {
@@ -113,6 +114,12 @@ export class Player {
 
   snapToGround(maxDrop = 60) {
     const g = this.groundBelow(this.pos.y + 0.8, maxDrop + 0.8);
+    if (g !== null) this.pos.y = g;
+  }
+
+  // 沿固定路线走的时候用：只管贴地（上下楼梯、台阶）
+  followGround() {
+    const g = this.groundBelow(this.pos.y + 0.6, 2.0);
     if (g !== null) this.pos.y = g;
   }
 
