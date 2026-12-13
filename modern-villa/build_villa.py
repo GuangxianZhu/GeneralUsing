@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.join(HERE, "plan"))
 sys.path.insert(0, HERE)
 import villa_plan as vp  # noqa: E402
 import villa_interior  # noqa: E402
+import villa_placeholders  # noqa: E402
 
 WALL_T = 0.30      # 外墙厚
 SLAB_T = 0.30      # 楼板厚
@@ -97,7 +98,7 @@ class Builder:
                 coll = bpy.data.collections.new(group)
                 bpy.context.scene.collection.children.link(coll)
             coll.objects.link(obj)
-            if group == "Soft":                       # 软包家具：倒圆角 + 平滑着色
+            if group in ("Soft", "SanitarySoft"):                       # 软包家具：倒圆角 + 平滑着色
                 mod = obj.modifiers.new("Bevel", "BEVEL")
                 mod.width = 0.03
                 mod.segments = 4
@@ -159,7 +160,7 @@ def _math(nt, op, a, b=None):
     return n.outputs[0]
 
 
-def _formwork(nt, bsdf, panel_w=1.8, panel_h=0.825):
+def _formwork(nt, bsdf, panel_w=1.8, panel_h=0.825, floor=False):
     """清水混凝土模板分缝 + 拉杆孔。只作用在竖直面上；分缝高度对齐楼层线（3.3 / 4）。"""
     color = bsdf.inputs["Base Color"].links[0].from_socket
     normal = bsdf.inputs["Normal"].links[0].from_socket if bsdf.inputs["Normal"].links else None
@@ -173,6 +174,9 @@ def _formwork(nt, bsdf, panel_w=1.8, panel_h=0.825):
     facing_x = _math(nt, "GREATER_THAN", _math(nt, "ABSOLUTE", sn.outputs[0]), 0.5)
     u = _math(nt, "ADD", x, _math(nt, "MULTIPLY", facing_x, _math(nt, "SUBTRACT", y, x)))
     vertical = _math(nt, "LESS_THAN", _math(nt, "ABSOLUTE", sn.outputs[2]), 0.5)
+    if floor:                                  # 地砖：只在水平面上按 x、y 分缝，不要拉杆孔
+        u, z = x, y
+        vertical = _math(nt, "GREATER_THAN", _math(nt, "ABSOLUTE", sn.outputs[2]), 0.5)
 
     def near(coord, period, offset):          # 到最近一条网格线的距离（米）
         t = _math(nt, "FRACT", _math(nt, "DIVIDE", _math(nt, "SUBTRACT", coord, offset), period))
@@ -182,7 +186,8 @@ def _formwork(nt, bsdf, panel_w=1.8, panel_h=0.825):
                   _math(nt, "LESS_THAN", near(z, panel_h, 0.0), 0.007))
     hu, hv = near(u, panel_w / 3, panel_w / 6), near(z, panel_h / 2, panel_h / 4)
     dist = _math(nt, "SQRT", _math(nt, "ADD", _math(nt, "MULTIPLY", hu, hu), _math(nt, "MULTIPLY", hv, hv)))
-    mask = _math(nt, "MULTIPLY", _math(nt, "MAXIMUM", joint, _math(nt, "LESS_THAN", dist, 0.018)), vertical)
+    holes = _math(nt, "LESS_THAN", dist, -1.0 if floor else 0.018)
+    mask = _math(nt, "MULTIPLY", _math(nt, "MAXIMUM", joint, holes), vertical)
 
     hsv = nt.nodes.new("ShaderNodeHueSaturation")
     nt.links.new(color, hsv.inputs["Color"])
@@ -378,6 +383,80 @@ def make_materials():
     b.inputs["Roughness"].default_value = 0.4
     M["leaf"] = m
 
+    m, nt, b, o = _new_mat("柜体内侧")
+    b.inputs["Base Color"].default_value = (0.05, 0.03, 0.02, 1)
+    b.inputs["Roughness"].default_value = 0.6
+    M["carcass"] = m
+
+    m, nt, b, o = _new_mat("白色烤漆")
+    b.inputs["Base Color"].default_value = (0.82, 0.82, 0.80, 1)
+    b.inputs["Roughness"].default_value = 0.35
+    M["lacquer"] = m
+
+    m, nt, b, o = _new_mat("白瓷")
+    b.inputs["Base Color"].default_value = (0.92, 0.92, 0.91, 1)
+    b.inputs["Roughness"].default_value = 0.08
+    M["ceramic"] = m
+
+    m, nt, b, o = _new_mat("镜面")
+    b.inputs["Base Color"].default_value = (0.9, 0.9, 0.9, 1)
+    b.inputs["Metallic"].default_value = 1.0
+    b.inputs["Roughness"].default_value = 0.02
+    M["mirror"] = m
+
+    m, nt, b, o = _new_mat("黑玻璃")
+    b.inputs["Base Color"].default_value = (0.01, 0.01, 0.012, 1)
+    b.inputs["Roughness"].default_value = 0.05
+    M["blackglass"] = m
+
+    m, nt, b, o = _new_mat("投影幕")
+    b.inputs["Base Color"].default_value = (0.85, 0.85, 0.85, 1)
+    b.inputs["Roughness"].default_value = 0.9
+    M["screen"] = m
+
+    m, nt, b, o = _new_mat("石材地砖")
+    _noise_color(nt, b, (0.55, 0.53, 0.50), (0.66, 0.64, 0.60), 2.0)
+    _formwork(nt, b, panel_w=1.2, panel_h=1.2, floor=True)
+    b.inputs["Roughness"].default_value = 0.3
+    M["tile"] = m
+
+    m, nt, b, o = _new_mat("车库地坪")
+    _noise_color(nt, b, (0.20, 0.21, 0.22), (0.27, 0.28, 0.29), 1.5)
+    b.inputs["Roughness"].default_value = 0.2
+    M["epoxy"] = m
+
+    m, nt, b, o = _new_mat("橡胶地垫")
+    _noise_color(nt, b, (0.03, 0.03, 0.03), (0.06, 0.06, 0.06), 80.0, bump=0.3, bump_scale=300)
+    b.inputs["Roughness"].default_value = 0.8
+    M["rubber"] = m
+
+    m, nt, b, o = _new_mat("深色地毯")
+    _noise_color(nt, b, (0.035, 0.04, 0.06), (0.06, 0.07, 0.10), 60.0, bump=0.8, bump_scale=500)
+    b.inputs["Roughness"].default_value = 1.0
+    M["carpet"] = m
+
+    m, nt, b, o = _new_mat("榻榻米")
+    _noise_color(nt, b, (0.50, 0.50, 0.28), (0.62, 0.61, 0.36), 6.0, stretch=(1, 60, 1), bump=0.3, bump_scale=40)
+    b.inputs["Roughness"].default_value = 0.8
+    M["tatami"] = m
+
+    m, nt, b, o = _new_mat("床品")
+    _noise_color(nt, b, (0.78, 0.76, 0.72), (0.86, 0.84, 0.80), 30.0, bump=0.3, bump_scale=300)
+    b.inputs["Roughness"].default_value = 0.9
+    M["linen"] = m
+
+    m, nt, b, o = _new_mat("筒灯")
+    b.inputs["Base Color"].default_value = (1.0, 0.9, 0.78, 1)
+    b.inputs["Emission Color"].default_value = (1.0, 0.82, 0.62, 1)
+    b.inputs["Emission Strength"].default_value = 250.0
+    M["downlight"] = m
+
+    m, nt, b, o = _new_mat("条形灯")
+    b.inputs["Base Color"].default_value = (1.0, 0.95, 0.88, 1)
+    b.inputs["Emission Color"].default_value = (1.0, 0.92, 0.82, 1)
+    b.inputs["Emission Strength"].default_value = 50.0
+    M["striplight"] = m
+
     m, nt, b, o = _new_mat("白色涂料")
     b.inputs["Base Color"].default_value = (0.85, 0.84, 0.81, 1)
     b.inputs["Roughness"].default_value = 0.8
@@ -556,19 +635,14 @@ def build_slabs(B):
         if r is BAR:
             for c in cells_minus((x0, y0, x1, y1), [vp.STAIR_HOLE]):
                 B.box("Slabs", "concrete", c[0], c[1], -SLAB_T, c[2], c[3], 0)
-            for c in cells_minus((x0 + WALL_T, 10.0, x1 - WALL_T, y1 - WALL_T), [vp.STAIR_HOLE]):
-                B.box("Floors", "floor", c[0], c[1], 0, c[2], c[3], 0.02)
         else:
             B.box("Slabs", "concrete", x0, y0, -SLAB_T, x1, y1, 0)
-            B.box("Floors", "floor", x0 + WALL_T, y0 + WALL_T, 0, x1 - 0.1, 10.0, 0.02)
     # 二层楼板（客厅上空留洞）
     z = vp.FLOOR_Z["2F"]
     for r in ((0, 10, 7.5, 18), (15.5, 10, 22, 18), (7.5, 16.5, 15.5, 18), WING):
         x0, y0, x1, y1 = inset_rect(r, "2F")
         for c in cells_minus((x0, y0, x1, y1), [vp.STAIR_HOLE]):
             B.box("Slabs", "concrete", c[0], c[1], z - SLAB_T, c[2], c[3], z)
-        for c in cells_minus((x0 + 0.01, y0 + 0.01, x1 - 0.01, y1 - 0.01), [vp.STAIR_HOLE]):
-            B.box("Floors", "floor", c[0], c[1], z, c[2], c[3], z + 0.02)
     # 连廊和楼梯厅朝客厅上空的玻璃栏板
     B.box("Glazing", "glass", 7.5, 16.48, z, 15.5, 16.5, z + 1.1)
     B.box("Glazing", "glass", 7.48, 10.3, z, 7.495, 16.48, z + 1.1)
@@ -764,6 +838,16 @@ CAMERAS = {
     "03_客厅向外": ((11.5, 17.3, 1.6), (13.0, 4.0, 0.8), 20),
     "04_街道入口": ((-1.0, 38.5, 1.7), (9.0, 18.0, 3.0), 26),
     "05_客厅全景": ((15.1, 10.7, 1.5), (9.6, 15.6, 1.7), 18),
+    "06_餐厨": ((15.9, 10.6, 1.5), (20.0, 16.5, 1.1), 17),
+    "07_书房": ((5.0, 6.0, 1.5), (1.5, 9.6, 1.3), 17),
+    "08_客卧": ((6.5, 1.6, 1.5), (2.4, 5.2, 1.1), 17),
+    "09_主卧": ((1.0, 1.7, 4.8), (5.6, 4.8, 4.2), 17),
+    "10_主卫": ((5.0, 7.0, 4.9), (6.2, 9.6, 4.1), 15),
+    "11_衣帽间": ((2.6, 7.75, 4.8), (0.6, 8.6, 4.4), 14),
+    "12_茶室": ((16.0, 15.0, 4.8), (18.6, 17.4, 3.9), 17),
+    "13_次卧B卫": ((20.6, 14.9, 4.9), (20.6, 17.5, 4.1), 14),
+    "14_车库": ((10.2, 17.2, -1.7), (18.0, 12.0, -2.5), 15),
+    "15_影音室": ((0.9, 9.3, -1.5), (6.7, 6.3, -2.0), 15),
 }
 
 
@@ -824,6 +908,7 @@ def main():
     ap.add_argument("--samples", type=int, default=256)
     ap.add_argument("--res", default="1920x1080")
     ap.add_argument("--device", default="auto", choices=["auto", "cpu"])
+    ap.add_argument("--placeholders", action="store_true", help="摆上软装占位体块（沙发、床、桌椅等）")
     ap.add_argument("--only", default="", help="只渲染名字里含这个词的机位")
     ap.add_argument("--out", default=os.path.join(HERE, "out"))
     args = ap.parse_args(argv)
@@ -844,6 +929,8 @@ def main():
     build_screens(B)
     build_site(B)
     villa_interior.build_all(B)
+    if args.placeholders:
+        villa_placeholders.build_all(B)
     B.commit(mats)
 
     setup_light()
