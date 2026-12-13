@@ -13,10 +13,15 @@
 - [x] 全屋软装 97 个定位（`villa_soft.py`）：家具、窗帘、灯、挂画摆件、车、健身器材、庭院植被和远景
 - [x] 客厅北墙改为浮雕艺术墙，不设电视
 
-## 客厅软装样板
+## 全屋软装（低采样检查图）
 
-![客厅全景](preview/05_living_soft.jpg)
-![客厅向外](preview/03_living_soft.jpg)
+![客厅全景](preview/soft/05_living_wide.jpg)
+![客厅向外](preview/soft/03_living.jpg)
+![餐厨](preview/soft/06_kitchen_dining.jpg)
+![主卧](preview/soft/09_master_bedroom.jpg)
+![庭院](preview/soft/01_courtyard.jpg)
+
+其余机位见 `preview/soft/`。
 
 ## 一键生成
 
