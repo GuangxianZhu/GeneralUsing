@@ -10,7 +10,13 @@
 - [x] 全屋硬装：各房间地面、固定柜体、卫浴、车库、影音室
 - [x] 硬装深化：浅白橡木地板、暖白吊顶和阴影缝、石材卫生间、间接灯带、通顶嵌入柜、茶室和主卫重做
 - [x] 网页看房（`web/`）：自由行走、引导看房、俯视剖切、软装占位
-- [ ] 软装（见 `HANDOVER.md`）
+- [x] 客厅软装样板 L-01 至 L-09（[清单与检查结果](LIVING.md)）
+- [ ] 其余 34 个定位及补充软装，待客厅风格确认后继续（见 `HANDOVER.md`）
+
+## 客厅软装样板
+
+![客厅全景](preview/05_living_soft.jpg)
+![客厅向外](preview/03_living_soft.jpg)
 
 ## 一键生成
 
@@ -55,7 +61,7 @@ npm run build
 
 软装模型放到 `web/assets/soft.glb` 后再 `npm run build`，页面会自动加载并隐藏对应的占位框。
 
-## 预览（云端 CPU 低采样）
+## 原硬装预览（云端 CPU 低采样）
 
 ![庭院主视角](preview/01_courtyard.jpg)
 ![鸟瞰](preview/02_aerial.jpg)

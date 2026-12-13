@@ -2,8 +2,6 @@
 
 正式软装由别的流程替换。build_villa.py 加 --placeholders 才会生成。
 """
-import math
-import random
 
 import villa_plan as vp
 
@@ -71,26 +69,10 @@ def _chair(B, a, z, facing):
     _table(B, (a[0] + 0.02, a[1] + 0.02, a[2] - 0.02, a[3] - 0.02), z, 0.42, mat="metal", leg=0.025)
 
 
-def _plant(B, cx, cy, z0, height=1.9, seed=1):
-    rnd = random.Random(seed)
-    B.cyl("Placeholders", "pot", cx, cy, z0, z0 + 0.45, 0.24)
-    B.cyl("Placeholders", "bark", cx, cy, z0 + 0.45, z0 + height * 0.8, 0.02, n=8)
-    for _ in range(46):
-        zc = z0 + height * rnd.uniform(0.35, 1.0)
-        ang = rnd.uniform(0, 2 * math.pi)
-        tilt = rnd.uniform(-0.5, 0.5)
-        ln = rnd.uniform(0.28, 0.42)
-        wd = ln * 0.55
-        dx, dy = math.cos(ang), math.sin(ang)
-        pts = []
-        for u, v in ((0, 0), (0.3, 0.5), (0.75, 0.42), (1, 0), (0.75, -0.42), (0.3, -0.5)):
-            r = 0.03 + u * ln
-            pts.append((cx + dx * r - dy * v * wd, cy + dy * r + dx * v * wd, zc + tilt * u * ln - 0.08 * u * u))
-        B.poly("Placeholders", "leaf", pts)
-
-
 def build_all(B):
     for i, (aid, level, kind, x0, y0, x1, y1, facing, room) in enumerate(vp.SOFT_ANCHORS):
+        if aid.startswith("L-"):
+            continue  # 客厅已由 villa_soft 接管
         a = (x0, y0, x1, y1)
         z = vp.FLOOR_Z[level] + 0.02
         if room == "木平台":
@@ -98,7 +80,7 @@ def build_all(B):
         if level == "B1" and room == "影音室":
             z += 0.30 if x1 <= 1.9 else 0.15 if x1 <= 3.5 else 0.0
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-        if kind in ("sofa3", "cinema_sofa", "outdoor_sofa"):
+        if kind in ("cinema_sofa", "outdoor_sofa"):
             _sofa(B, a, z, facing)
         elif kind == "armchair":
             _sofa(B, a, z, facing, mat="leather", arm=0.09, arm_h=0.56)
@@ -106,25 +88,15 @@ def build_all(B):
             _bed(B, a, z, facing)
         elif kind == "rug":
             B.box("Soft", "rug", x0, y0, z, x1, y1, z + 0.018)
-        elif kind == "coffee_table":
-            _table(B, a, z, 0.36, leg=0.03)
         elif kind == "dining_table":
             _table(B, a, z, 0.75, leg=0.05)
         elif kind == "tea_table":
             _table(B, a, z + 0.25, 0.30, leg=0.04)
-        elif kind == "side_table":
-            B.cyl("Placeholders", "walnut", cx, cy, z + 0.48, z + 0.51, (x1 - x0) / 2)
-            B.cyl("Placeholders", "metal", cx, cy, z, z + 0.48, 0.02, n=8)
         elif kind in ("dining_chair", "desk_chair"):
             _chair(B, a, z, facing)
         elif kind == "bar_stool":
             B.cyl("Soft", "leather", cx, cy, z + 0.64, z + 0.70, 0.18)
             B.cyl("Placeholders", "metal", cx, cy, z, z + 0.64, 0.02, n=8)
-        elif kind == "floor_lamp":
-            B.cyl("Placeholders", "metal", cx, cy, z, z + 1.43, 0.012, n=8)
-            B.cyl("Placeholders", "glow", cx, cy, z + 1.43, z + 1.76, 0.17)
-        elif kind == "plant":
-            _plant(B, cx, cy, z, height=2.2 if i % 2 == 0 else 1.7, seed=i)
         elif kind == "floor_cushion":
             B.box("Soft", "fabric", x0, y0, z + 0.25, x1, y1, z + 0.31)
         # 其余类型（车、健身器材、躺椅等）不做占位，只在定位表里留位置
