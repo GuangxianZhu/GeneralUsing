@@ -262,6 +262,17 @@ function buildSlots() {
 function attachSoft(gltf, M) {
   const root = gltf.scene;
   prepareModel(root, M, { collide: true });
+  // 软装自带材质：去掉白色绒光和清漆层，压低天空反射，不然布料和石材在网页里会发蓝
+  const seen = new Set();
+  root.traverse((o) => {
+    const mt = o.isMesh && o.material;
+    if (!mt || seen.has(mt) || Object.values(M).includes(mt)) return;
+    seen.add(mt);
+    if ('sheen' in mt) mt.sheen = 0;
+    if ('clearcoat' in mt) mt.clearcoat = 0;
+    if (mt.metalness < 0.5) { mt.roughness = Math.max(mt.roughness, 0.6); mt.envMapIntensity = 0.45; }
+    mt.needsUpdate = true;
+  });
   scene.add(root);
   let n = 0;
   root.traverse((o) => {
@@ -956,7 +967,9 @@ async function init() {
   window.__villa = { S, player, camera, setMode, teleport, gotoStop, walkTo, standAt, navRoute, renderer, B2T, step: updateTour };
 
   const clock = new THREE.Clock();
-  let mapT = 0, envI = 0.55;
+  let mapT = 0, envI = 0.55, warm = 0;
+  const HEMI_SKY = [new THREE.Color(0xdfe9f5), new THREE.Color(0xffdcb0)];
+  const HEMI_GND = [new THREE.Color(0x6b6456), new THREE.Color(0xb39672)];
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.05);
     if (S.mode === 'walk') player.update(dt);
@@ -969,9 +982,13 @@ async function init() {
     const inside = lv === 'B1' && feet.y < -1.6 && S.mode !== 'overview';
     const roomNow = S.mode === 'overview' ? null : roomAt(lv, camera.position.x, -camera.position.z);
     const dim = roomNow && /卫|前室|储藏|洗衣/.test(roomNow.name);
-    envI += ((inside ? 0.1 : dim ? 0.2 : 0.55) - envI) * Math.min(1, dt * 3);
+    envI += ((inside ? 0.1 : dim ? 0.2 : roomNow ? 0.3 : 0.55) - envI) * Math.min(1, dt * 3);
     scene.environmentIntensity = envI;
-    hemi.intensity = envI * 0.6;
+    // 室内用暖色补光模拟木地板和木饰面的反光，不然背阴处的白墙和布料会偏蓝
+    warm += ((roomNow && !inside && !dim ? 1 : 0) - warm) * Math.min(1, dt * 3);
+    hemi.color.copy(HEMI_SKY[0]).lerp(HEMI_SKY[1], warm);
+    hemi.groundColor.copy(HEMI_GND[0]).lerp(HEMI_GND[1], warm);
+    hemi.intensity = envI * 0.6 + warm * 0.5;
     const room = S.mode === 'overview' ? null : roomAt(lv, camera.position.x, -camera.position.z);
     if (lv !== S.level || room !== S.room || S._cardMode !== S.mode) {
       S.level = lv; S.room = room; S._cardMode = S.mode;
