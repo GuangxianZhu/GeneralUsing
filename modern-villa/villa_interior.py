@@ -43,6 +43,11 @@ def partition_pieces(level):
     out = []
     for x0, y0, x1, y1, kind in vp.partitions(level):
         vertical = x0 == x1
+        mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+        d = 0.2                                                    # 墙两侧各是哪个房间
+        sides = [vp.room_at(level, mx - d, my) if vertical else vp.room_at(level, mx, my - d),
+                 vp.room_at(level, mx + d, my) if vertical else vp.room_at(level, mx, my + d)]
+        names = {r[0] for r in sides if r}
         a0, a1 = (y0, y1) if vertical else (x0, x1)
         # 端头如果顶到外轮廓，就缩回到外墙厚度以内，避免和外墙面共面
         if _on_outline(level, x0, y0):
@@ -51,7 +56,7 @@ def partition_pieces(level):
             a1 -= 0.15
         door = None
         if kind == "door" and a1 - a0 >= DOOR_W + 0.2:
-            mid = (a0 + a1) / 2
+            mid = next((c for (lv, a, b), c in vp.DOOR_AT.items() if lv == level and {a, b} == names), (a0 + a1) / 2)
             door = (mid - DOOR_W / 2, mid + DOOR_W / 2)
         out.append((x0, y0, x1, y1, vertical, a0, a1, door))
     return out
@@ -256,20 +261,23 @@ def build_stairs(B):
             B.hexa("Stairs", "metal",
                    [(bx, y_s, z_s - 0.22), (bx + 0.08, y_s, z_s - 0.22), (bx + 0.08, y_e, z_e - 0.22), (bx, y_e, z_e - 0.22)],
                    [(bx, y_s, z_s - 0.001), (bx + 0.08, y_s, z_s - 0.001), (bx + 0.08, y_e, z_e - 0.001), (bx, y_e, z_e - 0.001)])
-        # 两侧斜玻璃栏板（地下那跑靠墙，不做）
-        if base == vp.FLOOR_Z["1F"]:
-            for gx in (s["x0"] + 0.01, s["x1"] - 0.03):
-                B.hexa("Glazing", "glass",
-                       [(gx, ya, base + 0.05), (gx + 0.015, ya, base + 0.05), (gx + 0.015, yb, base + 3.3 + 0.05), (gx, yb, base + 3.3 + 0.05)],
-                       [(gx, ya, base + 1.05), (gx + 0.015, ya, base + 1.05), (gx + 0.015, yb, base + 3.3 + 1.05), (gx, yb, base + 3.3 + 1.05)])
-    # 一层楼板洞口护栏（下地下室的那个洞）
+        # 两侧斜玻璃栏板
+        for gx in (s["x0"] + 0.01, s["x1"] - 0.03):
+            B.hexa("Glazing", "glass",
+                   [(gx, ya, base + 0.05), (gx + 0.015, ya, base + 0.05), (gx + 0.015, yb, base + 3.3 + 0.05), (gx, yb, base + 3.3 + 0.05)],
+                   [(gx, ya, base + 1.05), (gx + 0.015, ya, base + 1.05), (gx + 0.015, yb, base + 3.3 + 1.05), (gx, yb, base + 3.3 + 1.05)])
+    # 一层楼板洞口护栏（下地下室的那个洞）：东西两侧通长
     x0, y0, x1, y1 = vp.STAIR_HOLE
     B.box("Glazing", "glass", x0 - 0.05, y0, 0.02, x0 - 0.035, y1, 1.1)
-    B.box("Glazing", "glass", x1 + 0.03, y0, 0.02, x1 + 0.045, 14.45, 1.1)
-    # 二层楼板洞口护栏
+    B.box("Glazing", "glass", x1 + 0.03, y0, 0.02, x1 + 0.045, y1, 1.1)
+    # 二层：洞口西侧和北端护栏，楼梯顶平台东侧和南侧（窗帘缝边）护栏
     z = vp.FLOOR_Z["2F"]
+    sx0, sy0, sx1, sy1 = vp.CURTAIN_SLOT
     B.box("Glazing", "glass", x0 - 0.05, y0, z + 0.02, x0 - 0.035, y1, z + 1.1)
-    B.box("Glazing", "glass", x0 - 0.05, y1 + 0.02, z + 0.02, x1 - 0.04, y1 + 0.035, z + 1.1)
+    B.box("Glazing", "glass", x0 - 0.05, y1 + 0.02, z + 0.02, x1, y1 + 0.035, z + 1.1)
+    B.box("Glazing", "glass", x1 - 0.02, sy1, z + 0.02, x1 - 0.005, y0, z + 1.1)
+    B.box("Glazing", "glass", sx0 - 0.05, sy1 + 0.005, z + 0.02, x1 - 0.02, sy1 + 0.02, z + 1.1)
+    B.box("Glazing", "glass", sx0 - 0.05, sy0 + WALL_T + 0.01, z + 0.02, sx0 - 0.035, sy1 + 0.005, z + 1.1)
 
 
 # ----------------------------------------------------------------------------
@@ -299,6 +307,8 @@ def build_floors(B):
             if name in vp.VOIDS:
                 continue
             holes = [] if level == "B1" else [vp.STAIR_HOLE]
+            if level == "2F":
+                holes.append(vp.CURTAIN_SLOT)
             if name not in vp.NESTED:
                 holes += nested
             if level == "1F":                      # 入户门廊那块是室外石材，另做
@@ -569,10 +579,10 @@ def build_1f(B):
     z = vp.FLOOR_Z["1F"] + 0.02
     top = lambda room: ceiling_z("1F", room) - z - 0.01            # 通顶柜体的高度
     # 客厅：北墙橡木饰面（四周留阴影缝）+ 内凹的波浪竖条浮雕（顶部洗墙灯）+ 悬挑矮柜（柜底灯带）+ 通高组合吊灯
-    ax0, ax1, az0, az1 = 10.2, 13.4, 0.90, 2.40                    # 浮雕壁龛，中线 x = 11.8 对沙发
-    for c in cells_minus((7.62, z + 0.02, 15.38, 2.98), [(ax0, az0, ax1, az1)]):
+    ax0, ax1, az0, az1 = 10.7, 13.9, 0.90, 2.40                    # 浮雕壁龛，中线 x = 12.3 对沙发
+    for c in cells_minus((7.52, z + 0.02, 15.38, 2.98), [(ax0, az0, ax1, az1)]):
         B.box("Builtins", "oak", c[0], 17.66, c[1], c[2], 17.69, c[3])
-    B.box("Lights", "cove", 7.7, 17.665, 2.984, 15.3, 17.695, 2.994)
+    B.box("Lights", "cove", 7.6, 17.665, 2.984, 15.3, 17.695, 2.994)
     B.box("Builtins", "darkstone", ax0, 17.682, az0, ax1, 17.69, az1)              # 壁龛深色底板
     fw = 0.012                                                                     # 深色金属收边框
     for c in cells_minus((ax0 - fw, az0 - fw, ax1 + fw, az1 + fw), [(ax0, az0, ax1, az1)]):
@@ -585,12 +595,12 @@ def build_1f(B):
         d = 0.012 + 0.085 * (0.5 + 0.36 * math.sin(u * math.tau * 1.5 - 0.6) + 0.14 * math.sin(u * math.tau * 4.0 + 1.1))
         fx = ax0 + 0.02 + i * pitch
         B.box("Builtins", "plaster", fx + 0.001, 17.682 - d, az0 + 0.02, fx + pitch - 0.001, 17.682, az1 - 0.03)
-    B.box("Builtins", "walnut", 9.4, 17.26, 0.30, 14.2, 17.66, 0.58)
-    B.box("Builtins", "darkstone", 9.38, 17.24, 0.58, 14.22, 17.66, 0.61)
-    B.box("Lights", "cove", 9.5, 17.5, 0.288, 14.1, 17.62, 0.30)
-    for px, py, pz, r in ((11.2, 12.7, 3.2, 0.17), (11.85, 13.25, 2.75, 0.21), (12.45, 12.75, 3.6, 0.16),
-                          (11.6, 12.25, 4.0, 0.14), (12.1, 13.65, 4.3, 0.17), (11.0, 13.4, 3.85, 0.13),
-                          (12.65, 13.35, 3.1, 0.13)):
+    B.box("Builtins", "walnut", 9.9, 17.26, 0.30, 14.7, 17.66, 0.58)
+    B.box("Builtins", "darkstone", 9.88, 17.24, 0.58, 14.72, 17.66, 0.61)
+    B.box("Lights", "cove", 10.0, 17.5, 0.288, 14.6, 17.62, 0.30)
+    for px, py, pz, r in ((11.7, 12.7, 3.2, 0.17), (12.35, 13.25, 2.75, 0.21), (12.95, 12.75, 3.6, 0.16),
+                          (12.1, 12.25, 4.0, 0.14), (12.6, 13.65, 4.3, 0.17), (11.5, 13.4, 3.85, 0.13),
+                          (13.15, 13.35, 3.1, 0.13)):
         _pendant(B, px, py, pz, ROOF_Z - 0.05, r=r, h=r * 2.3)
     # 餐厅：条形吊灯 + 餐桌上方的橡木吊顶板（四周藏灯）
     B.box("Lights", "glow", 17.7, 12.22, 1.62, 19.7, 12.28, 1.66)
@@ -624,8 +634,12 @@ def build_1f(B):
         B.box("Builtins", "blackglass", 21.024, 16.22, oz0, 21.032, 16.80, oz1)
     B.box("Trim", "metal", 15.5, 14.49, z, 22.0 - WALL_T, 14.51, z + 0.002)              # 木地板和石材地面的交接条
     B.box("Trim", "metal", 15.49, 14.51, z, 15.51, 18.0 - WALL_T, z + 0.002)
-    # 玄关：东墙全身镜
-    B.box("Sanitary", "mirror", 7.44, 16.85, z + 0.3, 7.449, 17.5, z + 2.3)
+    # 玄关：进门左手北墙全身镜
+    B.box("Sanitary", "mirror", 6.80, 17.688, z + 0.3, 7.40, 17.697, z + 2.3)
+    hx0, hy0, hx1, hy1 = vp.STAIR_HOLE
+    B.box("Trim", "metal", 5.5 + PART_T / 2, 9.99, z, 7.0 - WALL_T, 10.01, z + 0.002)       # 石材和木地板的交接条
+    B.box("Trim", "metal", 7.49, 10.0 + WALL_T, z, 7.51, hy0, z + 0.002)
+    B.box("Trim", "metal", 7.49, hy1, z, 7.51, 18.0 - WALL_T, z + 0.002)
     # 客卫
     toilet(B, 0.30, 17.0, z, "E")
     vanity(B, (1.5, 17.2, 2.9, 17.70), z, "N", mirror_top=2.0)             # 上面是横向高窗

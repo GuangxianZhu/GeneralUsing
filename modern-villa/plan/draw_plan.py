@@ -16,7 +16,7 @@ plt.rcParams["axes.unicode_minus"] = False
 
 COLORS = {
     "客厅": "#f3d9a4", "餐厅": "#f6e3b8", "厨房": "#f6e3b8", "卧": "#cfe0c3", "卫": "#c9dcec",
-    "车库": "#d9d9d9", "楼梯": "#e8c7a0", "上空": "#ffffff", "影音": "#d8cbe6", "健身": "#d8cbe6",
+    "车库": "#d9d9d9", "楼梯": "#e8c7a0", "门厅": "#eee4d2", "玄关": "#eee4d2", "连廊": "#e8c7a0", "上空": "#ffffff", "影音": "#d8cbe6", "健身": "#d8cbe6",
 }
 
 
@@ -45,6 +45,22 @@ def draw_floor(ax, level, title):
         cx, cy = LABEL_AT.get((level, name), ((x0 + x1) / 2, (y0 + y1) / 2))
         ax.text(cx, cy, label, ha="center", va="center",
                 fontsize=6.5 if small else 8.5, rotation=90 if (w < 2.2 and h > w) else 0, zorder=5)
+    st = vp.STAIR                                   # 楼梯：踏步线 + 上行箭头
+    if level != "2F":
+        for i in range(st["risers"]):
+            y = st["y_bottom"] - i * st["going"]
+            ax.plot([st["x0"], st["x1"]], [y, y], color="#8d6e63", lw=0.6, zorder=4)
+        ax.add_patch(Rectangle((st["x0"], st["y_top"]), st["x1"] - st["x0"], st["y_bottom"] - st["y_top"],
+                               fill=False, ec="#5d4037", lw=1.2, zorder=4))
+        xm = (st["x0"] + st["x1"]) / 2
+        ax.annotate("", xy=(xm, st["y_top"] + 0.2), xytext=(xm, st["y_bottom"] - 0.2),
+                    arrowprops=dict(arrowstyle="-|>", color="#5d4037", lw=1), zorder=5)
+        ax.text(xm, st["y_bottom"] + 0.25, "上", ha="center", va="bottom", fontsize=6.5, color="#5d4037", zorder=5)
+    else:
+        h = vp.STAIR_HOLE
+        ax.add_patch(Rectangle((h[0], h[1]), h[2] - h[0], h[3] - h[1], fc="white", ec="#5d4037", lw=1.2,
+                               hatch="--", zorder=4))
+        ax.text((h[0] + h[2]) / 2, h[1] - 0.3, "下", ha="center", va="top", fontsize=6.5, color="#5d4037", zorder=5)
     for g in vp.GLAZING:
         if g[0] == level:
             ax.plot([g[1], g[3]], [g[2], g[4]], color="#1e88e5", lw=5, solid_capstyle="butt", zorder=6)
@@ -102,7 +118,7 @@ def main(out):
     ax.axis("off")
     total = sum(vp.floor_area(l) for l in vp.ROOMS)
     ax.text(0.02, 0.95,
-            f"暖现代别墅 平面方案 v1\n\n"
+            f"暖现代别墅 平面方案 v2\n\n"
             f"总建筑面积  {total:.0f} m²\n"
             f"层高  地下 {vp.FLOOR_HEIGHT['B1']} m / 一层 {vp.FLOOR_HEIGHT['1F']} m / 二层 {vp.FLOOR_HEIGHT['2F']} m\n"
             f"客厅  8 × 8 m，通高 6.5 m\n\n"
