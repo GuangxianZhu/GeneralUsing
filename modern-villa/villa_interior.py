@@ -637,7 +637,7 @@ def build_1f(B):
     # 玄关：进门左手北墙全身镜
     B.box("Sanitary", "mirror", 6.80, 17.688, z + 0.3, 7.40, 17.697, z + 2.3)
     hx0, hy0, hx1, hy1 = vp.STAIR_HOLE
-    B.box("Trim", "metal", 5.5 + PART_T / 2, 9.99, z, 7.0 - WALL_T, 10.01, z + 0.002)       # 石材和木地板的交接条
+    B.box("Trim", "metal", 4.9 + PART_T / 2, 9.99, z, 7.0 - WALL_T, 10.01, z + 0.002)       # 石材和木地板的交接条
     B.box("Trim", "metal", 7.49, 10.0 + WALL_T, z, 7.51, hy0, z + 0.002)
     B.box("Trim", "metal", 7.49, hy1, z, 7.51, 18.0 - WALL_T, z + 0.002)
     # 客卫
@@ -653,17 +653,18 @@ def build_1f(B):
     # 储藏：西墙搁架
     bookcase(B, (0.32, 10.08, 0.80, 12.92), z, 2.2, "E", mat="oak", bay=0.95, pitch=0.44)
     # 书房：北墙 = 下面一排封闭矮柜 + 上面书架（两格带门、层板灯）；南墙 = 通长书桌 + 胡桃木背板 + 带灯搁板
-    cabinet_run(B, (0.35, 9.47, 5.40, 9.94), z, 0.74, "S", top="walnut")
+    sh0, sh1 = vp.STUDY_SHELF
+    cabinet_run(B, (sh0, 9.47, sh1, 9.94), z, 0.74, "S", top="walnut")
     bz, bh = z + 0.78, top("书房") - 0.78
-    bookcase(B, (0.35, 9.57, 5.40, 9.94), bz, bh, "S", pitch=0.42)
-    bw = (5.40 - 0.35) / 6
+    bookcase(B, (sh0, 9.57, sh1, 9.94), bz, bh, "S", pitch=0.42)
+    bw = (sh1 - sh0) / 6
     for i in (1, 4):
-        _fronts(B, (0.35 + i * bw + 0.02, 9.57, 0.35 + (i + 1) * bw - 0.005, 9.94), bz, bz + bh, "S", "walnut")
+        _fronts(B, (sh0 + i * bw + 0.02, 9.57, sh0 + (i + 1) * bw - 0.005, 9.94), bz, bz + bh, "S", "walnut")
     rows = int(bh / 0.42)
     for i in (0, 2, 3, 5):
         for k in (1, 3):
             zz = bz + k * (bh - 0.025) / rows
-            B.box("Lights", "cove", 0.35 + i * bw + 0.08, 9.895, zz - 0.012, 0.35 + (i + 1) * bw - 0.06, 9.91, zz)
+            B.box("Lights", "cove", sh0 + i * bw + 0.08, 9.895, zz - 0.012, sh0 + (i + 1) * bw - 0.06, 9.91, zz)
     B.box("Builtins", "walnut", 0.32, 5.555, z + 0.75, 3.4, 5.57, z + 1.50)
     shelf(B, (0.32, 5.56, 3.4, 6.25), z + 0.71, t=0.04)
     B.box("Builtins", "walnut", 3.36, 5.56, z, 3.4, 6.25, z + 0.71)

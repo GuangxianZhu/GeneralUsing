@@ -789,26 +789,28 @@ def art(p):
 
 def library(p):
     rnd=random.Random(35)
+    s0,s1=vp.STUDY_SHELF
+    f=(s1-s0)/5.05          # 书架变窄时，每格里的书按比例收
     for i in (0,2,3,5):
         for k in range(4):
-            left=.35+i*5.05/6+.064-p.x
+            left=s0+i*(s1-s0)/6+.064*f-p.x
             z=k*(2.90-.78-.025)/5+(.0012 if k else 0)
             if (i+k)%4==0:
-                vessel(p,left+.283,0,z,.298,.111,CLAY if k%2 else '磨砂瓷')
+                vessel(p,left+.283*f,0,z,.298,.111,CLAY if k%2 else '磨砂瓷')
                 continue
-            x=left+.018
+            x=left+.018*f
             for j in range(rnd.randint(6,12)):
-                w=rnd.uniform(.025,.055)
+                w=rnd.uniform(.025,.055)*f
                 h=rnd.uniform(.219,.346)
                 m=rnd.choice([DARK,IVORY,LINEN,NUT,MOSS,'粗砂陶'])
                 slab(p,m,x,0,z,w,.222,h,.004,.001)
                 for t in (.034,.048,h-.036):
                     ids=p.points([(x+u*w,-.112,z+t+v) for u,v in [(-.36,0),(.36,0),(.36,.004),(-.36,.004)]])
                     p.face('书页' if m!=IVORY else CLAY,ids,False)
-                x+=w+.005
-            if x<left+.53:
+                x+=w+.005*f
+            if x<left+.53*f:
                 for j in range(3):
-                    slab(p,(IVORY,DARK,TAN)[j],left+.614,0,z+j*.035,.198,.228,.034,.006,.002)
+                    slab(p,(IVORY,DARK,TAN)[j],left+.614*f,0,z+j*.035,.198*f,.228,.034,.006,.002)
 
 
 def coats(p):
@@ -837,7 +839,7 @@ def build_all(B):
         if not col:
             col=bpy.data.collections.new('Soft_'+room)
             bpy.context.scene.collection.children.link(col)
-        pos={'S-02':(4.211,6.424),'M-03':(5.60,3.20),'A-01':(1.7,16.658)}
+        pos={'S-02':(3.911,6.424),'M-03':(5.60,3.20),'A-01':(1.7,16.658)}
         p=Piece(a,k,pos.get(aid))
         if k in ('dining_chair','bar_stool','desk_chair'):
             chair(p)
