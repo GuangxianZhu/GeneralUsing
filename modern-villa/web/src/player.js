@@ -1,9 +1,11 @@
-// 第一人称行走：键鼠/触屏输入、墙体碰撞、贴地（含上下楼梯）。
+// 第一人称行走：键鼠/触屏/手柄输入、墙体碰撞、贴地（含上下楼梯）。
 import * as THREE from 'three';
 
 const EYE = 1.6;          // 眼睛离脚底的高度
 const RADIUS = 0.28;      // 身体半径
 const STEP = 0.3;         // 能直接迈上去的最大高度（楼梯踏步 0.165，茶室地台 0.25）
+const PAD_DEAD = 0.16;    // 手柄摇杆死区
+const PAD_LOOK = 2.6;     // 右摇杆推到底的转头速度（弧度/秒）
 const PROBES = [0.38, 0.9, 1.5];   // 最低一根要高过前两级踏步，否则上楼梯会被踏步挡住
 
 export class Player {
@@ -20,6 +22,10 @@ export class Player {
     this.lookOnly = false;             // 看房模式：只能拖动转头，不能走
     this.locked = false;
     this.touchMove = new THREE.Vector2();
+    this.padMove = new THREE.Vector2();   // 手柄左摇杆
+    this.padRun = false;
+    this.padHeld = new Set();
+    this.padActive = false;
     this.bounds = null;                // [xmin, xmax, zmin, zmax]，走不出这个范围
     this.ray = new THREE.Raycaster();
     this.ray.firstHitOnly = true;
@@ -72,6 +78,38 @@ export class Player {
     };
     dom.addEventListener('pointerup', end);
     dom.addEventListener('pointercancel', end);
+  }
+
+  // 每帧读一次手柄（标准布局，Xbox 手柄就是这个布局）。
+  // 左摇杆走动，右摇杆转视角，按住 LT / RT 或按下左摇杆加速。
+  // 返回这一帧刚按下的按钮编号数组，由页面决定按钮做什么。
+  pollPad(dt) {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    let pad = null;
+    for (const g of pads) if (g && g.connected && (!pad || g.mapping === 'standard')) { pad = g; if (g.mapping === 'standard') break; }
+    this.padMove.set(0, 0); this.padRun = false;
+    if (!pad) { this.padHeld.clear(); return []; }
+    const ax = (i) => {
+      const v = pad.axes[i] || 0, a = Math.abs(v);
+      return a < PAD_DEAD ? 0 : Math.sign(v) * (a - PAD_DEAD) / (1 - PAD_DEAD);
+    };
+    const down = (i) => !!(pad.buttons[i] && (pad.buttons[i].pressed || pad.buttons[i].value > 0.5));
+    const lx = ax(0), ly = ax(1), rx = ax(2), ry = ax(3);
+    if (this.enabled) {
+      this.padMove.set(lx, ly).clampLength(0, 1);
+      this.padRun = down(6) || down(7) || down(10);
+    }
+    if ((this.enabled || this.lookOnly) && (rx || ry)) {
+      // 小幅推杆更细腻：按平方放大
+      this.yaw -= rx * Math.abs(rx) * PAD_LOOK * dt;
+      this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - ry * Math.abs(ry) * PAD_LOOK * 0.7 * dt));
+    }
+    const pressed = [];
+    for (let i = 0; i < pad.buttons.length; i++) {
+      if (down(i)) { if (!this.padHeld.has(i)) pressed.push(i); this.padHeld.add(i); } else this.padHeld.delete(i);
+    }
+    if (!this.padActive && (lx || ly || rx || ry || pressed.length)) { this.padActive = true; this.onPad && this.onPad(); }
+    return pressed;
   }
 
   requestLock() {
@@ -128,8 +166,8 @@ export class Player {
     const k = this.keys;
     let f = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
     let s = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
-    f -= this.touchMove.y; s += this.touchMove.x;
-    const speed = (k.has('ShiftLeft') || k.has('ShiftRight')) ? 5.5 : 2.8;
+    f -= this.touchMove.y + this.padMove.y; s += this.touchMove.x + this.padMove.x;
+    const speed = (k.has('ShiftLeft') || k.has('ShiftRight') || this.padRun) ? 5.5 : 2.8;
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     const move = new THREE.Vector3(-sin * f + cos * s, 0, -cos * f - sin * s);
     if (move.lengthSq() > 1) move.normalize();

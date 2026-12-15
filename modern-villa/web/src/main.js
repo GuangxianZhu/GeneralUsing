@@ -875,6 +875,7 @@ async function init() {
   }
   const hideHint = () => { $('hint').dataset.locked = 'true'; };
   player.onLockChange = (locked) => { if (locked) hideHint(); };
+  player.onPad = hideHint;
   canvas.addEventListener('pointerdown', hideHint);          // 拿不到指针锁定时，点过一次也收起提示
   addEventListener('keydown', (e) => { if (/^(Key[WASD]|Arrow)/.test(e.code)) hideHint(); });
   if (matchMedia('(pointer: coarse)').matches) {
@@ -972,6 +973,15 @@ async function init() {
   const HEMI_GND = [new THREE.Color(0x6b6456), new THREE.Color(0xb39672)];
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.05);
+    for (const b of player.pollPad(dt)) {                     // Xbox 手柄按钮
+      if (b === 3) setMode(S.mode === 'walk' ? 'tour' : 'walk');            // Y：自由行走 / 引导看房
+      else if (b === 2) setMode(S.mode === 'overview' ? 'walk' : 'overview');   // X：俯视剖切
+      else if (S.mode === 'tour') {
+        if (b === 0 || b === 5 || b === 15) gotoStop(S.tourIdx + 1);        // A / RB / 右：下一站
+        else if (b === 4 || b === 14) gotoStop(S.tourIdx - 1);              // LB / 左：上一站
+        else if (b === 1) setMode('walk');                                  // B：从这里自己走
+      }
+    }
     if (S.mode === 'walk') player.update(dt);
     else if (S.mode === 'tour') updateTour(dt);
     else orbit.update();
