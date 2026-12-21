@@ -40,6 +40,21 @@ def _pages(s):
     return out
 
 
+def five_numbers(res, extra, labels):
+    """五个能背下来的数，只说明认得好不好，不含图纸内容：字高像素、线粗像素、位号读出率 %、字形相似度 %、断头率 %。"""
+    big = max(range(len(res["stats"])), key=lambda i: res["stats"][i]["pipes"], default=None)     # 多页的看管线最多的那一页
+    if big is None:
+        return None
+    devs = [n for n in res["nodes"] if n["type"] in ("device", "equipment")]
+    tagged = sum(1 for n in devs if n.get("tag"))
+    opens = sum(1 for n in res["nodes"] if n["type"] == "open")
+    glyphs = labels["glyphs"] if labels else []
+    weight = sum(min(g["n"], 5) for g in glyphs)
+    alike = sum(min(g["n"], 5) * g["sim"] for g in glyphs) / weight if weight else 0.0
+    return [round(extra[big][1]), round(res["stats"][big]["line"]), round(100 * tagged / max(len(devs), 1)),
+            round(100 * alike), min(round(100 * opens / max(len(res["edges"]), 1)), 999)]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m pid_analyzer", description="配管计装图 PDF 分析")
     ap.add_argument("pdf", help="图纸：PDF，或 TIF / PNG / JPG / BMP 图片")
@@ -85,6 +100,7 @@ def main(argv=None):
         font, labels = rtext.build_font([e[0] for e in extra], extra[0][1] if extra else 10, base)
         if base is None and font is not None:                 # 有标好的字体时第一遍已经是照着它认的，不用再来一遍
             doc, res, extra = rimage.recognize_images(a.pdf, cfg, font, pages, a.zoom)   # 第二遍：带着字体认
+        res["five"] = five_numbers(res, extra, labels)
         res["fonts"] = [os.path.basename(fpath) if base else "本机字体（自动猜的，请看 glyphs.html）"]
         return doc, res, labels
 
@@ -141,6 +157,8 @@ def main(argv=None):
     if dif:
         print(f"对表: 图上有表里没有 {len(dif['only_drawing'])}，表里有图上没有 {len(dif['only_table'])}")
     print(f"结果在 {out}{os.sep}index.html")
+    if mode == "image" and res.get("five"):
+        print("五个数: " + " ".join(str(v) for v in res["five"]) + "   （字高 线粗 位号% 字形% 断头%）")
     return 0
 
 

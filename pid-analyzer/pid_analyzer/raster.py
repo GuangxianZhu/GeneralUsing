@@ -2026,7 +2026,7 @@ def analyze(gray, cfg=None, font=None):
             d["ports"] = left.get(d["id"], 0)
     res = {"u": u, "tol": tol, "ink": ink, "pipes": pipes, "groups": groups, "lab": lab, "nodes": nodes, "edges": edges, "markers": markers,
            "strings": strings, "dash_runs": dash_runs, "arrows": arrows, "blobs": blobs,
-           "stats": {"segs": len(segs), "pipes": len(pipes), "dash_segs": sum(s.dash for s in segs), "dash_runs": len(dash_runs),
+           "stats": {"line": round(float(tmed), 1), "segs": len(segs), "pipes": len(pipes), "dash_segs": sum(s.dash for s in segs), "dash_runs": len(dash_runs),
                      "boxed": len(boxed), "closed_frames": n_closed, "cut_solid": n_solid, "bridged_break": n_break, "bridged_hop": n_hop, "cross_pass": n_cross, "tee_corner": n_tee,
                      "strings": len(strings), "glyphs": len(owner),
                      "markers": len(markers), "half_arrows": n_half, "groups": {k: sum(1 for g in groups.values() if g["kind"] == k) for k in ("stub", "arrow", "sym", "bigframe", "merged", "noise")}, "units": sum(1 for g in groups.values() if g.get("unit")),
