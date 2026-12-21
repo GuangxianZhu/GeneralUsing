@@ -543,7 +543,10 @@ def symbol_strokes(ink, segs, u, hole_max_u=16.0):
         ns = (ring & (short[sl] > 0)).astype(np.uint8)        # 弧线，加上弧顶被当成短直线的那一小截
         if ns.sum() < 0.1 * ring.sum():
             return False                                       # 全是横竖线围的：方的另有规则
-        nn, nl, sst, _ = cv2.connectedComponentsWithStats(ns, connectivity=8)
+        nn, nl, sst, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(ns, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)), connectivity=8)
+        nl[ns == 0] = 0                                        # 封头正中接着一根管时，弧会被切成两半：合上再数
+        sst = sst.copy()
+        sst[:, 4] = np.bincount(nl.ravel(), minlength=nn)[:nn]
         # 封头是一整段弧：跨过大半个宽度，而且里面直线的成分很少（一串“短管—阀—短管”也能跨过去，但那大半是直线）
         heads = [k for k in range(1, nn) if max(sst[k][2], sst[k][3]) >= 0.5 * min(w, h)
                  and ((nl == k) & (sl > 0)).sum() <= 0.4 * sst[k][4]]
@@ -577,6 +580,8 @@ def symbol_strokes(ink, segs, u, hole_max_u=16.0):
             continue                                           # 通到图边上的是“外面”
         if min(w, h) < 0.6 * u or a < 0.3 * u * u:
             continue
+        if 8 * u <= max(w, h) <= hole_max_u * u and min(w, h) >= 4 * u and shell_of(i, x, y, w, h, a):
+            continue                                           # 个头小一些的罐
         big_hole = max(w, h) > hole_max_u * u or min(w, h) > 0.5 * hole_max_u * u
         if big_hole:
             if max(w, h) > 120 * u:
@@ -800,6 +805,12 @@ def bridge(pipes, ink, u, tol):
                         nb += 1
                     elif sub is not None and 0.5 * u <= g <= 2.6 * u:
                         k = sub.shape[0] // 2
+                        a0_ = int(cur.hi) + 1
+                        own = np.zeros(sub.shape[1], bool)     # 被跨过去的那根管自己占的几列不看
+                        for (x_, t_) in xt_:
+                            own[max(int(x_ - t_ / 2.0 - 1) - a0_, 0):max(int(x_ + t_ / 2.0 + 2) - a0_, 0)] = True
+                        if own.any() and (~own).sum() >= 0.4 * g:
+                            sub = sub[:, ~own]
                         up, dn = int(sub[:max(k - 2, 0)].sum()), int(sub[k + 3:].sum())
                         cover = sub.max(axis=0).mean()
                         if cover >= 0.7 and on <= 0.4 * g * 3 and max(up, dn) >= 0.6 * g and min(up, dn) <= 0.15 * max(up, dn) and up + dn <= 4.5 * g:
@@ -1035,7 +1046,9 @@ def open_boxes(lab, groups, sym, u, t=2.0):
         inner = np.zeros_like(m, np.uint8)
         inner[tb:-tb, tb:-tb] = m[tb:-tb, tb:-tb]
         n, il, st, _ = cv2.connectedComponentsWithStats(inner, connectivity=8)
-        parts = [k for k in range(1, n) if max(st[k][2], st[k][3]) >= 0.9 * u]
+        ink_in = sym[y0:y1 + 1, x0:x1 + 1] > 0
+        # 标签图比墨迹胖一圈，框边的那圈会剩下细条：里面没有墨迹的不算
+        parts = [k for k in range(1, n) if max(st[k][2], st[k][3]) >= 0.9 * u and (ink_in & (il == k)).sum() >= 0.5 * u]
         others = 0                                             # 框里另外自成一块的符号
         for j in np.unique(sub):
             j = int(j)
@@ -1045,7 +1058,6 @@ def open_boxes(lab, groups, sym, u, t=2.0):
                     others += 1
         if len(parts) + others < 2:
             continue
-        ink_in = sym[y0:y1 + 1, x0:x1 + 1] > 0
         for k in range(1, n):
             px, py, pw, ph, pa = (int(v) for v in st[k])
             sel = il == k
@@ -1870,6 +1882,29 @@ def analyze(gray, cfg=None, font=None):
             n_corner += 1
         if n_corner == n_before:
             break
+    # 连接点至少有三根线。两个连接点隔着横穿的管面对面、各自都还差一根：中间那一截太短，被两边的断口吃光了，把它们接上
+    arms = {}
+    for e in edges:
+        if e["id"] not in dead_e:
+            arms[e["a"]] = arms.get(e["a"], 0) + 1
+            arms[e["b"]] = arms.get(e["b"], 0) + 1
+    lack = [d for d in nodes if d.get("mark") and d["id"] not in dead_n and arms.get(d["id"], 0) == 2]
+    n_facing = 0
+    for i, a in enumerate(lack):
+        for b in lack[i + 1:]:
+            if arms[a["id"]] != 2 or arms[b["id"]] != 2:
+                continue
+            dx, dy = abs(a["x"] - b["x"]), abs(a["y"] - b["y"])
+            o = "h" if dx >= dy else "v"
+            if not (0.8 * u <= max(dx, dy) <= 4.0 * u and min(dx, dy) <= tol / 2):
+                continue
+            lo_, hi_, c_ = (min(a["x"], b["x"]), max(a["x"], b["x"]), a["y"]) if o == "h" else (min(a["y"], b["y"]), max(a["y"], b["y"]), a["x"])
+            if any(p.o != o and lo_ < p.c < hi_ and p.lo < c_ - tol and p.hi > c_ + tol for p in pipes):
+                edges.append({"id": f"f{n_facing}", "a": a["id"], "b": b["id"], "points": [[a["x"], a["y"]], [b["x"], b["y"]]]})
+                for d in (a, b):
+                    arms[d["id"]] += 1
+                    d["ports"], d["type"] = arms[d["id"]], "junction"
+                n_facing += 1
     # 前面为了等着接线而留下的小段，到这里两头还都悬空的：丢掉
     live = [e for e in edges if e["id"] not in dead_e]
     deg = {}
@@ -1901,5 +1936,5 @@ def analyze(gray, cfg=None, font=None):
                      "markers": len(markers), "groups": {k: sum(1 for g in groups.values() if g["kind"] == k) for k in ("stub", "arrow", "sym", "bigframe", "merged", "noise")}, "units": sum(1 for g in groups.values() if g.get("unit")),
                      "devices": sum(1 for d in nodes if d["type"] == "device"), "junctions": sum(1 for d in nodes if d["type"] == "junction"),
                      "open": sum(1 for d in nodes if d["type"] == "open"), "edges": len(edges), "dropped_bits": dropped,
-                     "underlines": n_under, "caps": n_cap, "thick_parts": len(equip), "circle_rows": n_rows, "round": n_round, "shadow_pipes": n_shadow, "boundary_lines": n_bound, "opened_boxes": n_boxes, "handles": n_handle, "corner_breaks": n_corner, "symbol_strokes": len(strokes), "check_valves": n_check, "tanks": len(tanks), "shells": len(shells)}}
+                     "underlines": n_under, "caps": n_cap, "thick_parts": len(equip), "circle_rows": n_rows, "round": n_round, "shadow_pipes": n_shadow, "boundary_lines": n_bound, "opened_boxes": n_boxes, "handles": n_handle, "corner_breaks": n_corner, "facing_marks": n_facing, "symbol_strokes": len(strokes), "check_valves": n_check, "tanks": len(tanks), "shells": len(shells)}}
     return res

@@ -85,11 +85,11 @@ def decode_tag(chars, cfg, ndig=None):
             out[ch] = 0.0
         return out
 
-    if not any(c[0].isdigit() for c in chars):                 # 一个数字也没读出来：是普通的词
-        return None
     dash = [i for i in range(1, n - 1) if chars[i][0] == "-"]
     if len(dash) > 1:
         return None
+    if not any(c[0].isdigit() for c in chars) and not (dash and all(options(c, "0") for c in chars[dash[0] + 1:])):
+        return None                                            # 一个数字也没读出来，也不是“横杠后面全都能当数字”：是普通的词
     body = [c for i, c in enumerate(chars) if i not in dash]
     m = len(body)
     for nl in ([dash[0]] if dash else range(1, min(4, m - 1) + 1)):
@@ -137,7 +137,7 @@ def read_tag(w, cfg, ndig=None):
     t = "".join(c[0] for c in chars) if chars else w["text"].strip("-.?'`")
     if t and all(ch in "Il1|-/.,:;'`()" for ch in t):           # 全是竖线、短线：是断开的管线碎片，不是字
         return ""
-    if not any(ch.isdigit() for ch in t) or t.isdigit():       # 一个数字也没读出来（PI、No），或者全是数字：不往位号上凑
+    if t.isdigit() or not (any(ch.isdigit() for ch in t) or "-" in t):      # 一个数字也没读出来（PI、No），或者全是数字：不往位号上凑
         return t
     got = decode_tag(chars, cfg, ndig)
     if got:
@@ -209,6 +209,36 @@ def _pointed(ink, bbox, port):
     if cov[back] <= 0.5 and cov[side] >= 0.85:
         return "sink"
     return None
+
+
+def _diamond(lab, gid, bbox):
+    """菱形的外框（流股号常画在菱形里，串在管上）：外形占外接方框的一半左右，而且差不多一样高一样宽。"""
+    x0, y0, x1, y1 = (int(v) for v in bbox)
+    w, h = x1 - x0 + 1, y1 - y0 + 1
+    if gid is None or abs(w - h) > 0.15 * max(w, h):
+        return False
+    pts = cv2.findNonZero((lab[y0:y1 + 1, x0:x1 + 1] == gid).astype(np.uint8))
+    return pts is not None and 0.4 <= cv2.contourArea(cv2.convexHull(pts)) / float(w * h) <= 0.62
+
+
+def _digit_inside(ink, bbox, font, u):
+    """框正中间单独写着的一个数字；不是数字返回空串。"""
+    x0, y0, x1, y1 = (int(v) for v in bbox)
+    qx, qy = (x1 - x0) // 5, (y1 - y0) // 5
+    sub = ink[y0 + qy:y1 - qy + 1, x0 + qx:x1 - qx + 1]
+    if min(sub.shape) < 4:
+        return ""
+    n, lab, st, _ = cv2.connectedComponentsWithStats(np.ascontiguousarray(sub), connectivity=8)
+    big = [i for i in range(1, n) if st[i][3] >= 0.7 * u and st[i][0] > 0 and st[i][1] > 0
+           and st[i][0] + st[i][2] < sub.shape[1] and st[i][1] + st[i][3] < sub.shape[0]]
+    if len(big) != 1:
+        return ""
+    x, y, w, h, a = (int(v) for v in st[big[0]])
+    b = R.Blob(0, (x, y, x + w - 1, y + h - 1), a)
+    b.mask = lab[y:y + h, x:x + w] == big[0]
+    _, _, alt = font.read_alts(T.string_glyphs("h", [b])[0][1])
+    best = (alt.get("0") or [("", 0.0)])[0]
+    return best[0] if best[1] >= 0.75 else ""
 
 
 def is_tag(text, cfg):
@@ -346,6 +376,36 @@ def _merge_actuators(nodes, edges, early=False):
         edges[:] = [e for e in edges if e["id"] not in gone_e]
 
 
+def _drop_specks(nodes, edges, size):
+    """几个符号、短线连成一小团，整团还没有几个字大，又没有位号、没有字：是大号汉字的笔画，不是管网。"""
+    near = {}
+    for e in edges:
+        near.setdefault(e["a"], []).append(e["b"])
+        near.setdefault(e["b"], []).append(e["a"])
+    byid = {d["id"]: d for d in nodes}
+    seen, gone = set(), set()
+    for d in nodes:
+        if d["id"] in seen:
+            continue
+        seen.add(d["id"])
+        comp, stack = [], [d["id"]]
+        while stack:
+            n = stack.pop()
+            comp.append(byid[n])
+            for m in near.get(n, ()):
+                if m not in seen:
+                    seen.add(m)
+                    stack.append(m)
+        if any(c.get("tag") or c.get("labels") or c["type"] in ("terminal", "label") for c in comp):
+            continue
+        w = max(c["bbox"][2] for c in comp) - min(c["bbox"][0] for c in comp)
+        h = max(c["bbox"][3] for c in comp) - min(c["bbox"][1] for c in comp)
+        if max(w, h) <= size:
+            gone |= {c["id"] for c in comp}
+    nodes[:] = [d for d in nodes if d["id"] not in gone]
+    edges[:] = [e for e in edges if e["a"] not in gone and e["b"] not in gone]
+
+
 TEXT_PX = 16.0                                                 # 画成图片时把图上的字调到这么高（像素）：规则是在这个大小附近调出来的
 
 
@@ -410,10 +470,15 @@ def recognize_page_image(page, index, cfg, font, zoom=None):
     used = set()
     cell = max(int(6 * u), 32)
     grid = {}
+    lim, slack = cfg.get("tag_gap_u", 2.2) * u, 0.5 * u
+    lim_big = max(cfg["tag_dist_u"] * u, lim)                  # 罐、塔这类大件，位号可以离得远一些
+    is_big = [max(d["_px"][2] - d["_px"][0], d["_px"][3] - d["_px"][1]) > 9 * u for d in devs]
     for i, d in enumerate(devs):
         x0, y0, x1, y1 = d["_px"]
-        for gx in range(int((x0 - 3 * u) // cell), int((x1 + 3 * u) // cell) + 1):
-            for gy in range(int((y0 - 3 * u) // cell), int((y1 + 3 * u) // cell) + 1):
+        ext = (lim_big if is_big[i] else lim) + u
+        ext += 3 * u                                           # 格子按词的中心查，词本身有几个字长
+        for gx in range(int((x0 - ext) // cell), int((x1 + ext) // cell) + 1):
+            for gy in range(int((y0 - ext) // cell), int((y1 + ext) // cell) + 1):
                 grid.setdefault((gx, gy), []).append(i)
     def box_at(x, y):
         for i in grid.get((int(x // cell), int(y // cell)), ()):
@@ -436,7 +501,6 @@ def recognize_page_image(page, index, cfg, font, zoom=None):
             w["colon"] = len(w["text"]) <= 3 and colon_after(res["ink"], w, t["o"], u)
             words.append((ti, wi, w))
     pairs = []
-    lim, slack = cfg.get("tag_gap_u", 2.2) * u, 0.5 * u
     for ti, wi, w in words:
         b = w["bbox"]
         cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
@@ -447,7 +511,9 @@ def recognize_page_image(page, index, cfg, font, zoom=None):
                 pairs.append((-1.0, ti, wi, i))
                 continue
             gap = max(x0 - b[2], b[0] - x1, 0) + max(y0 - b[3], b[1] - y1, 0)
-            if gap <= lim and is_tag(w["fixed"], cfg):
+            if gap > lim and is_big[i] and gap <= lim_big and is_tag(w["fixed"], cfg) and cls_of(w["fixed"], cfg):
+                pairs.append((gap + 2 * lim, ti, wi, i))       # 排在后面：附近有小符号要这个位号的先给它
+            elif gap <= lim and is_tag(w["fixed"], cfg):
                 # 符号在这个词的哪一头：起笔那头（横排在左、竖排从下往上读所以在下）、收笔那头，还是并排在旁边
                 mx, my = (x0 + x1) / 2, (y0 + y1) / 2
                 if texts[ti]["o"] == "h":
@@ -507,6 +573,16 @@ def recognize_page_image(page, index, cfg, font, zoom=None):
             pos = {i_: k for k, i_ in enumerate(order)}
             rows = [" ".join(d["labels"][pos[i_]] for i_ in sorted(ln_, key=lambda k: labs[k][0])) for ln_ in lines_]
         off = next((m_.group(1) for m_ in (page_code.match(r) for r in rows) if m_), None)
+        if d["ports"] >= 2 and d["labels"] and len("".join(d["labels"])) <= 3 and _diamond(res["lab"], gid, (x0, y0, x1, y1)):
+            num = "".join(c[0] if c[0].isdigit() else (dict(c[3]).get("0") or [("", 0)])[0][0] for cs in labc for c in cs)
+            if num.isdigit():                                  # 流股号：只是贴在管上的标注，管从中间过去
+                d["type"], d["tag"], d["cls"], d["labels"], d["label"] = "label", None, None, [num], num
+                continue
+        elif d["ports"] >= 2 and not d["labels"] and not d["tag"] and font is not None and _diamond(res["lab"], gid, (x0, y0, x1, y1)):
+            num = _digit_inside(res["ink"], (x0, y0, x1, y1), font, u)       # 只有一个数字的（一个字排不成一串，前面没读）
+            if num:
+                d["type"], d["labels"], d["label"] = "label", [num], num
+                continue
         coded = bool(d["labels"]) and all(code_re.match(l) for l in d["labels"])
         inner = None
         if not coded and 2 <= len(d["labels"]) <= 3:
@@ -557,6 +633,7 @@ def recognize_page_image(page, index, cfg, font, zoom=None):
             d["_drop"] = True
     nodes[:] = [d for d in nodes if not d.pop("_drop", False)]
     _merge_actuators(nodes, edges)
+    _drop_specks(nodes, edges, 4.0 * u * s)
     # 虚线框 → 区域
     pd_like = SimpleNamespace(index=index)
     # 先按正常的尺度围框；围不出几个（糊的图上虚线常常认不全）再放宽重围，取围出来多的那一次
