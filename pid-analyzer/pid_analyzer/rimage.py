@@ -560,14 +560,15 @@ def recognize_page_image(page, index, cfg, font, zoom=None):
     # 虚线框 → 区域
     pd_like = SimpleNamespace(index=index)
     # 先按正常的尺度围框；围不出几个（糊的图上虚线常常认不全）再放宽重围，取围出来多的那一次
-    regions = build_regions(pd_like, res["dash_runs"], u, res["tol"], cfg, pfx)
+    icfg = dict(cfg, region_corner_u=max(cfg.get("region_corner_u", 0.0), 3.0))
+    regions = build_regions(pd_like, res["dash_runs"], u, res["tol"], icfg, pfx)
     if res["dash_runs"]:
-        rcfg = dict(cfg, dash_gap_u=12.0, region_bridge_u=60.0, region_comb=True)
+        rcfg = dict(icfg, dash_gap_u=12.0, region_bridge_u=60.0, region_comb=True)
         loose = build_regions(pd_like, res["dash_runs"], u, res["tol"], rcfg, pfx)
         if len(loose.items) > 1.5 * len(regions.items) + 2:
             regions = loose
     lines = [SimpleNamespace(text=" ".join(w["text"] for w in t["words"]) or t["text"], bbox=t["bbox"]) for t in texts]
-    for li in name_regions(regions, lines, lambda li: not any((li, k) in used for k in range(len(texts[li]["words"]))), u, lambda t: is_tag(t, cfg)):
+    for li in name_regions(regions, lines, lambda li: not any((li, k) in used for k in range(len(texts[li]["words"]))), u, lambda t: is_tag(t, cfg) and cls_of(t, cfg)):
         used.update((li, k) for k in range(len(texts[li]["words"])))
     for d in nodes:
         if d["type"] in ("device", "equipment", "terminal"):
@@ -581,7 +582,7 @@ def recognize_page_image(page, index, cfg, font, zoom=None):
         elif d["type"] == "open":
             issues.append({"type": "open_end", "page": index, "node": d["id"], "bbox": d["bbox"], "msg": "管线悬空"})
     for ti, wi, w in words:
-        if (ti, wi) not in used and is_tag(w["fixed"], cfg):
+        if (ti, wi) not in used and is_tag(w["fixed"], cfg) and cls_of(w["fixed"], cfg):
             issues.append({"type": "orphan_tag", "page": index, "bbox": [round(v * s, 2) for v in w["bbox"]], "tag": w["fixed"],
                            "msg": f"位号 {w['fixed']} 旁边没找到符号"})
     out_texts = [{"page": index, "bbox": [round(v * s, 2) for v in t["bbox"]], "text": " ".join(w["text"] for w in t["words"]) or t["text"],

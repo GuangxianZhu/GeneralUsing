@@ -94,7 +94,7 @@ class Font:
     """字体模板：每个字若干张平均图。"""
 
     def __init__(self, items=None, alts=None):
-        self.labels, self.vecs, self.alts = [], None, []
+        self.labels, self.vecs, self.alts, self.pairs = [], None, [], {}
         if items:
             self.set(items, alts)
 
@@ -128,7 +128,15 @@ class Font:
                 if kind_of(ch) == kind and sims[i] > best.get(ch, -1.0):
                     best[ch] = float(sims[i])
             out[kind] = sorted(best.items(), key=lambda t: -t[1])[:3]
-        return self.labels[k], float(sims[k]), out
+        lab, sim = self.labels[k], float(sims[k])
+        if lab in self.pairs:                                  # B 和 8、S 和 5 这几对：归类时常常混进同一类，拿这个字自己和标准字形再比一次
+            other, own_v, oth_v = self.pairs[lab]
+            v = _vec(cell)
+            if float(np.dot(oth_v, v).max()) > float(np.dot(own_v, v).max()) + 0.015:
+                kind = kind_of(other)
+                out[kind] = [(other, sim)] + [t for t in out[kind] if t[0] != other][:2]
+                lab = other
+        return lab, sim, out
 
 
 def kind_of(ch):
@@ -340,7 +348,16 @@ def build_font(strings_per_page, u, base=None, thr=0.93, min_count=3):
             alts.append(d)
         alts += [None] * len(extra)
     data = {"size": [GW, GH], "sure": 0.9, "glyphs": [{"ch": ch, "sim": round(float(sc), 3), "n": int(n), "img": m.ravel().tolist()} for ch, sc, n, m in rows]}
-    return Font(items, alts), data
+    font = Font(items, alts)
+    if base is None and extra:
+        by = {}
+        for ch, c in extra:
+            by.setdefault(ch, []).append(_vec(c))
+        for a, b in ("B8", "S5", "Z2", "G6"):
+            if a in by and b in by:
+                va, vb = np.array(by[a]), np.array(by[b])
+                font.pairs[a], font.pairs[b] = (b, va, vb), (a, vb, va)
+    return font, data
 
 
 def write_label_page(data, path, font_name):

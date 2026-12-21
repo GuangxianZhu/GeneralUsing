@@ -179,6 +179,7 @@ def build_regions(pd, runs, u, tol, cfg, prefix):
     out = Regions()
     gmax = cfg["dash_gap_u"] * u
     snap = gmax + tol
+    far = max(cfg.get("region_corner_u", 0.0) * u, snap)       # 拐角：两条虚线各差一小截没碰到，只要两个线头离得近也算拐过去了
     H = [[c, lo, hi] for (o, c, lo, hi, w) in runs if o == "h"]
     V = [[c, lo, hi] for (o, c, lo, hi, w) in runs if o == "v"]
     if len(H) < 2 or len(V) < 2:
@@ -209,8 +210,18 @@ def build_regions(pd, runs, u, tol, cfg, prefix):
                 best = None
                 for bi, (c2, lo2, hi2) in enumerate(B0):
                     d = abs(c2 - r[k])
-                    if d <= snap and lo2 - snap <= r[0] <= hi2 + snap and (best is None or d < best[0]):
-                        best = (d, c2, bi)
+                    if far <= snap:
+                        ok, cost = d <= snap and lo2 - snap <= r[0] <= hi2 + snap, d
+                    else:
+                        # 拐角（两个线头挨着）按两边各差多少算；顶在别的虚线半腰上的（T 接）要更近才算，免得里层的框角被吸到外层框的边上
+                        side = min(abs(lo2 - r[0]), abs(hi2 - r[0]))
+                        tee = d <= snap and lo2 - snap <= r[0] <= hi2 + snap
+                        corner = d <= far and side <= far
+                        ok = tee or corner
+                        # 真拐角上两条线各自正对着对方的轴线，只有一个方向差一截；两个方向都差的是里外两层框的角挨着
+                        cost = d + side + 4 * min(d, side) if corner else 2 * d
+                    if ok and (best is None or cost < best[0]):
+                        best = (cost, c2, bi)
                 if best:
                     r[k] = best[1]
                     hit[k] = best[2]
@@ -340,7 +351,8 @@ def name_regions(regions, texts, free, u, is_tag):
             if gap > lim:
                 continue
             ctr = ((tb[0] + tb[2]) / 2, (tb[1] + tb[3]) / 2)
-            pairs.append((gap + 0.05 * min(math.dist(ctr, c) for c in corners), ri, li))
+            under = 0.6 * u if ctr[1] > b[3] - 0.5 * u else 0.0      # 名字习惯写在框的上沿：夹在上下两个框中间的，归下面那个
+            pairs.append((gap + under + 0.05 * min(math.dist(ctr, c) for c in corners), ri, li))
     pairs.sort()
     used_r, used_l = set(), set()
     for _, ri, li in pairs:
