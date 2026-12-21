@@ -1165,7 +1165,7 @@ def analyze(gray, cfg=None, font=None):
         from .rtext import string_glyphs
         kept = []
         for o, bl in strings:
-            sc = [font.read(c)[1] for _, c in string_glyphs(o, bl)]
+            sc = [font.read(c)[1] for _, c in string_glyphs(o, bl, u)]
             if len(bl) <= 3 and float(np.mean(sc)) < 0.78:
                 for b in bl:
                     owner.pop(b.i, None)
