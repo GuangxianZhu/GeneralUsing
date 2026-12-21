@@ -1,6 +1,7 @@
 """图片方式识别：PDF 页面先渲染成图片，再认线、符号、字，输出和矢量方式同样格式的结果。"""
 from __future__ import annotations
 
+import math
 import re
 from types import SimpleNamespace
 
@@ -376,12 +377,18 @@ def _merge_actuators(nodes, edges, early=False):
         edges[:] = [e for e in edges if e["id"] not in gone_e]
 
 
-def _drop_specks(nodes, edges, size):
+def _path_len(e):
+    return sum(math.dist(a, b) for a, b in zip(e["points"], e["points"][1:]))
+
+
+def _drop_specks(nodes, edges, u):
     """几个符号、短线连成一小团，整团还没有几个字大，又没有位号、没有字：是大号汉字的笔画，不是管网。"""
-    near = {}
+    near, longest = {}, {}
     for e in edges:
         near.setdefault(e["a"], []).append(e["b"])
         near.setdefault(e["b"], []).append(e["a"])
+        for k in (e["a"], e["b"]):
+            longest[k] = max(longest.get(k, 0.0), _path_len(e))
     byid = {d["id"]: d for d in nodes}
     seen, gone = set(), set()
     for d in nodes:
@@ -400,10 +407,112 @@ def _drop_specks(nodes, edges, size):
             continue
         w = max(c["bbox"][2] for c in comp) - min(c["bbox"][0] for c in comp)
         h = max(c["bbox"][3] for c in comp) - min(c["bbox"][1] for c in comp)
-        if max(w, h) <= size:
+        # 大标题的字更大：八个字高以内，里面全是短线、还有两处以上断头的，也是笔画
+        strokes = sum(c["type"] == "open" for c in comp) >= 2 and max(longest.get(c["id"], 0.0) for c in comp) <= 4 * u
+        if max(w, h) <= (8 if strokes else 4) * u:
             gone |= {c["id"] for c in comp}
     nodes[:] = [d for d in nodes if d["id"] not in gone]
     edges[:] = [e for e in edges if e["a"] not in gone and e["b"] not in gone]
+
+
+def _absorb(nodes, edges, host, inner, drop):
+    """inner 这些交点、断头并进 host：drop 里的线去掉，其余接在 inner 上的线改接到 host。"""
+    edges[:] = [e for e in edges if e["id"] not in drop]
+    for e in edges:
+        for k in ("a", "b"):
+            if e[k] in inner:
+                e[k] = host["id"]
+    nodes[:] = [d for d in nodes if d["id"] not in inner]
+    host["ports"] = sum((e["a"] == host["id"]) + (e["b"] == host["id"]) for e in edges)
+
+
+def _merge_bases(nodes, edges, u):
+    """泵的底座：从符号上出来、紧贴着符号就断掉的几段短线，是符号自己的一部分。"""
+    byid = {d["id"]: d for d in nodes}
+    at = {}
+    for e in edges:
+        at.setdefault(e["a"], []).append(e)
+        at.setdefault(e["b"], []).append(e)
+    seen, todo = set(), []
+    for d in nodes:
+        if d["type"] != "open" or d["id"] in seen:
+            continue
+        comp, stack, links, hosts = {d["id"]}, [d["id"]], {}, set()
+        while stack:
+            for e in at.get(stack.pop(), ()):
+                links[e["id"]] = e
+                for m in (e["a"], e["b"]):
+                    if byid[m]["type"] not in ("open", "junction"):
+                        hosts.add(m)
+                    elif m not in comp:
+                        comp.add(m)
+                        stack.append(m)
+        seen |= comp
+        if len(hosts) != 1:
+            continue
+        host = byid[next(iter(hosts))]
+        x0, y0, x1, y1 = host["bbox"]
+        if host["type"] == "device" and all(x0 - 0.8 * u <= x <= x1 + 0.8 * u and y0 - 0.8 * u <= y <= y1 + 0.8 * u
+                                            for e in links.values() for x, y in e["points"]):
+            todo.append((host, comp, set(links)))
+    for host, comp, links in todo:
+        _absorb(nodes, edges, host, comp, links)
+
+
+def _merge_weirs(nodes, edges, u):
+    """槽外面的溢流槽：从槽的侧壁横着出来、拐弯朝上、和侧壁平行、顶上敞口。这道壁上接的管都算接在槽上。"""
+    byid = {d["id"]: d for d in nodes}
+    at = {}
+    for e in edges:
+        at.setdefault(e["a"], []).append(e)
+        at.setdefault(e["b"], []).append(e)
+
+    def walk(node, pts, links, inner):
+        """沿“竖直往下、再水平”的路走到槽为止。"""
+        for e in at.get(node, ()):
+            if e["id"] in links:
+                continue
+            fwd = e["a"] == node
+            m, new = (e["b"] if fwd else e["a"]), (e["points"] if fwd else e["points"][::-1])
+            path = pts + [p for p in new if not pts or math.dist(p, pts[-1]) > 0.3 * u]
+            if not shape(path):
+                continue
+            if byid[m]["type"] == "equipment":
+                return byid[m], path, links | {e["id"]}, inner
+            if byid[m]["type"] == "junction" and len(links) < 6:
+                got = walk(m, path, links | {e["id"]}, inner | {m})
+                if got:
+                    return got
+        return None
+
+    def shape(path):
+        turned = False
+        for (ax, ay), (bx, by) in zip(path, path[1:]):
+            if abs(ax - bx) <= 0.3 * u and by > ay and not turned:
+                continue
+            if abs(ay - by) > 0.3 * u:
+                return False
+            turned = True
+        return True
+
+    for d in [d for d in nodes if d["type"] == "open"]:
+        if d["id"] not in byid or len(at.get(d["id"], ())) != 1:
+            continue
+        got = walk(d["id"], [], frozenset(), frozenset({d["id"]}))
+        if not got:
+            continue
+        host, path, links, inner = got
+        x0, y0, x1, y1 = host["bbox"]
+        out, tall = abs(path[-1][0] - path[0][0]), path[-1][1] - path[0][1]
+        side = path[0][0] < x0 or path[0][0] > x1
+        if side and tall >= max(6 * u, 1.5 * out) and out <= 0.5 * (x1 - x0) and path[0][1] >= y0 - 0.5 * u and path[-1][1] <= y1 + 0.5 * u:
+            _absorb(nodes, edges, host, inner, links)
+            host["bbox"] = [min(x0, path[0][0]), y0, max(x1, path[0][0]), y1]
+            byid = {k["id"]: k for k in nodes}
+            at.clear()
+            for e in edges:
+                at.setdefault(e["a"], []).append(e)
+                at.setdefault(e["b"], []).append(e)
 
 
 TEXT_PX = 16.0                                                 # 画成图片时把图上的字调到这么高（像素）：规则是在这个大小附近调出来的
@@ -633,7 +742,9 @@ def recognize_page_image(page, index, cfg, font, zoom=None):
             d["_drop"] = True
     nodes[:] = [d for d in nodes if not d.pop("_drop", False)]
     _merge_actuators(nodes, edges)
-    _drop_specks(nodes, edges, 4.0 * u * s)
+    _drop_specks(nodes, edges, u * s)
+    _merge_bases(nodes, edges, u * s)
+    _merge_weirs(nodes, edges, u * s)
     # 虚线框 → 区域
     pd_like = SimpleNamespace(index=index)
     # 先按正常的尺度围框；围不出几个（糊的图上虚线常常认不全）再放宽重围，取围出来多的那一次
