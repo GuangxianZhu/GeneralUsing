@@ -12,6 +12,8 @@ D 是压力测试用的大图（图幅大、字小、管线很密、到处拐弯
 E 和 D 是同一套走线，换了一种画法（线一样细、符号小、接头画粗圆环、交叉处横线断开、手动阀涂黑、管头是带代号的圆圈）：
   sample_E_fine.pdf
   sample_E_fine_300dpi.tif    同一张图存成纯黑白的 TIF（需要 pillow）
+F 是 E 的画法、另一套走线，位号用单线笔画字体，只出 TIF：
+  sample_F_stroke_300dpi.tif
 另外：
   sample_X.truth.json            标准答案（节点、连接、交叉点、跨页连接）
   sample_C_control_table.pdf/csv 配套的控制对象表（文字可选中）
@@ -24,7 +26,7 @@ import sys
 
 import pymupdf
 
-from pidgen.scenes import SCENES
+from pidgen.scenes import SCENES, scene_d
 
 VARIANTS = (("outline", ""), ("outline-serif", "_serif"), ("geom", "_stroke"), ("text", "_seltext"), ("outline", "_explode"))
 
@@ -122,6 +124,17 @@ def main(out="out"):
             stats = [(len(pg.get_drawings()), len(pg.get_text("words"))) for pg in p]
             print(f"   {os.path.basename(pdf)}: 每页 (矢量路径数, 可选中的词数) = {stats}")
             p.close()
+    stroke_tif(out)
+
+
+def stroke_tif(out):
+    """F：CAD 线字体的 TIF 图纸。"""
+    doc = scene_d("geom", rows=24, cols=5, tees=6, seed=22, look="fine")
+    pdf = os.path.join(out, "sample_F_stroke.pdf")
+    doc.save(pdf)
+    doc.save_truth(os.path.join(out, "sample_F_stroke.truth.json"))
+    save_tif(pdf, os.path.join(out, "sample_F_stroke_300dpi.tif"), 300)
+    os.remove(pdf)
 
 
 if __name__ == "__main__":

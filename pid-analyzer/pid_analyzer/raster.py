@@ -456,6 +456,11 @@ def close_frames(runs, ink, u):
                     continue
                 have = [any(abs(r[1] - end) <= near and abs(r[2] - a[1]) <= near and abs(r[3] - b[1]) <= near for r in cross)
                         for end in (min(a[2], b[2]), max(a[3], b[3]))]
+                for k_, end, out_ in ((0, min(a[2], b[2]), -1), (1, max(a[3], b[3]), 1)):
+                    # 这一侧已经有一条占了大半的边（在框线端点上或再靠外一点，拐角处被字盖住了一截）：不缺
+                    have[k_] = have[k_] or any(-0.3 * u <= (r[1] - end) * out_ <= near and r[2] >= a[1] - 0.5 * u and r[3] <= b[1] + 0.5 * u
+                                               and r[3] - r[2] >= 0.8 * (b[1] - a[1])
+                                               for r in cross)
                 if have[0] == have[1]:
                     continue
                 end = max(a[3], b[3]) if have[0] else min(a[2], b[2])
@@ -1165,7 +1170,7 @@ def classify_group(mask, w, h, area, u, t=2.0):
             if hole < 0.25 * w * h and (around < 0.6 * w * h or small < 2.0 * u):   # 围成一圈的细线是符号的外框，不是导线
                 return "stub"                              # 一根细线（圆角弯头、斜线）：当导线
     if small >= 1.6 * u and area <= 0.45 * w * h:
-        e = int(t + 2)
+        e = int(max(t + 2, 0.4 * u))                           # 框线可能比管线粗，分辨率高的时候差得更明显
         inner = mask[e:-e, e:-e] if mask.shape[0] > 2 * e and mask.shape[1] > 2 * e else mask[:0]
         if inner.sum() <= 0.12 * area:
             return "frame"                                 # 空心方框

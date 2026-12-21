@@ -195,14 +195,15 @@ if __name__ == "__main__":
         if only and only not in "D_dense" + suffix:
             continue
         score(os.path.join(d, f"sample_D_dense{suffix}.pdf"), os.path.join(d, "sample_D_dense.truth.json"), load_config())
-    # 同一批样图当成图片来认（不用 PDF 里的线和字）。跨页的连接、PFD 里带内件的大设备这种方式还不认，所以不是满分。
+    # 同一批样图当成图片来认（不用 PDF 里的线和字）。
     # E_fine 是另一种画法（细线、小符号、圆环连接点、交叉处断开、涂黑的阀）：这种图要按图片认
     if not only or only in "image":
         for key in ("C_pid", "D_dense", "E_fine", "B_pfd"):
             print("按图片认", end="  ")
             score(os.path.join(d, f"sample_{key}.pdf"), os.path.join(d, f"sample_{key}.truth.json"), load_config(), verbose=False, image=True)
-        print("TIF", end="  ")                                 # 同一张图的纯黑白 TIF：直接把图片文件给它
-        score(os.path.join(d, "sample_E_fine_300dpi.tif"), os.path.join(d, "sample_E_fine.truth.json"), load_config(), verbose=False, image=True)
+        for key in ("E_fine", "F_stroke"):                     # 纯黑白 TIF：直接把图片文件给它。F_stroke 的位号是 CAD 线字体
+            print("TIF", end="  ")
+            score(os.path.join(d, f"sample_{key}_300dpi.tif"), os.path.join(d, f"sample_{key}.truth.json"), load_config(), verbose=False, image=True)
     # 按图片认时换几种渲染大小：管网不该跟着变（位号会受影响：字太小认不准）
     if only == "imagescale":
         from pid_analyzer import rimage

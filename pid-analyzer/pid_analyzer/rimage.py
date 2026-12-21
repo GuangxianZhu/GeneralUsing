@@ -12,7 +12,7 @@ import pymupdf
 from . import raster as R
 from . import rtext as T
 from .recognize import pair_offpage
-from .regions import build_regions, name_regions
+from .regions import build_regions, join_split, name_regions
 
 # 位号里容易看错的字：开头两位一定是字母
 TO_LETTER = {"1": "I", "0": "O", "5": "S", "8": "B", "2": "Z", "6": "G", "l": "I", "|": "I"}
@@ -758,6 +758,14 @@ def recognize_page_image(page, index, cfg, font, zoom=None):
     lines = [SimpleNamespace(text=" ".join(w["text"] for w in t["words"]) or t["text"], bbox=t["bbox"]) for t in texts]
     for li in name_regions(regions, lines, lambda li: not any((li, k) in used for k in range(len(texts[li]["words"]))), u, lambda t: is_tag(t, cfg) and cls_of(t, cfg)):
         used.update((li, k) for k in range(len(texts[li]["words"])))
+    legs = []
+    for e in edges:
+        for (ax, ay), (bx, by) in zip(e["points"], e["points"][1:]):
+            if abs(ax - bx) < abs(ay - by):
+                legs.append(("v", (ax + bx) / 2 * z, min(ay, by) * z, max(ay, by) * z))
+            else:
+                legs.append(("h", (ay + by) / 2 * z, min(ax, bx) * z, max(ax, bx) * z))
+    join_split(regions, legs, u)
     for d in nodes:
         if d["type"] in ("device", "equipment", "terminal"):
             d["region"] = regions.locate(d["x"] * z, d["y"] * z)
