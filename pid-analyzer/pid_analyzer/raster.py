@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
@@ -86,6 +87,15 @@ def _inside_solid(ink, sg):
         a = ink[y0:y1, max(x0 - d, 0):x0].any(axis=1).mean() if x0 > 0 else 0.0
         b = ink[y0:y1, x1:x1 + d].any(axis=1).mean() if x1 < ink.shape[1] else 0.0
     return max(a, b) >= 0.7
+
+
+def _band(mask):
+    """横着放的一条线的像素 → (第一行, 最后一行)：只数铺满了四分之一以上的行，线头上粘着的一点符号不算进粗细里。"""
+    cover = mask.mean(axis=1)
+    rows = np.nonzero(cover >= 0.25)[0]
+    if len(rows) == 0:
+        rows = np.nonzero(cover)[0]
+    return int(rows.min()), int(rows.max())
 
 
 def find_lines(ink, u, lmin_u=1.8, tmax_u=0.75):
@@ -232,11 +242,12 @@ def cut_solids(segs, ink, u):
                 sub = own[:, k0:k1 + 1]
                 rows = np.nonzero(sub.any(axis=1))[0]
                 r0, r1 = int(rows.min()), int(rows.max())
+                t0, t1 = _band(sub)
                 if s.o == "h":
-                    sg = Seg("h", a0 + (r0 + r1) / 2, b0 + k0, b0 + k1, r1 - r0 + 1, dash=s.dash, frame=s.frame)
+                    sg = Seg("h", a0 + (t0 + t1) / 2, b0 + k0, b0 + k1, t1 - t0 + 1, dash=s.dash, frame=s.frame)
                     sg.px = (slice(a0 + r0, a0 + r1 + 1), slice(b0 + k0, b0 + k1 + 1), sub[r0:r1 + 1, :])
                 else:
-                    sg = Seg("v", a0 + (r0 + r1) / 2, b0 + k0, b0 + k1, r1 - r0 + 1, dash=s.dash, frame=s.frame)
+                    sg = Seg("v", a0 + (t0 + t1) / 2, b0 + k0, b0 + k1, t1 - t0 + 1, dash=s.dash, frame=s.frame)
                     sg.px = (slice(b0 + k0, b0 + k1 + 1), slice(a0 + r0, a0 + r1 + 1), sub[r0:r1 + 1, :].T)
                 out.append(sg)
             k0 = c1 + 1
@@ -381,7 +392,7 @@ def find_dashes(segs, ink, u, tol, markers=()):
                 j0, j1 = bisect.bisect_left(mk_t[o], a.hi - 0.5 * u), bisect.bisect_right(mk_t[o], s.lo + 0.5 * u)
                 on_marker = any(abs(c_ - a.c) <= r_ + tol for (_, c_, r_) in mk[o][j0:j1])       # 缺口里有连接点：这是管，虚线上不会有连接点
                 if 0.3 * u <= g <= 4.5 * u and max(a.length, s.length) <= 40 * u and not on_marker:
-                    off, on, _ = _gap_ink(ink, o, (a.c + s.c) / 2, a.hi, s.lo, 0.8 * u)
+                    off, on, _ = _gap_ink(ink, o, (a.c + s.c) / 2, a.hi, s.lo, min(max(g, 0.45 * u), 0.55 * u))     # 只看近旁：框名常常紧贴着框线写
                     i0, i1 = bisect.bisect_left(pc, a.hi + 1), bisect.bisect_right(pc, s.lo - 1)
                     xs_ = [(x_, t_) for (x_, lo, hi, t_) in perp[o][i0:i1] if lo < a.c - tol and hi > a.c + tol]
                     ncr = len(xs_)
@@ -432,6 +443,40 @@ def find_dashes(segs, ink, u, tol, markers=()):
     return runs
 
 
+def close_frames(runs, ink, u):
+    """框的四条边里有三条认出来了、第四条被压在上面的字打断：那条边的位置上墨迹还占一半以上，就补上。直接加进 runs，返回补了几条。"""
+    n = 0
+    near = 3.0 * u
+    for o in ("h", "v"):
+        side = sorted((r for r in runs if r[0] == o), key=lambda r: r[1])
+        cross = [r for r in runs if r[0] != o]
+        for i, a in enumerate(side):
+            for b in side[i + 1:]:
+                if b[1] - a[1] < 3 * u or abs(a[2] - b[2]) > 0.5 * u or abs(a[3] - b[3]) > 0.5 * u:
+                    continue
+                have = [any(abs(r[1] - end) <= near and abs(r[2] - a[1]) <= near and abs(r[3] - b[1]) <= near for r in cross)
+                        for end in (min(a[2], b[2]), max(a[3], b[3]))]
+                for k_, end, out_ in ((0, min(a[2], b[2]), -1), (1, max(a[3], b[3]), 1)):
+                    # 这一侧已经有一条占了大半的边（在框线端点上或再靠外一点，拐角处被字盖住了一截）：不缺
+                    have[k_] = have[k_] or any(-0.3 * u <= (r[1] - end) * out_ <= near and r[2] >= a[1] - 0.5 * u and r[3] <= b[1] + 0.5 * u
+                                               and r[3] - r[2] >= 0.8 * (b[1] - a[1])
+                                               for r in cross)
+                if have[0] == have[1]:
+                    continue
+                end = max(a[3], b[3]) if have[0] else min(a[2], b[2])
+                lo, hi, best = int(a[1]), int(b[1]) + 1, None
+                for c in range(max(int(end - 0.5 * u), 0), int(end + 0.5 * u) + 1):
+                    ln = ink[c, lo:hi] if o == "v" else ink[lo:hi, c] if c < ink.shape[1] else ink[:0, 0]
+                    if o == "v" and c >= ink.shape[0]:
+                        break
+                    if ln.size and (best is None or ln.mean() > best[0]):
+                        best = (float(ln.mean()), c)
+                if best and best[0] >= 0.55:
+                    runs.append(("h" if o == "v" else "v", float(best[1]), a[1], b[1], a[4]))
+                    n += 1
+    return n
+
+
 def find_small_boxes(segs, ink, u, tol, max_u=8.0):
     """两条等长的平行短线、两头有墨迹连着 = 小方框（符号的外框），不是管线。"""
     out = set()
@@ -478,6 +523,28 @@ def find_small_boxes(segs, ink, u, tol, max_u=8.0):
     return out
 
 
+def _arc_flat(ink, s, u):
+    """大圆弧（封头、换热器的弧边）最平的那一小段：两头的墨都朝同一侧慢慢弯过去。圆角弯头弯得急，不会算进来。"""
+    if s.length > 6 * u:
+        return False
+    img = ink if s.o == "h" else ink.T
+    c, H, W = s.c, img.shape[0], img.shape[1]
+    off = []
+    for end, sgn in ((s.lo, -1), (s.hi, 1)):
+        prev = c
+        for d in range(1, int(round(u)) + 1):                  # 一列一列跟着墨走
+            x = int(round(end)) + sgn * d
+            if not 0 <= x < W:
+                return False
+            y0 = max(int(round(prev)) - 4, 0)
+            ys = np.nonzero(img[y0:min(int(round(prev)) + 5, H), x])[0]
+            if len(ys) == 0 or len(ys) > s.t + 4:
+                return False
+            prev = y0 + float(ys.mean())
+        off.append(prev - c)
+    return off[0] * off[1] > 0 and all(1.5 <= abs(v) <= 0.45 * u for v in off)
+
+
 def symbol_strokes(ink, segs, u, hole_max_u=16.0):
     """哪些横竖线其实是符号的笔画，不是管。看的是线围出来的小“洞”（封闭的空白）：
     - 洞的其余边界大半是斜线、弧线（阀的三角、带尖的接续符号）→ 贴着这个洞的横竖线是符号的边；
@@ -514,10 +581,19 @@ def symbol_strokes(ink, segs, u, hole_max_u=16.0):
         ns = (ring & (short[sl] > 0)).astype(np.uint8)        # 弧线，加上弧顶被当成短直线的那一小截
         if ns.sum() < 0.1 * ring.sum():
             return False                                       # 全是横竖线围的：方的另有规则
-        nn, nl, sst, _ = cv2.connectedComponentsWithStats(ns, connectivity=8)
+        nn, nl, sst, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(ns, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)), connectivity=8)
+        nl[ns == 0] = 0                                        # 封头正中接着一根管时，弧会被切成两半：合上再数
+        sst = sst.copy()
+        sst[:, 4] = np.bincount(nl.ravel(), minlength=nn)[:nn]
         # 封头是一整段弧：跨过大半个宽度，而且里面直线的成分很少（一串“短管—阀—短管”也能跨过去，但那大半是直线）
         heads = [k for k in range(1, nn) if max(sst[k][2], sst[k][3]) >= 0.5 * min(w, h)
                  and ((nl == k) & (sl > 0)).sum() <= 0.4 * sst[k][4]]
+        # 封头在外壳的一端，横跨整个宽度；夹在管线之间的阀也能凑出斜线，但它只占边上的一小段
+        W_, H_ = hm.shape[1], hm.shape[0]
+        at_end = lambda k: ((sst[k][2] >= 0.75 * w and (sst[k][1] <= 5 or sst[k][1] + sst[k][3] >= H_ - 5))
+                            or (sst[k][3] >= 0.75 * h and (sst[k][0] <= 5 or sst[k][0] + sst[k][2] >= W_ - 5)))
+        if not all(at_end(k) for k in heads):
+            return False
         if not (1 <= len(heads) <= 2) or sum(int(sst[k][4]) for k in heads) < 0.8 * ns.sum():
             return False
         ry, rx = np.nonzero(ring)
@@ -542,6 +618,8 @@ def symbol_strokes(ink, segs, u, hole_max_u=16.0):
             continue                                           # 通到图边上的是“外面”
         if min(w, h) < 0.6 * u or a < 0.3 * u * u:
             continue
+        if 8 * u <= max(w, h) <= hole_max_u * u and min(w, h) >= 4 * u and shell_of(i, x, y, w, h, a):
+            continue                                           # 个头小一些的罐
         big_hole = max(w, h) > hole_max_u * u or min(w, h) > 0.5 * hole_max_u * u
         if big_hole:
             if max(w, h) > 120 * u:
@@ -690,6 +768,27 @@ def drop_shadows(pipes, u):
     return out, n
 
 
+def _turns(ink, perp, o, c, a, b, u, tol):
+    """从 a 到 b 的缺口中间，是不是有一根垂直的管在这条轴线上到头、而且轴线上只有它的一侧有墨：那是个拐角，
+    这一头的线到这里就拐走了，不能再接到对面去。perp: 和 o 垂直的管 [(位置, 起, 止, 粗)]，按位置排好序。"""
+    import bisect
+    ps = [q[0] for q in perp]
+    k = max(2, int(round(0.3 * u)))
+    y = int(round(c))
+    for (pc_, lo, hi, t_) in perp[bisect.bisect_right(ps, a + tol):bisect.bisect_left(ps, b - tol)]:
+        if min(abs(lo - c), abs(hi - c)) > tol + t_ or (lo < c - tol - t_ and hi > c + tol + t_):
+            continue
+        h = int(math.ceil(t_ / 2.0)) + 1
+        x = int(round(pc_))
+        side = []
+        for i0, i1 in ((x - h - k, x - h), (x + h + 1, x + h + 1 + k)):
+            win = ink[max(y - 1, 0):y + 2, max(i0, 0):max(i1, 0)] if o == "h" else ink[max(i0, 0):max(i1, 0), max(y - 1, 0):y + 2].T
+            side.append(bool(win.size) and win.max(axis=0).mean() >= 0.6)
+        if side[0] != side[1]:
+            return True
+    return False
+
+
 def bridge(pipes, ink, u, tol):
     """一根管在别的管经过的地方断开一小段（或画成跨线小圆弧）：把两段接成一根。"""
     import bisect
@@ -737,14 +836,23 @@ def bridge(pipes, ink, u, tol):
                     else:
                         ok_ = (_unexplained(ink, o, (cur.c + s.c) / 2, cur.hi, s.lo, cur.t, xs_, 1.1 * u) <= 0.5 * u
                                and dangling(o, cur.c, cur.hi, 1, cur.t) and dangling(o, s.c, s.lo, -1, s.t))
+                    if ok_ and g > 2.6 * u and _turns(ink, perp[o], o, (cur.c + s.c) / 2, cur.hi, s.lo, u, tol):
+                        ok_ = False
                     if ok_:
                         join = True                        # 很长的缺口：两个线头都得是悬空的（没拐弯、没接符号），才算同一根管被一排管打断
                         nb += 1
                     elif sub is not None and 0.5 * u <= g <= 2.6 * u:
                         k = sub.shape[0] // 2
+                        a0_ = int(cur.hi) + 1
+                        own = np.zeros(sub.shape[1], bool)     # 被跨过去的那根管自己占的几列不看
+                        for (x_, t_) in xt_:
+                            own[max(int(x_ - t_ / 2.0 - 1) - a0_, 0):max(int(x_ + t_ / 2.0 + 2) - a0_, 0)] = True
+                        if own.any() and (~own).sum() >= 0.4 * g:
+                            sub = sub[:, ~own]
                         up, dn = int(sub[:max(k - 2, 0)].sum()), int(sub[k + 3:].sum())
                         cover = sub.max(axis=0).mean()
-                        if cover >= 0.7 and on <= 0.4 * g * 3 and max(up, dn) >= 0.6 * g and min(up, dn) <= 0.15 * max(up, dn) and up + dn <= 4.5 * g:
+                        if cover >= 0.7 and on <= 0.4 * g * max(3.0, cur.t) and max(up, dn) >= 0.6 * g and min(up, dn) <= 0.15 * max(up, dn) \
+                                and up + dn <= max(4.5, 2.0 * cur.t) * g:
                             join = True                    # 跨线小圆弧：墨迹只在线的一侧，薄薄一圈
                             nh += 1
                 if join:
@@ -838,6 +946,24 @@ def find_markers(ink, u, t):
     # 按连通块一个个看（不能只取最外层轮廓：图框是一圈粗线时，框里的东西全都算“里面”，一个也取不到）
     n_, lab_, st_, _ = cv2.connectedComponentsWithStats(solid, connectivity=8)
     out, rest = [], []
+    k2 = np.ones((int(math.ceil(t)) + 2,) * 2, np.uint8)
+
+    def in_arrow(cx, cy, r):
+        """这个“圆点”其实是箭头肚子里能塞下的最大的圆：把细线磨掉以后，剩下的那一块是个实心三角。"""
+        q = int(math.ceil(3.5 * r))
+        X0, Y0 = max(int(cx) - q, 0), max(int(cy) - q, 0)
+        win = cv2.morphologyEx(ink[Y0:int(cy) + q + 1, X0:int(cx) + q + 1], cv2.MORPH_OPEN, k2)
+        n2, l2, s2, _c = cv2.connectedComponentsWithStats(np.ascontiguousarray(win), connectivity=4)
+        j = int(l2[min(int(cy) - Y0, win.shape[0] - 1), min(int(cx) - X0, win.shape[1] - 1)])
+        if not j:
+            return False
+        x, y, w, h, a = (int(v) for v in s2[j])
+        if x == 0 or y == 0 or x + w == win.shape[1] or y + h == win.shape[0]:
+            return False
+        hull = cv2.convexHull(cv2.findNonZero((l2[y:y + h, x:x + w] == j).astype(np.uint8)))
+        ha = cv2.contourArea(hull)                             # 三角的尖被磨掉一点以后还占外接三角形的八成以上，圆只占六成
+        return ha > 0 and a >= 0.86 * (ha + 0.5 * cv2.arcLength(hull, True)) and ha >= 0.8 * cv2.contourArea(cv2.minEnclosingTriangle(hull)[1])
+
     for i in range(1, n_):
         x, y, w, h, _a = (int(v) for v in st_[i])
         if max(w, h) > 25 * u or max(w, h) < 0.3 * u:
@@ -849,6 +975,8 @@ def find_markers(ink, u, t):
             continue
         (cx, cy), r = cv2.minEnclosingCircle(c)
         if cv2.contourArea(c) >= 0.74 * math.pi * r * r and r >= 1.5:
+            if in_arrow(cx, cy, r):
+                continue
             out.append((float(cx), float(cy), float(r)))
         else:
             rest.append((x, y, w, h, c))
@@ -977,7 +1105,9 @@ def open_boxes(lab, groups, sym, u, t=2.0):
         inner = np.zeros_like(m, np.uint8)
         inner[tb:-tb, tb:-tb] = m[tb:-tb, tb:-tb]
         n, il, st, _ = cv2.connectedComponentsWithStats(inner, connectivity=8)
-        parts = [k for k in range(1, n) if max(st[k][2], st[k][3]) >= 0.9 * u]
+        ink_in = sym[y0:y1 + 1, x0:x1 + 1] > 0
+        # 标签图比墨迹胖一圈，框边的那圈会剩下细条：里面没有墨迹的不算
+        parts = [k for k in range(1, n) if max(st[k][2], st[k][3]) >= 0.9 * u and (ink_in & (il == k)).sum() >= 0.5 * u]
         others = 0                                             # 框里另外自成一块的符号
         for j in np.unique(sub):
             j = int(j)
@@ -987,7 +1117,6 @@ def open_boxes(lab, groups, sym, u, t=2.0):
                     others += 1
         if len(parts) + others < 2:
             continue
-        ink_in = sym[y0:y1 + 1, x0:x1 + 1] > 0
         for k in range(1, n):
             px, py, pw, ph, pa = (int(v) for v in st[k])
             sel = il == k
@@ -1037,10 +1166,11 @@ def classify_group(mask, w, h, area, u, t=2.0):
         if n_cc == 2 and cv2.erode(m8, np.ones((int(t) + 2, int(t) + 2), np.uint8)).sum() == 0:
             cc, hh = cv2.findContours(m8, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
             hole = max((cv2.contourArea(c) for c, h_ in zip(cc, hh[0]) if h_[3] >= 0), default=0.0)
-            if hole < 0.25 * w * h:                        # 围成一圈的细线是符号的外框，不是导线
+            around = cv2.contourArea(cv2.convexHull(cv2.findNonZero(m8)))     # 圆圈被接上来的管切开一个口子时没有洞，但还是绕了一大圈
+            if hole < 0.25 * w * h and (around < 0.6 * w * h or small < 2.0 * u):   # 围成一圈的细线是符号的外框，不是导线
                 return "stub"                              # 一根细线（圆角弯头、斜线）：当导线
     if small >= 1.6 * u and area <= 0.45 * w * h:
-        e = int(t + 2)
+        e = int(max(t + 2, 0.4 * u))                           # 框线可能比管线粗，分辨率高的时候差得更明显
         inner = mask[e:-e, e:-e] if mask.shape[0] > 2 * e and mask.shape[1] > 2 * e else mask[:0]
         if inner.sum() <= 0.12 * area:
             return "frame"                                 # 空心方框
@@ -1078,6 +1208,30 @@ def classify_group(mask, w, h, area, u, t=2.0):
 
 
 # ------------------------------------------------------------------ 管网
+def _half_arrow(lab, gid, g, pipes, u):
+    x0, y0, x1, y1 = g["bbox"]
+    w, h = x1 - x0 + 1, y1 - y0 + 1
+    big, small = max(w, h), min(w, h)
+    if not (0.7 * u <= big <= 2.2 * u and small <= 0.8 * u and g["area"] >= 0.35 * w * h):
+        return False
+    o = "h" if w >= h else "v"
+    lo, hi, e0, e1 = (x0, x1, y0, y1) if o == "h" else (y0, y1, x0, x1)
+    for p in pipes:
+        if p.o != o or p.lo > lo + 0.15 * big or p.hi < hi - 0.15 * big:
+            continue
+        if min(abs(e0 - p.c), abs(e1 - p.c)) > p.t / 2 + 2.5:
+            continue
+        m = (lab[y0:y1 + 1, x0:x1 + 1] == gid).astype(np.uint8)
+        hull = cv2.convexHull(cv2.findNonZero(m))
+        ha = cv2.contourArea(hull)
+        if g["area"] < 0.8 * ha or not 0.35 <= ha / max((w - 1) * (h - 1), 1) <= 0.72:
+            continue
+        _, tri = cv2.minEnclosingTriangle(hull.astype(np.float32))
+        if tri is not None and cv2.contourArea(tri) <= 1.35 * ha:
+            return True
+    return False
+
+
 def analyze(gray, cfg=None, font=None):
     """灰度图 → {"u","pipes","groups","nodes","edges","strings","dash_runs","stats"}，坐标是像素。"""
     cfg = cfg or {}
@@ -1094,9 +1248,11 @@ def analyze(gray, cfg=None, font=None):
     segs = [s for s in segs if s.length > 4 * u or not _inside_solid(ink_nm, s)]
     segs, n_solid = cut_solids(segs, ink_nm, u)
     dash_runs = find_dashes(segs, ink, u, tol, markers)
+    n_closed = close_frames(dash_runs, ink, u)
     boxed = find_small_boxes(segs, ink, u, tol)
     lp = cfg.get("pipe_min_u", 1.8) * u
     strokes, shells = symbol_strokes(ink, [s for s in segs if not s.dash and id(s) not in boxed and s.length >= lp], u)
+    strokes = set(strokes) | {id(s) for s in segs if not s.dash and id(s) not in boxed and _arc_flat(ink, s, u)}
     pipes0 = [s for s in segs if not s.dash and id(s) not in boxed and id(s) not in strokes and s.length >= lp]
     tmed = line_weight(pipes0, 0.5)
     for s in pipes0:
@@ -1165,7 +1321,7 @@ def analyze(gray, cfg=None, font=None):
         from .rtext import string_glyphs
         kept = []
         for o, bl in strings:
-            sc = [font.read(c)[1] for _, c in string_glyphs(o, bl)]
+            sc = [font.read(c)[1] for _, c in string_glyphs(o, bl, u)]
             if len(bl) <= 3 and float(np.mean(sc)) < 0.78:
                 for b in bl:
                     owner.pop(b.i, None)
@@ -1245,6 +1401,18 @@ def analyze(gray, cfg=None, font=None):
             j = int(j)
             if j and groups[j]["kind"] in ("stub", "sym", "noise") and c_ >= 0.5 * groups[j]["area"]:
                 groups[j]["kind"] = "merged"
+    n_half = 0
+    for gid, g in groups.items():                              # 粗管穿过实心箭头，箭头被管切成上下两半：每一半是贴着管的实心小三角，不是符号
+        if g["kind"] in ("sym", "stub") and _half_arrow(lab, gid, g, pipes, u):
+            g["kind"] = "noise"
+            n_half += 1
+        elif g["kind"] == "sym" and max(g["bbox"][2] - g["bbox"][0], g["bbox"][3] - g["bbox"][1]) < 2.8 * u:
+            x0, y0, x1, y1 = g["bbox"]                         # 两半在箭头尖上还连着：把管补回去，看是不是一个实心三角
+            m = (lab[y0:y1 + 1, x0:x1 + 1] == gid) & (sym[y0:y1 + 1, x0:x1 + 1] > 0)
+            full = m | ((ink[y0:y1 + 1, x0:x1 + 1] > 0) & (line_mask[y0:y1 + 1, x0:x1 + 1] > 0))
+            if full.sum() > 1.1 * m.sum() and _solid_triangle(SimpleNamespace(mask=full, w=x1 - x0 + 1, h=y1 - y0 + 1, area=int(full.sum())), u):
+                g["kind"] = "arrow"
+                n_half += 1
     n_check = 0
     for gid, g in groups.items():
         if g["kind"] != "arrow":
@@ -1567,7 +1735,7 @@ def analyze(gray, cfg=None, font=None):
                 t_, c_ = (tip[0], tip[1]) if o_ == "h" else (tip[1], tip[0])
                 if any(p.o != o_ and 0 < (p.c - t_) * sg_ <= 1.5 * u and p.lo < c_ - tol and p.hi > c_ + tol for p in pipes):
                     faced += 1
-            if len(ends_) >= 2 and faced == len(ends_):
+            if len(ends_) >= 2 and (faced == len(ends_) or (faced and len(ks) >= 2) or total >= 2 * u):
                 continue
             for k in ks:
                 (xa, ya), (xb, yb) = raw[k][2][0], raw[k][2][-1]
@@ -1749,6 +1917,7 @@ def analyze(gray, cfg=None, font=None):
                 dx, dy = seq[0][0] - q[0], seq[0][1] - q[1]
                 otips.append((seq[0][0], seq[0][1], "h" if abs(dx) >= abs(dy) else "v", 1 if dx + dy > 0 else -1, e, nid))
         used_e, n_before = set(), n_corner
+        perp_ = {o_: sorted((p.c, p.lo, p.hi, p.t) for p in pipes if p.o != o_) for o_ in ("h", "v")}
         # 对面也可以是一个连接点（圆环、圆点）：线在到达连接点之前被横穿的管打断了一下
         mk_r = {(round(cx), round(cy)): r_ for (cx, cy, r_) in markers}
         mk_tips = [(d["x"], d["y"], None, mk_r.get((round(d["x"]), round(d["y"])), 0.5 * u), None, d["id"])
@@ -1779,6 +1948,8 @@ def analyze(gray, cfg=None, font=None):
                     off_, _, sub_ = _gap_ink(ink, o, c_, a_, b_, 0.8 * u, tmed)
                     if off_ > ncr * (tmed + 1) * 1.6 * u * 1.2 + 4:
                         continue
+                    if _turns(ink, perp_[o], o, c_, a_, b_, u, tol):
+                        continue
                     if ahead > 12.0 * u and _unexplained(ink, o, c_, a_, b_, tmed, xs_, 1.1 * u) > 0.5 * u:
                         continue                                   # 更远的：这一路上每一处都得说得清——线还在，或者是被横穿的管打断的口子
                 if best is None or ahead < best[0]:
@@ -1807,6 +1978,29 @@ def analyze(gray, cfg=None, font=None):
             n_corner += 1
         if n_corner == n_before:
             break
+    # 连接点至少有三根线。两个连接点隔着横穿的管面对面、各自都还差一根：中间那一截太短，被两边的断口吃光了，把它们接上
+    arms = {}
+    for e in edges:
+        if e["id"] not in dead_e:
+            arms[e["a"]] = arms.get(e["a"], 0) + 1
+            arms[e["b"]] = arms.get(e["b"], 0) + 1
+    lack = [d for d in nodes if d.get("mark") and d["id"] not in dead_n and arms.get(d["id"], 0) == 2]
+    n_facing = 0
+    for i, a in enumerate(lack):
+        for b in lack[i + 1:]:
+            if arms[a["id"]] != 2 or arms[b["id"]] != 2:
+                continue
+            dx, dy = abs(a["x"] - b["x"]), abs(a["y"] - b["y"])
+            o = "h" if dx >= dy else "v"
+            if not (0.8 * u <= max(dx, dy) <= 4.0 * u and min(dx, dy) <= tol / 2):
+                continue
+            lo_, hi_, c_ = (min(a["x"], b["x"]), max(a["x"], b["x"]), a["y"]) if o == "h" else (min(a["y"], b["y"]), max(a["y"], b["y"]), a["x"])
+            if any(p.o != o and lo_ < p.c < hi_ and p.lo < c_ - tol and p.hi > c_ + tol for p in pipes):
+                edges.append({"id": f"f{n_facing}", "a": a["id"], "b": b["id"], "points": [[a["x"], a["y"]], [b["x"], b["y"]]]})
+                for d in (a, b):
+                    arms[d["id"]] += 1
+                    d["ports"], d["type"] = arms[d["id"]], "junction"
+                n_facing += 1
     # 前面为了等着接线而留下的小段，到这里两头还都悬空的：丢掉
     live = [e for e in edges if e["id"] not in dead_e]
     deg = {}
@@ -1832,11 +2026,11 @@ def analyze(gray, cfg=None, font=None):
             d["ports"] = left.get(d["id"], 0)
     res = {"u": u, "tol": tol, "ink": ink, "pipes": pipes, "groups": groups, "lab": lab, "nodes": nodes, "edges": edges, "markers": markers,
            "strings": strings, "dash_runs": dash_runs, "arrows": arrows, "blobs": blobs,
-           "stats": {"segs": len(segs), "pipes": len(pipes), "dash_segs": sum(s.dash for s in segs), "dash_runs": len(dash_runs),
-                     "boxed": len(boxed), "cut_solid": n_solid, "bridged_break": n_break, "bridged_hop": n_hop, "cross_pass": n_cross, "tee_corner": n_tee,
+           "stats": {"line": round(float(tmed), 1), "segs": len(segs), "pipes": len(pipes), "dash_segs": sum(s.dash for s in segs), "dash_runs": len(dash_runs),
+                     "boxed": len(boxed), "closed_frames": n_closed, "cut_solid": n_solid, "bridged_break": n_break, "bridged_hop": n_hop, "cross_pass": n_cross, "tee_corner": n_tee,
                      "strings": len(strings), "glyphs": len(owner),
-                     "markers": len(markers), "groups": {k: sum(1 for g in groups.values() if g["kind"] == k) for k in ("stub", "arrow", "sym", "bigframe", "merged", "noise")}, "units": sum(1 for g in groups.values() if g.get("unit")),
+                     "markers": len(markers), "half_arrows": n_half, "groups": {k: sum(1 for g in groups.values() if g["kind"] == k) for k in ("stub", "arrow", "sym", "bigframe", "merged", "noise")}, "units": sum(1 for g in groups.values() if g.get("unit")),
                      "devices": sum(1 for d in nodes if d["type"] == "device"), "junctions": sum(1 for d in nodes if d["type"] == "junction"),
                      "open": sum(1 for d in nodes if d["type"] == "open"), "edges": len(edges), "dropped_bits": dropped,
-                     "underlines": n_under, "caps": n_cap, "thick_parts": len(equip), "circle_rows": n_rows, "round": n_round, "shadow_pipes": n_shadow, "boundary_lines": n_bound, "opened_boxes": n_boxes, "handles": n_handle, "corner_breaks": n_corner, "symbol_strokes": len(strokes), "check_valves": n_check, "tanks": len(tanks), "shells": len(shells)}}
+                     "underlines": n_under, "caps": n_cap, "thick_parts": len(equip), "circle_rows": n_rows, "round": n_round, "shadow_pipes": n_shadow, "boundary_lines": n_bound, "opened_boxes": n_boxes, "handles": n_handle, "corner_breaks": n_corner, "facing_marks": n_facing, "symbol_strokes": len(strokes), "check_valves": n_check, "tanks": len(tanks), "shells": len(shells)}}
     return res

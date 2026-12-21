@@ -179,6 +179,7 @@ def build_regions(pd, runs, u, tol, cfg, prefix):
     out = Regions()
     gmax = cfg["dash_gap_u"] * u
     snap = gmax + tol
+    far = max(cfg.get("region_corner_u", 0.0) * u, snap)       # 拐角：两条虚线各差一小截没碰到，只要两个线头离得近也算拐过去了
     H = [[c, lo, hi] for (o, c, lo, hi, w) in runs if o == "h"]
     V = [[c, lo, hi] for (o, c, lo, hi, w) in runs if o == "v"]
     if len(H) < 2 or len(V) < 2:
@@ -209,8 +210,18 @@ def build_regions(pd, runs, u, tol, cfg, prefix):
                 best = None
                 for bi, (c2, lo2, hi2) in enumerate(B0):
                     d = abs(c2 - r[k])
-                    if d <= snap and lo2 - snap <= r[0] <= hi2 + snap and (best is None or d < best[0]):
-                        best = (d, c2, bi)
+                    if far <= snap:
+                        ok, cost = d <= snap and lo2 - snap <= r[0] <= hi2 + snap, d
+                    else:
+                        # 拐角（两个线头挨着）按两边各差多少算；顶在别的虚线半腰上的（T 接）要更近才算，免得里层的框角被吸到外层框的边上
+                        side = min(abs(lo2 - r[0]), abs(hi2 - r[0]))
+                        tee = d <= snap and lo2 - snap <= r[0] <= hi2 + snap
+                        corner = d <= far and side <= far
+                        ok = tee or corner
+                        # 真拐角上两条线各自正对着对方的轴线，只有一个方向差一截；两个方向都差的是里外两层框的角挨着
+                        cost = d + side + 4 * min(d, side) if corner else 2 * d
+                    if ok and (best is None or cost < best[0]):
+                        best = (cost, c2, bi)
                 if best:
                     r[k] = best[1]
                     hit[k] = best[2]
@@ -321,6 +332,60 @@ def build_regions(pd, runs, u, tol, cfg, prefix):
     return out
 
 
+def join_split(regions, pipes, u):
+    """按图片认时，一根被交叉打断成小截的管会冒充框边，把一个框切成两半：一半有名字，另一半没有。
+    两半的上下（左右）边对齐，中间那道边和一根管重合、或者是里层小框的边时，合回一个框。
+    pipes: [("h"|"v", 位置, 起, 止)]"""
+    items = regions.items
+    eps = 1.0 * u
+
+    def explained(o, c, lo, hi, skip):
+        span = sum(max(0.0, min(hi, b) - max(lo, a)) for (o2, c2, a, b) in pipes if o2 == o and abs(c2 - c) <= 0.35 * u)
+        if span >= 0.6 * (hi - lo):
+            return True
+        for r in items:
+            b = r["bbox"]
+            sides, a0, a1 = ((b[0], b[2]), b[1], b[3]) if o == "v" else ((b[1], b[3]), b[0], b[2])
+            if r not in skip and min(abs(v - c) for v in sides) <= 0.35 * u and lo - eps <= a0 and a1 <= hi + eps and a1 - a0 >= 0.8 * (hi - lo):
+                return True
+        return False
+
+    again = True
+    while again:
+        again = False
+        for r in [r for r in items if r.get("unnamed")]:
+            b = r["bbox"]
+            for q in items:
+                if q is r or q.get("unnamed") or q["page"] != r["page"]:
+                    continue
+                a = q["bbox"]
+                for o, i in (("v", 0), ("h", 1)):
+                    j = 1 - i
+                    if abs(a[j] - b[j]) > eps or abs(a[j + 2] - b[j + 2]) > eps:
+                        continue
+                    lo, hi = min(a[j], b[j]), max(a[j + 2], b[j + 2])
+                    first, second = (a, b) if a[i] <= b[i] else (b, a)
+                    if second[i] > first[i + 2] + eps or second[i + 2] < first[i + 2] - eps or second[i] <= first[i] + eps:
+                        continue                               # 中间隔着空，或者一个套着另一个
+                    if explained(o, first[i + 2], lo, hi, (q, r)) and explained(o, second[i], lo, hi, (q, r)):
+                        again = True
+                        break
+                if again:
+                    q["bbox"] = [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])]
+                    items.remove(r)
+                    for k, v in regions.rid.items():
+                        if v == r["id"]:
+                            regions.rid[k] = q["id"]
+                    for x in items:
+                        if x.get("parent") == r["id"]:
+                            x["parent"] = q["id"]
+                    break
+            if again:
+                break
+    for n, r in enumerate([r for r in items if r.get("unnamed")], 1):
+        r["name"] = f"区域{n}"
+
+
 def name_regions(regions, texts, free, u, is_tag):
     """给每个框找名字：贴着框边、离框角最近、不像位号的那行字。free(li) 表示这行字还没被别的东西用掉。"""
     lim = 1.5 * u
@@ -340,7 +405,8 @@ def name_regions(regions, texts, free, u, is_tag):
             if gap > lim:
                 continue
             ctr = ((tb[0] + tb[2]) / 2, (tb[1] + tb[3]) / 2)
-            pairs.append((gap + 0.05 * min(math.dist(ctr, c) for c in corners), ri, li))
+            under = 0.6 * u if ctr[1] > b[3] - 0.5 * u else 0.0      # 名字习惯写在框的上沿：夹在上下两个框中间的，归下面那个
+            pairs.append((gap + under + 0.05 * min(math.dist(ctr, c) for c in corners), ri, li))
     pairs.sort()
     used_r, used_l = set(), set()
     for _, ri, li in pairs:

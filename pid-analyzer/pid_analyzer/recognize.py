@@ -1085,6 +1085,24 @@ def recognize_page(pd, cfg, reader, dictionary=None):
     }
 
 
+def pair_offpage(res):
+    """跨页连接符按编号配对：同一个编号在两页上各有一个，就连起来。"""
+    by_code = {}
+    for n in res["nodes"]:
+        if n.get("code"):
+            by_code.setdefault(n["code"], []).append(n)
+    for code, ns in sorted(by_code.items()):
+        if len(ns) == 2 and ns[0]["page"] != ns[1]["page"]:
+            res["edges"].append({"id": f"x{code}", "a": ns[0]["id"], "b": ns[1]["id"], "page": None,
+                                 "kind": "offpage", "points": [], "code": code})
+            for n in ns:
+                n["role"] = "offpage"
+        else:
+            for n in ns:
+                res["issues"].append({"type": "offpage", "page": n["page"], "node": n["id"], "bbox": n["bbox"],
+                                      "msg": f"跨页编号 {code} 没配成对（找到 {len(ns)} 个）"})
+
+
 def recognize(path, cfg, dictionary=None, pages=None):
     from .extract import load
     from .glyphs import Reader
@@ -1101,21 +1119,7 @@ def recognize(path, cfg, dictionary=None, pages=None):
             res[k] += r[k]
     if reader is not None:
         res["fonts"] = reader.fonts_used
-    # 跨页连接符按编号配对
-    by_code = {}
-    for n in res["nodes"]:
-        if n.get("code"):
-            by_code.setdefault(n["code"], []).append(n)
-    for code, ns in sorted(by_code.items()):
-        if len(ns) == 2 and ns[0]["page"] != ns[1]["page"]:
-            res["edges"].append({"id": f"x{code}", "a": ns[0]["id"], "b": ns[1]["id"], "page": None,
-                                 "kind": "offpage", "points": [], "code": code})
-            for n in ns:
-                n["role"] = "offpage"
-        else:
-            for n in ns:
-                res["issues"].append({"type": "offpage", "page": n["page"], "node": n["id"], "bbox": n["bbox"],
-                                      "msg": f"跨页编号 {code} 没配成对（找到 {len(ns)} 个）"})
+    pair_offpage(res)
     for r in res["regions"]:
         if r.get("unnamed"):
             res["issues"].append({"type": "region", "page": r["page"], "region": r["id"], "bbox": r["bbox"],
