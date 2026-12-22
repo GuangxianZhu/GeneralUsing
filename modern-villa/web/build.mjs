@@ -3,6 +3,7 @@
 //   dist/villa.html  单文件版，模型和数据都内嵌，双击就能开
 // 如果 assets/soft.glb 存在，会一起带上。
 import { build } from 'esbuild';
+import { gzipSync } from 'node:zlib';
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, rmSync } from 'node:fs';
 
 mkdirSync('dist', { recursive: true });
@@ -18,14 +19,19 @@ writeFileSync('dist/index.html', tpl.replace('<!--APP-->', '<script src="app.js"
 copyFileSync('assets/villa.glb', 'dist/villa.glb');
 const data = JSON.parse(readFileSync('assets/villa_data.json', 'utf8'));
 data.has_soft = hasSoft;
+const hasEstate = existsSync('assets/estate.glb');
+data.has_estate = hasEstate;
+if (hasEstate) copyFileSync('assets/estate.glb', 'dist/estate.glb');
 writeFileSync('dist/villa_data.json', JSON.stringify(data));
 if (hasSoft) copyFileSync('assets/soft.glb', 'dist/soft.glb');
 else if (existsSync('dist/soft.glb')) rmSync('dist/soft.glb');
 
+const zip = (buf) => gzipSync(buf, { level: 9 }).toString('base64');
 const inline = {
-  data,
-  glb: readFileSync('assets/villa.glb').toString('base64'),
-  soft: hasSoft ? readFileSync('assets/soft.glb').toString('base64') : null,
+  data: zip(Buffer.from(JSON.stringify(data))),
+  glb: zip(readFileSync('assets/villa.glb')),
+  soft: hasSoft ? zip(readFileSync('assets/soft.glb')) : null,
+  estate: hasEstate ? zip(readFileSync('assets/estate.glb')) : null,
 };
 const safe = (s) => s.replace(/<\/script/gi, '<\\/script');
 writeFileSync('dist/villa.html', tpl.replace('<!--APP-->', () =>

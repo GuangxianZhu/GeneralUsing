@@ -16,6 +16,7 @@ import villa_plan as vp
 
 TREE_NAMES = ["阔叶A", "阔叶B", "阔叶C", "针叶A", "针叶B", "针叶C", "红枫", "灌木"]
 STATE = {}
+PREFIX = ("E_", "Forest_", "Meadow", "T_", "TL_", "Leaf_")      # 这些名字开头的物体属于山庄
 
 
 # ----------------------------------------------------------------------------
@@ -58,6 +59,8 @@ def _bump(nt, bsdf, scale, strength, dist, detail=6):
 def make_materials(mats):
     from build_villa import _new_mat, _noise_color
     M = dict(mats)
+    M["e_spring"] = mats["water"].copy()
+    M["e_spring"].name = "e_spring"
 
     m, nt, b, o = _new_mat("e_ground")                     # 地形：顶点色 + 近处细节噪声
     at = nt.nodes.new("ShaderNodeVertexColor"); at.layer_name = "Col"
@@ -165,6 +168,9 @@ def _mesh(name, verts, faces, mats, idx=None, smooth=False, coll="Estate"):
         me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
     me.update()
     ob = bpy.data.objects.new(name, me)
+    if coll == "EstateRoads" or name == "E_tea_rows":
+        from build_villa import _box_uv
+        _box_uv(me)
     if coll:
         _coll(coll).objects.link(ob)
     return ob
@@ -537,6 +543,7 @@ def pier(B, T):
     for i in range(n):                                                          # 一块块铺的木板
         yy = y0 - 4 - i * .15
         P.box("deck", -1.2, yy - .142, -.05, 1.2, yy, 0)
+    P.box("metal", -1.15, y1, -.075, 1.15, y0 - 4, -.055)
     P.box("timber", -1.1, y1, -.22, -.95, y0 - 4, -.05); P.box("timber", .95, y1, -.22, 1.1, y0 - 4, -.05)
     for i in range(15):
         yy = y0 - 4.3 - i * 2.95
@@ -664,7 +671,7 @@ def onsen(B, T, M):
     n = 40
     ring = [(cx + rx * (1 + .10 * math.sin(3 * t + .5)) * math.cos(t), cy + ry * (1 + .10 * math.sin(2 * t + 1)) * math.sin(t))
             for t in (2 * math.pi * i / n for i in range(n))]
-    B.poly("Pool", "water", [P.p(a, b, .10) for a, b in ring])
+    B.poly("Pool", "e_spring", [P.p(a, b, .10) for a, b in ring])
     B.poly("Pool", "darkstone", [P.p(a, b, .035) for a, b in ring])
     rng = random.Random(5)
     items = []
@@ -895,7 +902,7 @@ def camp(B, M):
         pt = lambda r, a, zz: (r * math.cos(a), r * math.sin(a), zz)
         q = lambda zz, r0, r1: [pt(r0, a0, zz), pt(r1, a0, zz), pt(r1, a1, zz), pt(r0, a1, zz)]
         P.hexa("concrete", q(.0, 3.75, 4.25), q(.40, 3.75, 4.25)); P.hexa("oak", q(.402, 3.70, 4.32), q(.46, 3.70, 4.32))
-    for a in (.4, 2.5, 4.6):
+    for a in (.4, 2.5, 1.5):
         P.bollard(6.0 * math.cos(a), 6.0 * math.sin(a))
 
 
@@ -1035,15 +1042,15 @@ def shrub(seed, r, leaves, leaf):
 
 def tree_meshes(M, lite=False):
     """8 种树。lite 是网页用的低面数版，外形相同，叶片少而大。"""
-    k = .085 if lite else 1.0
-    g = 3.3 if lite else 1.0
+    k = .14 if lite else 1.0
+    g = 2.6 if lite else 1.0
     n = lambda v: max(12, int(v * k))
     spec = [
         (broadleaf(11, 10.5, 3.7, n(5200), .19 * g), "e_leaf"), (broadleaf(23, 12.5, 4.1, n(6000), .20 * g, 30), "e_leaf"),
         (broadleaf(37, 8.6, 3.5, n(4300), .18 * g, 22, .24), "e_leaf2"),
-        (conifer(5, 15.5, 2.9, 11 if lite else 30, 6 if lite else 13, 1 if lite else 5), "e_needle"),
-        (conifer(6, 18.5, 3.2, 12 if lite else 34, 6 if lite else 13, 1 if lite else 5), "e_needle"),
-        (conifer(8, 12.0, 2.7, 9 if lite else 24, 6 if lite else 12, 1 if lite else 5), "e_needle"),
+        (conifer(5, 15.5, 2.9, 19 if lite else 30, 8 if lite else 13, 2 if lite else 5), "e_needle"),
+        (conifer(6, 18.5, 3.2, 21 if lite else 34, 8 if lite else 13, 2 if lite else 5), "e_needle"),
+        (conifer(8, 12.0, 2.7, 16 if lite else 24, 8 if lite else 12, 2 if lite else 5), "e_needle"),
         (broadleaf(51, 5.2, 2.7, n(3600), .13 * g, 18, .34), "e_maple"), (shrub(4, .9, n(900), .085 * g), "e_leaf2"),
     ]
     out = []
@@ -1144,3 +1151,63 @@ def build_all(mats):
     plant_trees(T, M)
     plant_grass(T, M)
     return T
+
+
+# ----------------------------------------------------------------------------
+# 网页导出
+# ----------------------------------------------------------------------------
+def _b64(a):
+    import base64
+    return base64.b64encode(np.ascontiguousarray(a).tobytes()).decode()
+
+
+def export_web(out_dir):
+    """estate.glb：道路、设施和低面数树。地形、树木位置压成整数数组放进返回的字典。"""
+    T, M = STATE["T"], STATE["M"]
+    skip = ("E_terrain", "E_lake", "E_shore_rocks", "E_car")
+    temp = tree_meshes(M, lite=True)
+    for o in temp:
+        bpy.context.scene.collection.objects.link(o)
+    rng = np.random.default_rng(8)
+    items = []
+    for a in rng.uniform(0, 2 * math.pi, 150):
+        r = float(ep.shore_radius(np.array(a))) + rng.normal(.2, 1.4)
+        x, y = ep.LAKE[0] + r * math.cos(a), ep.LAKE[1] + r * math.sin(a)
+        if abs(x - ep.FACILITIES["F04"][1]) > 3.2:
+            items.append((x, y, float(T.at(x, y)) + .05, float(rng.gamma(2.2, .22)) + .2))
+    rocks("E_web_rocks", items, M)
+    temp.append(bpy.data.objects["E_web_rocks"])
+    bpy.context.view_layer.update()
+    for o in bpy.context.scene.objects:
+        o.select_set(o.type == "MESH" and o.name.startswith(("E_", "TL_")) and not o.name.startswith(skip))
+    path = os.path.join(out_dir, "estate.glb")
+    bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format="GLB", export_yup=True, export_cameras=False, export_lights=False,
+                              export_texcoords=True, export_normals=True, export_materials="EXPORT", export_vertex_color="NONE")
+    print("已导出", path, f"{os.path.getsize(path) / 1e6:.1f} MB")
+    for o in temp:
+        bpy.data.objects.remove(o)
+
+    z0, dz = float(T.Z.min()), float(np.ptp(T.Z)) / 65535
+    c = np.clip(T.colors(), 0, 1)
+    srgb = np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
+    A = STATE["trees"]
+    G = ep.grass(T)
+    th = np.linspace(0, 2 * math.pi, 180, endpoint=False)
+    r = ep.shore_radius(th)
+    nodes, edges = ep.nav(T)
+    cars = [{"src": o.data.name, "p": list(o.location), "r": o.rotation_euler.z} for o in bpy.data.objects if o.name.startswith("E_car")]
+    R = lambda v: [round(float(q), 3) for q in v]
+    return {
+        "xs": R(T.xs), "ys": R(T.ys), "z0": z0, "dz": dz, "z": _b64(np.round((T.Z - z0) / dz).astype("<u2")), "c": _b64(np.round(srgb * 255).astype("u1")),
+        "tree_names": TREE_NAMES,
+        "trees": {"n": len(A), "k": _b64(A[:, 0].astype("u1")), "xy": _b64(np.round(A[:, 1:3] * 20).astype("<i2") if np.abs(A[:, 1:3]).max() < 1638 else np.round(A[:, 1:3] * 10).astype("<i2")),
+                  "q": 20 if np.abs(A[:, 1:3]).max() < 1638 else 10, "s": _b64(np.round(A[:, 4] * 100).astype("u1")), "r": _b64((A[:, 5] / 6.2832 * 255).astype("u1"))},
+        "grass": {"n": len(G), "xy": _b64(np.round(G[:, :2] * 100).astype("<i2")), "s": _b64(np.round(G[:, 3] * 100).astype("u1"))},
+        "lake_z": ep.LAKE_Z, "shore": [R((ep.LAKE[0] + q * math.cos(t), ep.LAKE[1] + q * math.sin(t))) for q, t in zip(r, th)],
+        "paths": [{"w": w, "m": m, "p": [R(q) for q in line[::4, :2]] + [R(line[-1, :2])]} for _, line, w, m in T.paths],
+        "facilities": [{"id": k, "name": f[0], "at": R(f[1:3]), "size": R(f[3:5]), "note": f[6]} for k, f in ep.FACILITIES.items()],
+        "tea": list(ep.TEA_FIELD), "neighbors": [R(q[:2]) for q in ep.NEIGHBORS], "walls": [R(w) for w in ep.walls()], "cars": cars,
+        "nav": {"nodes": [{"id": n[0], "level": "1F", "pos": R(n[1:3]), "z": round(float(n[3]), 3), "name": n[4], "look": n[5]} for n in nodes],
+                "edges": [list(e) for e in edges]},
+        "tour": [{"node": k, "title": ep.FACILITIES[k][0], "text": ep.FACILITIES[k][6] + "。"} for k in ep.TOUR_ORDER],
+    }

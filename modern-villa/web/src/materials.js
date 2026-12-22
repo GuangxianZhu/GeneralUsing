@@ -65,6 +65,8 @@ function speckle(c, c1, c2, seed, cells = 4, contrast = 1) {
   return ctx;
 }
 
+export function tiled(c, sizeM, renderer) { return texture(c, sizeM, renderer); }
+
 function texture(c, sizeM, renderer) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -130,7 +132,7 @@ function gridTex(seed, c1, c2, nx, ny, line = 'rgba(60,58,54,0.6)', lw = 3, cell
   return c;
 }
 
-function plainTex(seed, c1, c2, cells = 32, contrast = 1.6) {
+export function plainTex(seed, c1, c2, cells = 32, contrast = 1.6) {
   const c = canvas(256, 256);
   speckle(c, c1, c2, seed, cells, contrast);
   return c;

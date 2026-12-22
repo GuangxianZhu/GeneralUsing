@@ -5,6 +5,7 @@ import os
 import bpy
 
 import villa_plan as vp
+import villa_estate
 import villa_soft
 
 
@@ -15,7 +16,7 @@ def export(out_dir, mats, B, sun_dir):
     glb = os.path.join(out_dir, "villa.glb")
     # 软装独立输出，不把家具重复烘进硬装文件。
     for obj in bpy.context.scene.objects:
-        obj.select_set(obj.type == 'MESH' and not obj.name.startswith(tuple(a[0]+'_' for a in vp.SOFT_ANCHORS)))
+        obj.select_set(obj.type == 'MESH' and not obj.name.startswith(villa_estate.PREFIX) and not obj.name.startswith(tuple(a[0]+'_' for a in vp.SOFT_ANCHORS)))
     bpy.ops.export_scene.gltf(filepath=glb, use_selection=True, export_format="GLB", export_apply=True, export_yup=True,
                               export_cameras=False, export_lights=False, export_texcoords=True,
                               export_normals=True, export_materials="EXPORT")
@@ -59,6 +60,8 @@ def export(out_dir, mats, B, sun_dir):
         "sun_dir": list(sun_dir),
         "total_area": round(sum(vp.floor_area(l) for l in vp.ROOMS)),
     }
+    if villa_estate.STATE:
+        data["estate"] = villa_estate.export_web(out_dir)
     with open(os.path.join(out_dir, "villa_data.json"), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     print("已导出", glb, f"{os.path.getsize(glb) / 1e6:.1f} MB")

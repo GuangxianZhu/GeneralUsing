@@ -11,6 +11,7 @@ import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-
 import { buildMaterials, NO_SHADOW } from './materials.js';
 import { Player } from './player.js';
 import { createWeather, WEATHERS } from './weather.js';
+import { createEstate } from './estate.js';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
@@ -32,17 +33,25 @@ function b64ToBuffer(b64) {
   return out.buffer;
 }
 
+// 单文件版里的模型和数据都压缩过
+async function unzip(b64) {
+  const st = new Blob([b64ToBuffer(b64)]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(st).arrayBuffer();
+}
+
 async function loadAssets() {
   const inl = window.__VILLA_INLINE__;
   if (inl) {
-    return { data: inl.data, glb: b64ToBuffer(inl.glb), soft: inl.soft ? b64ToBuffer(inl.soft) : null };
+    const [d, glb, soft, estate] = await Promise.all([inl.data, inl.glb, inl.soft, inl.estate].map((b) => (b ? unzip(b) : null)));
+    return { data: JSON.parse(new TextDecoder().decode(d)), glb, soft, estate };
   }
   const [data, glb] = await Promise.all([
     fetch('villa_data.json').then((r) => r.json()),
     fetch('villa.glb').then((r) => r.arrayBuffer()),
   ]);
   const soft = data.has_soft ? await fetch('soft.glb').then((r) => r.arrayBuffer()) : null;
-  return { data, glb, soft };
+  const estate = data.has_estate ? await fetch('estate.glb').then((r) => r.arrayBuffer()) : null;
+  return { data, glb, soft, estate };
 }
 
 const parseGLB = (buf) => new Promise((res, rej) => new GLTFLoader().parse(buf, '', res, rej));
@@ -99,13 +108,14 @@ function setSunByHour(h) {
   applySun();
 }
 
+const VILLA_CENTER = B2T(11, 9, 0), sunCenter = VILLA_CENTER.clone();     // 阴影范围的中心：出了院子就跟着人走
 function applySun() {
   sky.material.uniforms.sunPosition.value.copy(sunPos);
   envSky.material.uniforms.sunPosition.value.copy(sunPos);
   for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) {
     envSky.material.uniforms[k].value = sky.material.uniforms[k].value;
   }
-  const center = B2T(11, 9, 0);
+  const center = sunCenter;
   sun.target.position.copy(center);
   sun.position.copy(center).addScaledVector(sunPos, 110);
   const low = THREE.MathUtils.smoothstep(sunPos.y, 0.03, 0.45);
@@ -132,7 +142,7 @@ const _ov = gtao.overrideVisibility.bind(gtao);
 gtao.overrideVisibility = function () {
   _ov();
   scene.traverse((o) => {
-    if (o.isSprite || (o.isMesh && o.material && o.material.transparent)) o.visible = false;
+    if (o.isSprite || o.userData.noAO || (o.isMesh && o.material && o.material.transparent)) o.visible = false;
   });
 };
 composer.addPass(gtao);
@@ -160,7 +170,7 @@ const S = {
   basementLights: [], mapLevel: '1F', followLevel: true,
   nav: null, navAt: null, walk: null, settle: null, spots: [], spotGroup: new THREE.Group(), hover: null,
 };
-let player, orbit;
+let player, orbit, estate = null;
 const clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1000);
 
 // ---------------------------------------------------------------------------
@@ -294,7 +304,10 @@ function attachSoft(gltf, M) {
 // ---------------------------------------------------------------------------
 // 房间与楼层
 // ---------------------------------------------------------------------------
-function levelOfY(y) { return y < -1.6 ? 'B1' : y < 1.7 ? '1F' : '2F'; }
+function levelOfY(y) {
+  if (estate && estate.outside(camera.position.x, -camera.position.z)) return '1F';     // 院子外面地势有高有低，都算地面层
+  return y < -1.6 ? 'B1' : y < 1.7 ? '1F' : '2F';
+}
 
 function roomAt(level, bx, by) {
   let found = null;
@@ -340,6 +353,10 @@ function drawMap() {
   const g = mapCtx;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, W, H);
+  if (estate && S.mode !== 'overview' && estate.outside(camera.position.x, -camera.position.z)) {     // 出了院子换成山庄地图
+    mapXf = { ...estate.drawMap(g, W, H, camera, S.place), estate: true };
+    return;
+  }
   const bx0 = -1.5, bx1 = 23.5, by0 = lv === '1F' ? -0.5 : 0, by1 = 19.5;
   const sc = Math.min(W / (bx1 - bx0), H / (by1 - by0));
   const ox = (W - (bx1 - bx0) * sc) / 2, oy = (H - (by1 - by0) * sc) / 2;
@@ -427,6 +444,14 @@ mapCv.addEventListener('click', (e) => {
   if (!mapXf) return;
   const rc = mapCv.getBoundingClientRect();
   const [bx, by] = mapXf.inv(e.clientX - rc.left, e.clientY - rc.top);
+  if (mapXf.estate) {                                      // 山庄地图：去离点击处最近的一站
+    let best = null, bd = Infinity;
+    for (const f of estate.facilities) { const d = Math.hypot(f.at[0] - bx, f.at[1] - by); if (d < bd) { bd = d; best = f; } }
+    const [sx0, sy0, sx1, sy1] = S.data.site;
+    if (bx > sx0 - 8 && bx < sx1 + 8 && by > sy0 - 8 && by < sy1 + 8) { S.mode === 'tour' ? walkTo('st') : teleport(5.5, 31, '1F', [6.5, 18, 3.2]); }
+    else goFacility(best.id);
+    return;
+  }
   if (S.mode === 'tour') {
     const n = nearestNode(B2T(bx, by, S.data.levels[S.mapLevel].z), { named: true, level: S.mapLevel });
     if (n) walkTo(n.id);
@@ -436,6 +461,13 @@ mapCv.addEventListener('click', (e) => {
   if (r) teleport(bx, by, S.mapLevel);
   else if (S.mapLevel === '1F') teleport(bx, by, '1F');
 });
+
+function goFacility(id) {
+  const n = S.nav.nodes.get(id);
+  if (S.mode === 'tour') { walkTo(id); return; }
+  setMode('walk');
+  fadeJump(() => player.place(n.p.x, n.p.y + 0.4, n.p.z, B2T(...n.look)));
+}
 
 // ---------------------------------------------------------------------------
 // 界面
@@ -468,6 +500,14 @@ function buildRoomList() {
 
 function showRoomCard(r, level) {
   $('card-level').textContent = LEVEL_NAMES[level] || '';
+  if (S.out) {
+    $('card-level').textContent = '山庄';
+    $('card-title').textContent = S.place ? S.place.name : '山庄';
+    $('card-meta').textContent = '';
+    $('card-note').textContent = S.place ? S.place.note + '。' : '沿步道或道路走，面板里的山庄地图可以直接点着去。';
+    $('card-soft').textContent = '';
+    return;
+  }
   if (!r) {
     $('card-title').textContent = level === '1F' ? '庭院' : LEVEL_NAMES[level];
     $('card-meta').textContent = '';
@@ -540,7 +580,7 @@ const WALK_SPEED = 3.0;
 function buildNav() {
   const nodes = new Map(), adj = new Map();
   for (const n of S.data.nav.nodes) {
-    nodes.set(n.id, { ...n, p: B2T(n.pos[0], n.pos[1], S.data.levels[n.level].z + 0.02) });
+    nodes.set(n.id, { ...n, p: B2T(n.pos[0], n.pos[1], n.z ?? S.data.levels[n.level].z + 0.02) });
     adj.set(n.id, []);
   }
   for (const [a, b] of S.data.nav.edges) {
@@ -642,7 +682,7 @@ function walkTo(id) {
   if (ids.length < 2) { arrive(id); return; }
   let total = 0;
   for (let k = 1; k < ids.length; k++) total += S.nav.nodes.get(ids[k]).p.distanceTo(S.nav.nodes.get(ids[k - 1]).p);
-  S.walk = { ids, i: 0, target: id, speed: total > 30 ? 4.4 : WALK_SPEED };
+  S.walk = { ids, i: 0, target: id, speed: total > 120 ? 9 : total > 30 ? 4.4 : WALK_SPEED };
   S.settle = null;
   clearSpots();
   const n = S.nav.nodes.get(id);
@@ -844,8 +884,33 @@ function showWeather(id, auto) {
 // ---------------------------------------------------------------------------
 // 启动
 // ---------------------------------------------------------------------------
+// 出了院子以后，阴影和雨雪遮挡图跟着人走
+let hmAt = null;
+function followEstate(dt) {
+  const p = camera.position, away = S.mode !== 'overview' && estate.outside(p.x, -p.z, 10);
+  estate.update(camera, { cut: S.mode === 'overview' ? S.cut : 'all', dt });
+  const want = away ? new THREE.Vector3(Math.round(p.x / 8) * 8, Math.round((p.y - 1.6) / 4) * 4, Math.round(p.z / 8) * 8) : VILLA_CENTER;
+  if (!want.equals(sunCenter)) {
+    sunCenter.copy(want);
+    sun.target.position.copy(sunCenter);
+    sun.position.copy(sunCenter).addScaledVector(sunPos, 110);
+    renderer.shadowMap.needsUpdate = true;
+  }
+  const [x0, y0, x1, y1] = S.data.site, home = B2T((x0 + x1) / 2, (y0 + y1) / 2, 0);
+  const at = away ? p : home;
+  if (!hmAt || Math.hypot(hmAt.x - at.x, hmAt.z - at.z) > (away ? 18 : 0.01)) {
+    hmAt = new THREE.Vector3(at.x, 0, at.z);
+    weather.bakeHeight(hmAt, [S.slotGroup, S.spotGroup, ...estate.far]);
+  }
+}
+
 async function init() {
-  const { data, glb, soft } = await loadAssets();
+  const { data, glb, soft, estate: estateGlb } = await loadAssets();
+  if (data.estate && estateGlb) {                          // 山庄的站点并进看房路网
+    data.nav.nodes.push(...data.estate.nav.nodes);
+    data.nav.edges.push(...data.estate.nav.edges);
+    data.tour.push(...data.estate.tour);
+  }
   S.data = data;
   const M = buildMaterials(renderer);
   const gltf = await parseGLB(glb);
@@ -854,14 +919,20 @@ async function init() {
   setupDoors(gltf.scene);
   buildSlots();
   let filled = 0;
-  if (soft) filled = attachSoft(await parseGLB(soft), M);
+  const softGltf = soft ? await parseGLB(soft) : null;
+  if (softGltf) filled = attachSoft(softGltf, M);
+  if (data.estate && estateGlb) {
+    estate = createEstate({ renderer, scene, B2T, data, gltf: await parseGLB(estateGlb), M, prepareModel, colliders: S.colliders });
+    if (softGltf) estate.addCars(softGltf.scene);
+    estate.update({ position: B2T(5.5, 27, 1.6) });
+  }
   $('slot-count').textContent = filled ? `已接入 ${filled} / ${data.soft.length}` : `共 ${data.soft.length} 个`;
 
   // 天气：给所有材质接上淋湿和积雪，再从正上方拍一张高度图判断哪里淋得到
   weather.attach(scene);
   {
     const [x0, y0, x1, y1] = data.site;
-    weather.bakeHeight(B2T((x0 + x1) / 2, (y0 + y1) / 2, 0), [S.slotGroup, S.spotGroup]);
+    weather.bakeHeight(B2T((x0 + x1) / 2, (y0 + y1) / 2, 0), [S.slotGroup, S.spotGroup, ...(estate ? estate.far : [])]);
   }
 
   // 地下没有天光，补几盏灯
@@ -893,7 +964,7 @@ async function init() {
   player = new Player(camera, canvas, S.colliders);
   {
     const [sx0, sy0, sx1, sy1] = S.data.site;
-    player.bounds = [sx0 + 0.5, sx1 - 0.5, -(sy1 + 6.5), -(sy0 + 0.5)];
+    player.bounds = estate ? estate.bounds : [sx0 + 0.5, sx1 - 0.5, -(sy1 + 6.5), -(sy0 + 0.5)];
   }
   const hideHint = () => { $('hint').dataset.locked = 'true'; };
   player.onLockChange = (locked) => { if (locked) hideHint(); };
@@ -907,11 +978,20 @@ async function init() {
   orbit = new OrbitControls(camera, canvas);
   orbit.enabled = false;
   orbit.maxPolarAngle = Math.PI * 0.495;
-  orbit.minDistance = 6; orbit.maxDistance = 120;
+  orbit.minDistance = 6; orbit.maxDistance = estate ? 420 : 120;
   orbit.enableDamping = true;
 
   buildRoomList();
   buildNav();
+  $('estate-panel').hidden = !estate;
+  if (estate) {
+    estate.facilities.forEach((f, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.dataset.place = f.id; b.textContent = `${i + 1} ${f.name}`;
+      b.addEventListener('click', () => goFacility(f.id));
+      $('places').append(b);
+    });
+  }
   $('total-area').textContent = `${data.total_area} m²`;
   for (const b of document.querySelectorAll('[data-mode-btn]')) b.addEventListener('click', () => setMode(b.dataset.modeBtn));
   for (const b of document.querySelectorAll('[data-level]')) {
@@ -1023,6 +1103,7 @@ async function init() {
     else if (S.mode === 'tour') updateTour(dt);
     else orbit.update();
 
+    if (estate) followEstate(dt);
     const feet = camera.position.clone(); feet.y -= 1.6;
     updateDoors(dt, feet);
     const lv = S.mode === 'overview' ? S.mapLevel : levelOfY(feet.y + 0.3);
@@ -1046,7 +1127,11 @@ async function init() {
     hemi.groundColor.copy(HEMI_GND[0]).lerp(HEMI_GND[1], warm);
     hemi.intensity = envI * 0.6 * wx.env + warm * 0.5 * wx.lamp;
     const room = S.mode === 'overview' ? null : roomAt(lv, camera.position.x, -camera.position.z);
-    if (lv !== S.level || room !== S.room || S._cardMode !== S.mode) {
+    const out = !!estate && S.mode !== 'overview' && estate.outside(camera.position.x, -camera.position.z);
+    const place = out ? estate.placeAt(camera.position.x, -camera.position.z) : null;
+    if (lv !== S.level || room !== S.room || S._cardMode !== S.mode || out !== S.out || place !== S.place) {
+      S.out = out; S.place = place;
+      for (const b of document.querySelectorAll('[data-place]')) b.setAttribute('aria-current', String(!!place && b.dataset.place === place.id));
       S.level = lv; S.room = room; S._cardMode = S.mode;
       if (S.followLevel) S.mapLevel = lv;
       showRoomCard(room, lv);

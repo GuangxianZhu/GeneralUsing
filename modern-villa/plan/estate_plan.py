@@ -47,12 +47,12 @@ ROADS = {
     "nb4": ([(179, -7, -4.35), (198, 6, -3.0), (221, 14, -1.96)], 4.0, "asphalt"),
 }
 TRAILS = {
-    "down": ([(-8, 44, PAD_Z + .05), (-8, 0, PAD_Z + .05), (-6, -14, None), (10, -32, None), (-4, -52, None), (12, -72, None), (15, -87, None)],
+    "down": ([(-8, 44, PAD_Z + .12), (-8, 0, PAD_Z + .12), (-6, -14, None), (10, -32, None), (-4, -52, None), (12, -72, None), (15, -87, None)],
              2.0, "path"),
-    "hill": ([(20, 48, PAD_Z + .06), (0, 72, None), (-8, 90, None), (22, 98, None), (62, 112, None), (74, 126, None), (44, 138, None), (56, 147, 22.02)],
+    "hill": ([(20, 48, PAD_Z + .06), (0, 72, None), (-8, 90, None), (22, 98, None), (64, 112, None), (84, 122, None), (82, 142, None), (62.6, 150.4, 22.05)],
              1.8, "path"),
     "tennis": ([(142, 31.5, -1.3), (128, 14, -2.6), (117, 2, -3.56)], 2.4, "path"),
-    "tea": ([(-119, 0, -2.2), (-108, 4, None), (-70, 9, None), (-40, 7, None), (-20, 2, None), (-8, 2, PAD_Z + .05)], 1.8, "path"),
+    "tea": ([(-119, 0, -2.2), (-108, 4, None), (-70, 9, None), (-40, 7, None), (-20, 2, None), (-8, 2, PAD_Z + .12)], 1.8, "path"),
 }
 
 
@@ -192,7 +192,7 @@ def paths():
     c2, o5 = FACILITIES["F02"], FACILITIES["F05"]
     ang = lambda x, y: math.degrees(math.atan2(y - LAKE[1], x - LAKE[0]))
     a_club_w, a_club_e = ang(c2[1] - 24, c2[2] - 4), ang(FACILITIES["F03"][1] + 6, FACILITIES["F03"][2] - 20)
-    a_ons_e, a_ons_w = ang(o5[1] + 19, o5[2] + 2), ang(o5[1] - 19, o5[2] - 6)
+    a_ons_e, a_ons_w = ang(o5[1] + 27, o5[2] + 8), ang(o5[1] - 26, o5[2] - 16)
     out.append(("loop_n", _loop(a_club_w, a_ons_e), 2.2, "path"))
     out.append(("loop_s", _loop(a_ons_w, a_club_e + 360), 2.2, "path"))
     out += [(k, _path(v[0]), v[1], v[2]) for k, v in ROADS.items()]
@@ -410,7 +410,7 @@ def trees(T, reach=1500.0):
             p = main[i, :2] + side * 5.6 * np.array((-t[1], t[0]))
             fixed.append((int(s / 11) % 3, *p, .72, 2.0))
     fx, fy = FACILITIES["F05"][1:3]
-    fixed += [(6, fx - 5, fy + 17.5, 1.0, 0), (6, fx + 20.5, fy - 4, .85, 0), (6, fx - 20.5, fy + 6, 1.1, 0), (6, fx + 21, fy + 11, .9, 0),
+    fixed += [(6, fx - 5, fy + 17.5, 1.0, 0), (6, fx + 20.5, fy - 4, .85, 0), (6, fx - 20.5, fy + 6, 1.1, 0), (6, fx + 16.5, fy + 17, .9, 0),
               (6, 34.0, -30, 1.0, 0), (6, -21.5, -7, 1.0, 0), (6, 126, -104, .95, 0), (0, 46, -44, 1.05, 0), (1, -22, -60, .9, 0),
               (2, 52, -66, 1.0, 0), (0, -52, -84, .8, 0), (1, 38, 57, .9, 0), (6, 246, 93, 1.0, 0), (6, 218, 70, .9, 0)]
     gx, gy = FACILITIES["F09"][1:3]                                      # 果园 3 × 3
@@ -431,6 +431,7 @@ def grass(T, n=52000):
     f = forest(x, y)
     m = rng.random(len(x)) < (.25 + .75 * ss(.40, .62, fbm(x, y, 14, 3, 5))) * (1 - .7 * f)
     m &= shore_dist(x, y) > 1.5
+    m &= ~((np.abs(x - 146) < 17.5) & (y < -121) & (y > -142))              # 会所挑台下面
     x, y = x[m], y[m]
     m = _clear(x, y, paths_near(T), -.55)
     x, y = x[m][:n], y[m][:n]
@@ -439,6 +440,93 @@ def grass(T, n=52000):
 
 def paths_near(T):
     return [(n, l, w + 1.3, m) for n, l, w, m in T.paths]
+
+
+# ----------------------------------------------------------------------------
+# 网页看房路网：沿步道和道路每隔一段取一个路点，再接上每处设施的站点
+# ----------------------------------------------------------------------------
+# 设施站点：编号 -> (站立点 x, y, 看向 (x, y, z))
+STANDS = {
+    "F01": (247.0, 84.4, (229.0, 79.5, 10.4)), "F02": (146.0, -133.0, (141.0, -113.0, -5.8)), "F03": (193.0, -90.0, (200.0, -104.0, -8.0)),
+    "F04": (15.0, -135.6, (12.0, 6.0, 4.0)), "F05": (-86.0, -114.4, (-93.0, -121.5, -8.8)), "F06": (-57.0, 3.0, (-72.0, -20.0, -2.6)),
+    "F07": (96.0, -7.0, (87.0, -16.0, -3.2)), "F08": (56.0, 141.6, (40.0, -90.0, -8.0)), "F09": (-150.0, 11.5, (-168.0, 18.0, 3.2)),
+    "F10": (-34.5, -85.0, (-41.0, -93.0, -9.2)),
+}
+# 站点怎么接到路网上：每条是一串点，第一个数接最近的路点
+LINKS = [
+    [(5.5, 43.7)], [(247.0, 84.4), "F01"], [(126.0, -121.0), (133.0, -121.2), (133.0, -125.6), "F02"],
+    [(193.0, -84.0), "F03", (180.0, -87.2), (170.2, -87.2), (170.6, -110.0), (164.0, -121.4), (158.0, -121.2), (158.0, -126.0), "F02"],
+    [(15.0, -92.6), "F04"], [(-69.8, -111.6), (-74.6, -112.3), "F05"], [(-109.4, -121.0), (-109.0, -112.2), (-104.0, -112.3), "F05"],
+    [(-101.0, -101.5), (-107.7, -104.5), (-107.6, -112.1), (-104.0, -112.3)], ["F06"], [(116.8, -2.0), (113.0, -2.0), (96.0, -2.6), "F07"],
+    [(56.0, 148.6), "F08"], ["F09"], ["F10"],
+]
+TOUR_ORDER = ["F06", "F09", "F05", "F10", "F04", "F02", "F07", "F01", "F08"]
+
+
+def nav(T):
+    """返回 (nodes, edges)。node = (id, x, y, z, 名称, 看向)。"""
+    nodes, edges, line_ids = [], [], []
+    for name, line, width, _ in T.paths:
+        if name.startswith("nb"):
+            continue
+        s = np.r_[0, np.cumsum(np.hypot(*np.diff(line[:, :2], axis=0).T))]
+        keep = np.unique(np.searchsorted(s, np.linspace(0, s[-1] - 1e-6, max(2, int(s[-1] / 7) + 1))))
+        keep = [i for i in keep if abs(line[i, 0] - 20) < 262]
+        ids = []
+        for k, i in enumerate(keep):
+            ids.append(len(nodes))
+            nodes.append([f"e_{name}{k}", *line[i], None, None])
+        edges += [(nodes[a][0], nodes[b][0]) for a, b in zip(ids, ids[1:])]
+        line_ids.append(ids)
+    P = np.array([n[1:4] for n in nodes])
+
+    def nearest(x, y, skip=()):
+        d = np.hypot(P[:, 0] - x, P[:, 1] - y)
+        d[list(skip)] = 1e9
+        return int(np.argmin(d)), float(d.min())
+
+    for ids in line_ids:                                               # 每条路的两头接到最近的别的路上
+        for e in (ids[0], ids[-1]):
+            j, d = nearest(P[e, 0], P[e, 1], ids)
+            if d < 13:
+                edges.append((nodes[e][0], nodes[j][0]))
+    base = [n[0] for n in nodes]
+    made = {}
+
+    def node(p):
+        if isinstance(p, str):
+            x, y, look = STANDS[p]
+            if p not in made:
+                nodes.append([p, x, y, 0.0, FACILITIES[p][0], look]); made[p] = p
+            return p, x, y
+        if p not in made:
+            made[p] = f"l{len(made)}"
+            nodes.append([made[p], *p, 0.0, None, None])
+        return made[p], *p
+
+    for chain in LINKS:
+        q = [node(p) for p in chain]
+        j, d = nearest(q[0][1], q[0][2])
+        if chain is not LINKS[7] or d < 13:
+            edges.append((base[j], q[0][0]))
+        edges += [(a[0], b[0]) for a, b in zip(q, q[1:])]
+    edges.append(("st", made[(5.5, 43.7)]))
+    ground = {"F02": -8.76, "F04": LAKE_Z + .78, "F05": -8.64, "F08": 22.10}
+    low = {(133.0, -125.6): -8.76, (158.0, -126.0): -8.76, (15.0, -92.6): LAKE_Z + .75, (-74.6, -112.3): -8.64, (-104.0, -112.3): -8.64}
+    ground.update({made[k]: v for k, v in low.items()})
+    for n in nodes[len(base):]:
+        n[3] = ground.get(n[0], float(T.at(n[1], n[2])) + .06)
+    return nodes, edges
+
+
+def walls():
+    """看不见的挡板：栈道两边和湖心亭四周，免得走进水里。(x0, y0, x1, y1, z0, z1)"""
+    x, z = FACILITIES["F04"][1], LAKE_Z + .75
+    a = [(x - 1.2, -134.0, x - 1.1, -92.4), (x + 1.1, -110.0, x + 1.2, -92.4), (x + 1.1, -134.0, x + 1.2, -118.0),
+         (x + 4.1, -118.0, x + 4.2, -110.0), (x + 1.1, -118.1, x + 4.2, -118.0), (x + 1.1, -110.0, x + 4.2, -109.9),
+         (x - 3.5, -141.0, x - 3.4, -134.0), (x + 3.4, -141.0, x + 3.5, -134.0), (x - 3.5, -141.0, x + 3.5, -140.9),
+         (x - 3.5, -134.1, x - 1.1, -134.0), (x + 1.1, -134.1, x + 3.5, -134.0)]
+    return [(*r, z - .6, z + 1.8) for r in a]
 
 
 def check():
