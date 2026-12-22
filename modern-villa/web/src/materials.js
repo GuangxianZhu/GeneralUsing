@@ -12,7 +12,7 @@ function mulberry32(a) {
 }
 
 // 可无缝平铺的分形噪声，返回 0..1
-function fbm(size, seed, baseCells = 4, octaves = 5) {
+export function fbm(size, seed, baseCells = 4, octaves = 5) {
   const out = new Float32Array(size * size);
   let amp = 1, total = 0;
   for (let o = 0; o < octaves; o++) {

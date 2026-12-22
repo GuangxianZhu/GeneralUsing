@@ -10,6 +10,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { buildMaterials, NO_SHADOW } from './materials.js';
 import { Player } from './player.js';
+import { createWeather, WEATHERS } from './weather.js';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
@@ -87,6 +88,7 @@ envSky.scale.setScalar(5000);
 envScene.add(envSky);
 let envRT = null;
 const sunPos = new THREE.Vector3();
+let sunBase = 4.2;                                         // 晴天的直射光强度，天气再往上乘
 
 function setSunByHour(h) {
   const t = (h - 6) / 12;                                  // 0 = 日出（东），1 = 日落（西）
@@ -108,7 +110,12 @@ function applySun() {
   sun.position.copy(center).addScaledVector(sunPos, 110);
   const low = THREE.MathUtils.smoothstep(sunPos.y, 0.03, 0.45);
   sun.color.setRGB(1, 0.78 + 0.17 * low, 0.55 + 0.32 * low);
-  sun.intensity = 1.2 + 3.0 * low;
+  sunBase = 1.2 + 3.0 * low;
+  renderer.shadowMap.needsUpdate = true;
+  updateEnv();
+}
+
+function updateEnv() {
   if (envRT) envRT.dispose();
   envRT = pmrem.fromScene(envScene, 0, 1, 6000);
   scene.environment = envRT.texture;
@@ -130,6 +137,8 @@ gtao.overrideVisibility = function () {
 };
 composer.addPass(gtao);
 composer.addPass(new OutputPass());
+
+const weather = createWeather({ renderer, scene, camera, sky, envSky, ao: gtao, onChange: showWeather });
 
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -826,6 +835,12 @@ function updateTour(dt) {
   }
 }
 
+function showWeather(id, auto) {
+  for (const b of document.querySelectorAll('[data-weather]')) b.setAttribute('aria-current', String(b.dataset.weather === id));
+  $('toggle-auto-weather').checked = auto;
+  $('weather-name').textContent = WEATHERS.find((w) => w.id === id).name;
+}
+
 // ---------------------------------------------------------------------------
 // 启动
 // ---------------------------------------------------------------------------
@@ -841,6 +856,13 @@ async function init() {
   let filled = 0;
   if (soft) filled = attachSoft(await parseGLB(soft), M);
   $('slot-count').textContent = filled ? `已接入 ${filled} / ${data.soft.length}` : `共 ${data.soft.length} 个`;
+
+  // 天气：给所有材质接上淋湿和积雪，再从正上方拍一张高度图判断哪里淋得到
+  weather.attach(scene);
+  {
+    const [x0, y0, x1, y1] = data.site;
+    weather.bakeHeight(B2T((x0 + x1) / 2, (y0 + y1) / 2, 0), [S.slotGroup, S.spotGroup]);
+  }
 
   // 地下没有天光，补几盏灯
   for (const [x, y, z, power, dist] of [[13, 14, -0.7, 26, 11], [17.6, 14, -0.7, 26, 11], [20.6, 14, -0.7, 22, 11],
@@ -906,6 +928,19 @@ async function init() {
     $('sun-label').textContent = `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
     setSunByHour(h);
   });
+  for (const w of WEATHERS) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.dataset.weather = w.id; b.textContent = w.name;
+    b.addEventListener('click', () => { weather.setAuto(false); weather.set(w.id); });
+    $('weathers').append(b);
+  }
+  $('toggle-auto-weather').addEventListener('change', (e) => weather.setAuto(e.target.checked));
+  $('toggle-sound').checked = weather.sound;
+  $('toggle-sound').addEventListener('change', (e) => weather.setSound(e.target.checked));
+  addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyT' || e.repeat || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.target.type !== 'checkbox')) return;
+    weather.setAuto(false); weather.next();
+  });
   $('toggle-slots').addEventListener('change', (e) => { S.showSlots = e.target.checked; S.slotGroup.visible = S.showSlots; });
   $('toggle-ao').addEventListener('change', (e) => { S.useAO = e.target.checked; });
   $('tour-prev').addEventListener('click', () => gotoStop(S.tourIdx - 1));
@@ -963,19 +998,21 @@ async function init() {
   player.place(5.5, 0.05, -27, B2T(6.5, 18, 2.6));
   $('hint').hidden = false;
   $('loading').hidden = true;
-  if (location.hash === '#tour') setMode('tour');
-  if (location.hash === '#overview') setMode('overview');
-  window.__villa = { S, player, camera, setMode, teleport, gotoStop, walkTo, standAt, navRoute, renderer, B2T, step: updateTour };
+  if (/tour/.test(location.hash)) setMode('tour');
+  if (/overview/.test(location.hash)) setMode('overview');
+  weather.set((/weather-(\w+)/.exec(location.hash) || [])[1] || 'clear', { instant: true });   // 例：villa.html#weather-rain
+  if (!document.querySelector('[data-weather][aria-current="true"]')) weather.set('clear', { instant: true });
+  window.__villa = { S, player, camera, setMode, teleport, gotoStop, walkTo, standAt, navRoute, renderer, B2T, step: updateTour, weather, tick, setSunByHour };
 
   const clock = new THREE.Clock();
   let mapT = 0, envI = 0.55, warm = 0;
   const HEMI_SKY = [new THREE.Color(0xdfe9f5), new THREE.Color(0xffdcb0)];
   const HEMI_GND = [new THREE.Color(0x6b6456), new THREE.Color(0xb39672)];
-  renderer.setAnimationLoop(() => {
-    const dt = Math.min(clock.getDelta(), 0.05);
+  function tick(dt) {
     for (const b of player.pollPad(dt)) {                     // Xbox 手柄按钮
       if (b === 3) setMode(S.mode === 'walk' ? 'tour' : 'walk');            // Y：自由行走 / 引导看房
       else if (b === 2) setMode(S.mode === 'overview' ? 'walk' : 'overview');   // X：俯视剖切
+      else if (b === 12) { weather.setAuto(false); weather.next(); }            // 十字键上：换天气
       else if (S.mode === 'tour') {
         if (b === 0 || b === 5 || b === 15) gotoStop(S.tourIdx + 1);        // A / RB / 右：下一站
         else if (b === 4 || b === 14) gotoStop(S.tourIdx - 1);              // LB / 左：上一站
@@ -993,19 +1030,28 @@ async function init() {
     const roomNow = S.mode === 'overview' ? null : roomAt(lv, camera.position.x, -camera.position.z);
     const dim = roomNow && /卫|前室|储藏|洗衣/.test(roomNow.name);
     envI += ((inside ? 0.1 : dim ? 0.2 : roomNow ? 0.3 : 0.55) - envI) * Math.min(1, dt * 3);
-    scene.environmentIntensity = envI;
+    const wx = weather.update(dt, {
+      sunY: sunPos.y, overview: S.mode === 'overview', viewH: renderer.domElement.height,
+      inside: inside ? 'deep' : roomNow ? 'room' : null,
+    });
+    if (wx.regen) updateEnv();
+    renderer.toneMappingExposure = wx.exposure;
+    scene.environmentIntensity = envI * wx.env;
+    sun.intensity = sunBase * wx.sun + wx.bolt;
+    // 没有直射光时不用每帧重画阴影
+    renderer.shadowMap.autoUpdate = sunBase * wx.sun > 0.02;
     // 室内用暖色补光模拟木地板和木饰面的反光，不然背阴处的白墙和布料会偏蓝
     warm += ((roomNow && !inside && !dim ? 1 : 0) - warm) * Math.min(1, dt * 3);
     hemi.color.copy(HEMI_SKY[0]).lerp(HEMI_SKY[1], warm);
     hemi.groundColor.copy(HEMI_GND[0]).lerp(HEMI_GND[1], warm);
-    hemi.intensity = envI * 0.6 + warm * 0.5;
+    hemi.intensity = envI * 0.6 * wx.env + warm * 0.5 * wx.lamp;
     const room = S.mode === 'overview' ? null : roomAt(lv, camera.position.x, -camera.position.z);
     if (lv !== S.level || room !== S.room || S._cardMode !== S.mode) {
       S.level = lv; S.room = room; S._cardMode = S.mode;
       if (S.followLevel) S.mapLevel = lv;
       showRoomCard(room, lv);
       for (const b of document.querySelectorAll('[data-level]')) b.setAttribute('aria-pressed', String(b.dataset.level === S.mapLevel));
-      for (const b of document.querySelectorAll('.chip')) b.setAttribute('aria-current', String(!!room && b.dataset.room === lv + '|' + room.name));
+      for (const b of document.querySelectorAll('.chip[data-room]')) b.setAttribute('aria-current', String(!!room && b.dataset.room === lv + '|' + room.name));
     }
     for (const g of S.slots.values()) {                     // 标签只在近处显示，远处只留框
       const sp = g.children[g.children.length - 1];
@@ -1016,7 +1062,8 @@ async function init() {
 
     if (S.useAO && renderer.clippingPlanes.length === 0) composer.render();
     else renderer.render(scene, camera);
-  });
+  }
+  renderer.setAnimationLoop(() => tick(Math.min(clock.getDelta(), 0.05)));
 }
 
 init().catch((err) => {

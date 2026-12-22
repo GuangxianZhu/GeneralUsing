@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>暖现代别墅看房</title>
-<meta name="claude:search" content="一栋暖现代风格别墅的 Web 3D 看房演示，用 Three.js 实时渲染。可以用键盘鼠标在三层楼里自由行走，也可以按引导路线逐个房间参观，或切到俯视剖切看户型。右侧面板有楼层小地图、房间跳转、太阳时间滑块和软装预留位开关。">
+<meta name="claude:search" content="一栋暖现代风格别墅的 Web 3D 看房演示，用 Three.js 实时渲染。可以用键盘鼠标在三层楼里自由行走，也可以按引导路线逐个房间参观，或切到俯视剖切看户型。右侧面板有楼层小地图、房间跳转、天气、太阳时间滑块和软装预留位开关。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600&display=swap" rel="stylesheet">
 <style>
@@ -261,6 +261,13 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--wood); }
   </section>
 
   <section>
+    <h2>天气 <small id="weather-name">晴</small></h2>
+    <div id="weathers" class="room-chips" role="group" aria-label="天气"></div>
+    <div class="row" style="margin-top:12px"><label for="toggle-auto-weather">自动变天</label><input type="checkbox" id="toggle-auto-weather"></div>
+    <div class="row"><label for="toggle-sound">雨声、风声和雷声</label><input type="checkbox" id="toggle-sound" checked></div>
+  </section>
+
+  <section>
     <h2>房间</h2>
     <div id="rooms"></div>
   </section>
@@ -284,9 +291,10 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--wood); }
       <li><b>鼠标</b>：转视角（先点一下画面）</li>
       <li><b>Shift</b>：加速　<b>Esc</b>：放开鼠标</li>
       <li><b>触屏</b>：左侧拖动走，右侧拖动看</li>
+      <li><b>T</b>：换下一种天气</li>
       <li>看房模式下 <b>← →</b> 切换站点</li>
       <li><b>Xbox 手柄</b>：左摇杆走，右摇杆看，按住 <b>LT / RT</b> 加速</li>
-      <li>手柄 <b>Y</b>：自由行走 / 引导看房　<b>X</b>：俯视剖切</li>
+      <li>手柄 <b>Y</b>：自由行走 / 引导看房　<b>X</b>：俯视剖切　<b>十字键上</b>：换天气</li>
       <li>看房模式下手柄 <b>A / RB</b> 下一站，<b>LB</b> 上一站，<b>B</b> 自己走</li>
     </ul>
   </section>
