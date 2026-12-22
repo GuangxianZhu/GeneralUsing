@@ -20,6 +20,7 @@ sys.path.insert(0, HERE)
 import villa_plan as vp  # noqa: E402
 import villa_interior  # noqa: E402
 import villa_soft  # noqa: E402
+import villa_estate  # noqa: E402
 import villa_placeholders  # noqa: E402
 import export_web  # noqa: E402
 
@@ -356,7 +357,7 @@ def make_materials():
     M["pool_tile"] = m
 
     m, nt, b, o = _new_mat("草坪")
-    _noise_color(nt, b, (0.035, 0.09, 0.02), (0.08, 0.16, 0.04), 0.8, bump=0.6, bump_scale=300, detail=10)
+    _noise_color(nt, b, (0.045, 0.085, 0.02), (0.09, 0.14, 0.035), 0.8, bump=0.6, bump_scale=300, detail=10)
     b.inputs["Roughness"].default_value = 0.9
     M["lawn"] = m
 
@@ -899,19 +900,23 @@ def build_site(B):
         B.box("Site", "coping", a - 0.05, ry0 + 0.01, 0.45, b_ + 0.05, ry1 - 0.36, 0.51)
     # 围墙（北侧给步道和坡道留口）：加厚 + 模板纹 + 压顶石
     t, h = 0.35, 2.2
-    walls = [(sx0, sy0, sx1, sy0 + t), (sx0, sy0 + t, sx0 + t, sy1 - t), (sx1 - t, sy0 + t, sx1, sy1 - t)]
+    walls = [(sx0, sy0 + t, sx0 + t, sy1 - t), (sx1 - t, sy0 + t, sx1, sy1 - t)]
     walls += [(a, sy1 - t, b, sy1) for a, b in ((sx0, ex0), (ex1, rx0 - 0.25), (rx1 + 0.25, sx1))]
+    # 南侧朝湖：矮墙加玻璃栏板，客厅和泳池能直接望到湖面
+    B.box("Site", "concrete_board", sx0, sy0, -1.6, sx1, sy0 + t, 0.25)
+    B.box("Site", "coping", sx0 - 0.05, sy0 - 0.05, 0.25, sx1 + 0.05, sy0 + t + 0.05, 0.31)
+    n = 20
+    for i in range(n):
+        xa, xb = sx0 + 0.2 + (sx1 - sx0 - 0.4) * i / n, sx0 + 0.2 + (sx1 - sx0 - 0.4) * (i + 1) / n
+        B.box("Glazing", "glass", xa + 0.03, sy0 + t / 2 - 0.008, 0.33, xb - 0.03, sy0 + t / 2 + 0.008, 1.22)
+        B.box("Site", "metal", xa - 0.025, sy0 + t / 2 - 0.025, 0.31, xa + 0.025, sy0 + t / 2 + 0.025, 1.24)
+    B.box("Site", "metal", sx0 + 0.15, sy0 + t / 2 - 0.03, 1.24, sx1 - 0.15, sy0 + t / 2 + 0.03, 1.28)
     for r in walls:
         B.box("Site", "concrete_board", r[0], r[1], -0.25, r[2], r[3], h)
         w = (r[2] - r[0]) > (r[3] - r[1])
         B.box("Site", "coping", r[0] - (0 if w else 0.05), r[1] - (0.05 if w else 0), h,
               r[2] + (0 if w else 0.05), r[3] + (0.05 if w else 0), h + 0.06)
     B.door("Door_gate", [("timber", (ex0, sy1 - 0.20, 0.0, ex1, sy1 - 0.15, 2.0))], (ex0, sy1 - 0.175), level="1F")   # 院门
-    # 街道和场地外的地面
-    B.box("Site", "asphalt", sx0 - 60, sy1, -0.25, sx1 + 60, sy1 + 9, -0.04)
-    for c in cells_minus((sx0 - 60, sy0 - 60, sx1 + 60, sy1 + 60),
-                         [vp.SITE, (sx0 - 60, sy1, sx1 + 60, sy1 + 9)]):
-        B.box("Site", "lawn", c[0], c[1], -0.25, c[2], c[3], -0.05)
 
 
 # ----------------------------------------------------------------------------
@@ -973,6 +978,18 @@ CAMERAS = {
     "21_门口到楼梯": ((4.6, 14.6, 1.6), (7.6, 17.0, 1.0), 15),
     "20_景观走廊": ((5.8, 9.7, 1.6), (5.9, 3.0, 1.3), 15),
     "19_二层楼梯厅": ((4.0, 17.3, 4.9), (8.0, 10.6, 4.1), 15),
+    "22_山庄全景": ((150.0, 210.0, 118.0), (25.0, -110.0, -10.0), 26),
+    "23_湖上望别墅": ((38.0, -168.0, -6.5), (8.0, 0.0, 3.0), 38),
+    "24_会所": ((104.0, -146.0, -6.2), (146.0, -112.0, -5.0), 28),
+    "25_温泉汤屋": ((-81.0, -127.5, -6.6), (-92.0, -110.0, -7.0), 22),
+    "26_茶田": ((-31.0, -52.0, 1.5), (-72.0, -12.0, -2.0), 26),
+    "27_网球场": ((122.0, -38.0, 4.0), (92.0, -10.0, -3.0), 26),
+    "28_观景台": ((58.2, 146.0, 23.8), (38.0, 40.0, -2.0), 20),
+    "29_山庄大门": ((257.0, 86.2, 10.4), (230.0, 79.5, 10.2), 24),
+    "30_湖心亭": ((29.0, -104.0, -8.6), (13.0, -134.0, -8.8), 26),
+    "31_主卧望湖": ((5.4, 3.0, 4.9), (13.0, -60.0, -4.5), 22),
+    "32_果蔬园": ((-147.0, 1.2, 4.9), (-167.0, 18.0, 2.8), 21),
+    "33_篝火营地": ((-31.0, -82.5, -7.2), (-42.0, -98.0, -9.6), 24),
 }
 
 
@@ -981,7 +998,7 @@ def setup_cameras():
     for name, (loc, target, lens) in CAMERAS.items():
         cam = bpy.data.cameras.new(name)
         cam.lens = lens
-        cam.clip_end = 500
+        cam.clip_end = 6000
         obj = bpy.data.objects.new(name, cam)
         obj.location = loc
         obj.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
@@ -1034,6 +1051,7 @@ def main():
     ap.add_argument("--res", default="1920x1080")
     ap.add_argument("--device", default="auto", choices=["auto", "cpu"])
     ap.add_argument("--placeholders", action="store_true", help="摆上软装占位体块（沙发、床、桌椅等）")
+    ap.add_argument("--no-estate", action="store_true", help="不生成山庄外部环境，只要别墅和院子")
     ap.add_argument("--export-soft", default="", help="单独导出软装 GLB")
     ap.add_argument("--export-web", default="", metavar="DIR", help="导出网页用的 villa.glb 和 villa_data.json 到这个目录")
     ap.add_argument("--only", default="", help="只渲染名字里含这个词的机位")
@@ -1060,6 +1078,8 @@ def main():
     if args.placeholders:
         villa_placeholders.build_all(B)
     B.commit(mats)
+    if not args.no_estate:
+        villa_estate.build_all(mats)
 
     setup_light()
     cams = setup_cameras()
