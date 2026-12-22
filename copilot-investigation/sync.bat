@@ -17,6 +17,8 @@ echo [2/2] Installing into %TARGET%\.github
 if not exist "%TARGET%\.github\prompts\" mkdir "%TARGET%\.github\prompts"
 copy /y "dot-github\copilot-instructions.md" "%TARGET%\.github\" >nul
 xcopy /y /q "dot-github\prompts\*" "%TARGET%\.github\prompts\" >nul
+if not exist "%TARGET%\tools\" mkdir "%TARGET%\tools"
+copy /y "tools\doccheck.py" "%TARGET%\tools\" >nul
 if exist "%TARGET%\.github\source-map.md" (
   echo   source-map.md already exists - kept as is.
 ) else (
