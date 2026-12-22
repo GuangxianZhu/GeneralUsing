@@ -839,7 +839,7 @@ def build_all(B):
         if not col:
             col=bpy.data.collections.new('Soft_'+room)
             bpy.context.scene.collection.children.link(col)
-        pos={'S-02':(3.911,6.424),'M-03':(5.60,3.20),'A-01':(1.7,16.658)}
+        pos={'S-02':(3.911,6.424),'M-03':(2.10,3.20),'A-01':(1.8,16.658)}
         p=Piece(a,k,pos.get(aid))
         if k in ('dining_chair','bar_stool','desk_chair'):
             chair(p)

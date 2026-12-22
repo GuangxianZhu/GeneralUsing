@@ -613,14 +613,14 @@ def build_1f(B):
     for c in cells_minus((17.14, 11.49, 20.26, 13.01), [(17.17, 11.52, 20.23, 12.98)]):
         B.box("Lights", "cove", c[0], c[1], zc - 0.035, c[2], c[3], zc - 0.025)
     # 厨房：石材瀑布边中岛（带水槽）、北墙地柜（灶台、石材背板、带灯搁板、薄板烟机）、东墙通顶高柜（嵌入电器）
-    B.box("Builtins", "metal", 16.76, 15.37, z, 20.04, 16.05, z + 0.10)                 # 内缩踢脚
-    B.box("Builtins", "walnut", 16.68, 15.30, z + 0.10, 20.12, 16.12, z + 0.84)
-    for ex0, ex1 in ((16.60, 16.68), (20.12, 20.20)):
-        B.box("Builtins", "stonewall", ex0, 15.10, z, ex1, 16.13, z + 0.90)
-    B.box("Builtins", "stonewall", 16.68, 15.10, z + 0.84, 20.12, 16.13, z + 0.90)
-    B.box("Builtins", "metal", 17.2, 15.5, z + 0.90, 17.9, 15.9, z + 0.906)
-    B.box("Builtins", "metal", 17.53, 15.93, z + 0.90, 17.56, 15.96, z + 1.22)
-    B.box("Builtins", "metal", 17.535, 15.76, z + 1.20, 17.555, 15.93, z + 1.22)
+    B.box("Builtins", "metal", 16.76, 15.13, z, 19.64, 15.81, z + 0.10)                 # 内缩踢脚
+    B.box("Builtins", "walnut", 16.68, 15.06, z + 0.10, 19.72, 15.88, z + 0.84)
+    for ex0, ex1 in ((16.60, 16.68), (19.72, 19.80)):
+        B.box("Builtins", "stonewall", ex0, 14.86, z, ex1, 15.89, z + 0.90)
+    B.box("Builtins", "stonewall", 16.68, 14.86, z + 0.84, 19.72, 15.89, z + 0.90)
+    B.box("Builtins", "metal", 17.2, 15.26, z + 0.90, 17.9, 15.66, z + 0.906)
+    B.box("Builtins", "metal", 17.53, 15.69, z + 0.90, 17.56, 15.72, z + 1.22)
+    B.box("Builtins", "metal", 17.535, 15.52, z + 1.20, 17.555, 15.69, z + 1.22)
     cabinet_run(B, (15.6, 17.12, 21.0, 17.69), z, 0.86, "S", top="stonewall")
     B.box("Builtins", "blackglass", 18.1, 17.2, z + 0.90, 19.0, 17.62, z + 0.906)
     B.box("Builtins", "stonewall", 15.6, 17.688, z + 0.90, 21.0, 17.70, 2.1)             # 背板到高窗窗台
@@ -636,13 +636,23 @@ def build_1f(B):
     B.box("Trim", "metal", 15.49, 14.51, z, 15.51, 18.0 - WALL_T, z + 0.002)
     # 玄关：进门左手北墙全身镜
     B.box("Sanitary", "mirror", 6.80, 17.688, z + 0.3, 7.40, 17.697, z + 2.3)
+    # 玄关：客卫和洗衣房两扇门之间的通顶鞋柜；门厅西墙悬挑矮鞋柜 + 换鞋凳
+    wardrobe(B, (3.55, 15.74, 3.92, 16.43), z, top("玄关"), "E", mat="oak")
+    sc = (3.55, 12.98, 3.90, 14.78)
+    B.box("Builtins", "oak", *sc[:2], z + 0.18, *sc[2:], z + 0.78)
+    _fronts(B, sc, z + 0.18, z + 0.78, "E", "oak", handles=False)
+    B.box("Builtins", "darkstone", 3.55, 12.96, z + 0.78, 3.93, 14.80, z + 0.81)
+    B.box("Lights", "cove", 3.60, 13.05, z + 0.172, 3.66, 14.70, z + 0.18)
+    B.box("Builtins", "walnut", 3.55, 12.06, z + 0.39, 3.95, 12.98, z + 0.45)
+    B.box("Builtins", "walnut", 3.557, 12.06, z, 3.95, 12.10, z + 0.39)
     hx0, hy0, hx1, hy1 = vp.STAIR_HOLE
     B.box("Trim", "metal", 4.9 + PART_T / 2, 9.99, z, 7.0 - WALL_T, 10.01, z + 0.002)       # 石材和木地板的交接条
     B.box("Trim", "metal", 7.49, 10.0 + WALL_T, z, 7.51, hy0, z + 0.002)
     B.box("Trim", "metal", 7.49, hy1, z, 7.51, 18.0 - WALL_T, z + 0.002)
     # 客卫
-    toilet(B, 0.30, 17.0, z, "E")
-    vanity(B, (1.5, 17.2, 2.9, 17.70), z, "N", mirror_top=2.0)             # 上面是横向高窗
+    toilet(B, 0.74, 16.06, z, "N")                                          # 石材隔断挡住门口视线
+    B.box("Partitions", "stonewall", 1.15, 16.06, z, 1.23, 16.65, ceiling_z("1F", "客卫"))
+    vanity(B, (1.6, 17.2, 2.9, 17.70), z, "N", mirror_top=2.0)             # 上面是横向高窗
     # 洗衣房：南墙一排台面 + 两台嵌入式机器 + 通顶高柜
     cabinet_run(B, (1.75, 13.06, 2.85, 13.66), z, 0.86, "N", mat="lacquer")
     B.box("Builtins", "stone", 0.33, 13.04, z + 0.86, 1.75, 13.68, z + 0.90)
@@ -702,11 +712,12 @@ def build_2f(B):
     zt = ceiling_z("2F", "主卧") - 0.02
     for u0, u1, z0 in ((0.31, 3.39, z + 0.02), (4.31, 6.69, z + 0.02), (3.39, 4.31, z + 2.085)):
         B.box("Builtins", "oak", u0, 5.435, z0, u1, 5.45, zt)
-    B.box("Lights", "cove", 4.4, 5.428, z + 1.10, 6.65, 5.436, z + 1.115)
-    B.box("Builtins", "oak", 4.33, 5.03, z + 0.38, 4.58, 5.435, z + 0.52)
-    B.box("Builtins", "walnut", 0.5, 5.0, z + 0.25, 3.0, 5.435, z + 0.66)
-    B.box("Builtins", "darkstone", 0.48, 4.98, z + 0.66, 3.02, 5.435, z + 0.69)
-    B.box("Lights", "cove", 0.6, 5.28, z + 0.242, 2.9, 5.40, z + 0.25)
+    B.box("Lights", "cove", 0.40, 5.428, z + 1.10, 3.34, 5.436, z + 1.115)
+    for u0, u1 in ((0.50, 1.07), (3.11, 3.36)):                                          # 床两侧悬挑床头柜
+        B.box("Builtins", "oak", u0, 5.03, z + 0.38, u1, 5.435, z + 0.52)
+    B.box("Builtins", "walnut", 4.5, 5.0, z + 0.25, 6.6, 5.435, z + 0.66)
+    B.box("Builtins", "darkstone", 4.48, 4.98, z + 0.66, 6.62, 5.435, z + 0.69)
+    B.box("Lights", "cove", 4.6, 5.28, z + 0.242, 6.5, 5.40, z + 0.25)
     # 衣帽间：南北两面 = 开放挂衣区 + 一段封闭通顶柜，挂衣区顶上藏灯；东墙全身镜
     h = top("衣帽间")
     open_wardrobe(B, (1.25, 9.38, 2.9, 9.94), z, h, "S")
@@ -717,18 +728,18 @@ def build_2f(B):
     B.box("Lights", "cove", 0.4, 5.60, z + 1.888, 1.85, 5.64, z + 1.90)
     B.box("Sanitary", "mirror", 2.94, 8.4, z + 0.1, 2.949, 9.2, z + 2.2)
     # 主卫：南端 = 马桶间 + 淋浴间（石材隔墙分开），东墙双人一体台盆，北端整体石材浴缸
-    B.box("Partitions", "stonewall", 5.62, 5.56, z, 5.70, 7.0, ceiling_z("2F", "主卫"))
+    B.box("Partitions", "stonewall", 5.62, 5.56, z, 5.70, 6.75, ceiling_z("2F", "主卫"))
     toilet(B, 5.19, 5.56, z, "N")
-    shower(B, (5.70, 5.56, 6.70, 7.0), z, [(5.70, 7.0, 6.12, 7.0)])
+    shower(B, (5.70, 5.56, 6.70, 6.75), z, [(6.40, 6.75, 6.70, 6.75)])
     niche(B, "E", 6.70, 5.95, 6.6, z + 1.0, z + 1.3)
-    vanity(B, (6.14, 7.25, 6.70, 9.0), z, "E", basins=2)
+    vanity(B, (6.14, 7.55, 6.70, 9.0), z, "E", basins=2)
     tub(B, (4.76, 9.04, 6.70, 9.94), z)
     niche(B, "N", 9.94, 5.2, 6.3, z + 0.95, z + 1.25)
     # 次卧 B：西墙床头墙，北墙两扇门之间通顶衣柜
     headboard_wall(B, "W", 15.55, 10.31, 14.44, z, stands=[(10.45, 11.05), (12.95, 13.55)])
-    wardrobe(B, (18.0, 13.95, 20.18, 14.44), z, top("次卧 B"), "S", mat="oak")
+    wardrobe(B, (17.0, 13.95, 20.18, 14.44), z, top("次卧 B"), "S", mat="oak")
     # 茶室：东北角悬浮木地台 + 三张榻榻米；东南角壁龛（落掛、立柱、洗墙灯）；北墙脚洗墙灯；西墙低位内窗
-    px0 = 16.5                                                                           # 地台西边线（给西门留开启空间）
+    px0 = 16.9                                                                           # 地台西边线，再往西是东连廊
     B.box("Builtins", "metal", px0 + 0.08, 15.68, z, 19.45, 17.70, z + 0.05)
     B.box("Builtins", "oak", px0, 15.60, z + 0.05, 19.45, 17.70, z + 0.21)
     B.box("Lights", "cove", px0 + 0.1, 15.64, z + 0.04, 19.4, 15.67, z + 0.05)
@@ -740,7 +751,11 @@ def build_2f(B):
     for k in range(4):                                                                   # 榻榻米包边
         hx = px0 + 0.05 + k * mw
         B.box("Builtins", "heri", max(px0 + 0.05, hx - 0.025), 15.65, z + 0.25, min(19.45, hx + 0.025), 17.70, z + 0.2515)
-    B.box("Lights", "cove", 16.7, 17.665, z + 0.25, 19.3, 17.69, z + 0.262)
+    for k in range(18):                                                                  # 东连廊和茶室之间的通高木格栅
+        gy = 15.62 + k * 0.12
+        if gy + 0.045 < 17.695:
+            B.box("Builtins", "oak", 16.80, gy, z, 16.86, gy + 0.045, CEILING["2F"])
+    B.box("Lights", "cove", 17.0, 17.665, z + 0.25, 19.3, 17.69, z + 0.262)
     zr = CEILING["2F"]
     B.box("Builtins", "walnut", 18.2, 14.55, z, 19.45, 15.55, z + 0.10)                   # 壁龛地板
     B.box("Builtins", "oak", 18.2, 15.48, z + 0.10, 18.27, 15.55, zr)                     # 立柱
@@ -761,9 +776,9 @@ def build_b1(B):
     z = vp.FLOOR_Z["B1"] + 0.02
     zc = CEILING["B1"]
     # 车库：车位线、挡轮杆、工作台、条形灯
-    for lx in (13.6, 16.3, 19.0, 21.6):
+    for lx in (16.05, 18.72, 21.38):
         B.box("Builtins", "lacquer", lx, 10.6, z, lx + 0.1, 15.9, z + 0.003)
-    for lx in (13.7, 16.4, 19.1):
+    for lx in (16.15, 18.80):
         B.box("Builtins", "concrete", lx + 0.45, 10.9, z, lx + 2.15, 11.05, z + 0.10)
     cabinet_run(B, (9.9, 10.32, 13.2, 10.92), z, 0.86, "N", mat="lacquer", top="walnut")
     B.box("Builtins", "oak", 9.9, 10.31, z + 1.1, 13.2, 10.33, z + 2.2)
@@ -776,16 +791,22 @@ def build_b1(B):
     # 健身房：北墙通长镜面
     B.box("Sanitary", "mirror", 0.5, 17.68, z + 0.1, 5.2, 17.69, z + 2.3)
     # 设备间：两个储水罐 + 配电箱
-    for cy in (11.0, 12.1):
+    for cy in (10.72, 11.65):
         B.cyl("Builtins", "lacquer", 0.95, cy, z, z + 1.7, 0.38)
         B.cyl("Builtins", "metal", 0.95, cy, z + 1.7, z + 2.0, 0.03, n=8)
-    B.box("Builtins", "metal", 1.8, 14.38, z + 1.0, 2.6, 14.44, z + 1.9)
-    # 影音室：东墙屏幕、向西抬高的两级地台、南北墙吸音木格栅、台阶灯带
-    B.box("Builtins", "blackglass", 6.66, 4.3, z + 0.45, 6.69, 8.7, z + 2.65)
-    B.box("Builtins", "screen", 6.64, 4.4, z + 0.55, 6.66, 8.6, z + 2.55)
-    B.box("Builtins", "carpet", 1.9, 3.31, z, 3.5, 9.94, z + 0.15)
+    B.box("Builtins", "metal", 1.8, 12.29, z + 1.0, 2.6, 12.35, z + 1.9)
+    # 地下卫生间：西端淋浴，马桶在石材隔断后，南墙台盆
+    shower(B, (0.31, 12.46, 1.5, 14.44), z, [(1.5, 12.46, 1.5, 13.45)])
+    niche(B, "S", 12.46, 0.6, 1.2, z + 1.0, z + 1.3)
+    toilet(B, 2.06, 12.46, z, "N")
+    B.box("Partitions", "stonewall", 2.62, 12.46, z, 2.70, 13.12, ceiling_z("B1", "地下卫"))
+    vanity(B, (2.9, 12.46, 4.4, 12.98), z, "S")
+    # 影音室：东墙屏幕、后排地台带一级台阶、南北墙吸音木格栅、台阶灯带
+    B.box("Builtins", "blackglass", 6.66, 4.5, z + 0.55, 6.69, 8.5, z + 2.55)
+    B.box("Builtins", "screen", 6.64, 4.6, z + 0.65, 6.66, 8.4, z + 2.45)
+    B.box("Builtins", "carpet", 1.9, 3.31, z, 2.2, 9.94, z + 0.15)
     B.box("Builtins", "carpet", 0.31, 3.31, z, 1.9, 9.94, z + 0.30)
-    B.box("Lights", "glow", 3.5, 3.4, z + 0.12, 3.508, 9.85, z + 0.14)
+    B.box("Lights", "glow", 2.2, 3.4, z + 0.12, 2.208, 9.85, z + 0.14)
     B.box("Lights", "glow", 1.9, 3.4, z + 0.27, 1.908, 9.85, z + 0.29)
     x = 0.4
     while x < 6.5:

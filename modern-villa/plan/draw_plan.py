@@ -118,7 +118,7 @@ def main(out):
     ax.axis("off")
     total = sum(vp.floor_area(l) for l in vp.ROOMS)
     ax.text(0.02, 0.95,
-            f"暖现代别墅 平面方案 v2\n\n"
+            f"暖现代别墅 平面方案 v3\n\n"
             f"总建筑面积  {total:.0f} m²\n"
             f"层高  地下 {vp.FLOOR_HEIGHT['B1']} m / 一层 {vp.FLOOR_HEIGHT['1F']} m / 二层 {vp.FLOOR_HEIGHT['2F']} m\n"
             f"客厅  8 × 8 m，通高 6.5 m\n\n"

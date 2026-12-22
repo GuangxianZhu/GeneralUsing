@@ -334,6 +334,7 @@ function teleportRoom(r) {
   const h = S.data.stair_hole;                      // 别落在楼梯洞里
   if (r.level !== 'B1' && bx > h[0] - 0.4 && bx < h[2] + 0.4 && by > h[1] - 0.4 && by < h[3] + 0.4) bx = h[0] - 1.2;
   if (r.name === '客卧') { bx = 4.8; by = 2.6; }
+  if (r.name === '影音室') { bx = 5; by = 7.5; }
   teleport(bx, by, r.level);
 }
 
@@ -937,7 +938,7 @@ async function init() {
 
   // 地下没有天光，补几盏灯
   for (const [x, y, z, power, dist] of [[13, 14, -0.7, 26, 11], [17.6, 14, -0.7, 26, 11], [20.6, 14, -0.7, 22, 11],
-    [8.5, 13, -0.7, 9, 7], [3.7, 16.2, -0.7, 14, 8], [1.8, 12.2, -0.7, 6, 6], [3.5, 6.5, -0.8, 7, 8]]) {
+    [8.5, 13, -0.7, 9, 7], [3.7, 16.2, -0.7, 14, 8], [2.8, 11.2, -0.7, 6, 6], [3.5, 6.5, -0.8, 7, 8]]) {
     const l = new THREE.PointLight(0xffe2bd, power, dist, 1.6);
     l.position.copy(B2T(x, y, z));
     scene.add(l);
