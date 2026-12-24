@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#fff}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style>
+</head>
+<body>
+<script>__DECODE__</script>
+<script>
+// 多页课程合成一个文件：所有页面一起压缩，点到哪页就放进 iframe 里显示
+(function () {
+  var names = __NAMES__, sizes = __SIZES__, all = __bytes__(0), pages = {}, o = 0, cur;
+  names.forEach(function (n, i) { pages[n] = all.subarray(o, o += sizes[i]); });
+  function show(name, hash) {
+    if (!pages[name]) name = names[0];
+    cur = name;
+    var old = document.querySelector('iframe'), f = document.createElement('iframe');
+    f.allow = 'fullscreen; autoplay';
+    f.onload = function () { try { document.title = f.contentDocument.title; if (hash) f.contentWindow.__jump__(hash); f.contentWindow.focus(); } catch (e) {} };
+    f.srcdoc = new TextDecoder().decode(pages[name]);
+    if (old) old.replaceWith(f); else document.body.appendChild(f);
+  }
+  function read() { var s = decodeURIComponent(location.hash.slice(1)).split('#'); return [s[0] || names[0], s[1]]; }
+  // 页面里点了相对链接；返回 true 表示已处理
+  window.__go__ = function (href) {
+    var h = href.split('#'), p = h[0].split('?')[0], parts = cur.split('/').slice(0, -1);
+    p.split('/').forEach(function (x) { if (x === '..') parts.pop(); else if (x && x !== '.') parts.push(x); });
+    var name = parts.join('/'); if (!name || /\/$/.test(p)) name = names[0];
+    if (!pages[name]) return false;
+    try { location.hash = name + (h[1] ? '#' + h[1] : ''); } catch (e) { show(name, h[1]); }
+    if (cur !== name) show(name, h[1]);
+    return true;
+  };
+  addEventListener('hashchange', function () { var r = read(); if (r[0] !== cur) show(r[0], r[1]); });
+  var r = read(); show(r[0], r[1]);
+})();
+</script>
+</body>
+</html>

@@ -10,6 +10,7 @@
 
 | 打开 | 是什么 |
 |---|---|
+| [📦 离线网页合集](https://guangxianzhu.github.io/GeneralUsing/offline-html/) | 几十个机器原理互动网页，一个项目一个文件，压小了方便手机下载，断网能看 |
 | [🏡 别墅网页看房](https://guangxianzhu.github.io/GeneralUsing/modern-villa/web/dist/villa.html) | 在湖畔别墅里自由走动，能换天气、掀屋顶看剖面，支持手柄。约 19 MB，第一次打开要等一会儿 |
 | [🏰 上海迪士尼 3D 地图](https://guangxianzhu.github.io/GeneralUsing/shanghai-disney-map/) | 排游玩路线、找最近的洗手间和餐厅、看演出时间，手机上能定位，打开过一次后断网也能用 |
 | [🧟 尸潮防线](https://guangxianzhu.github.io/GeneralUsing/zombie-defense/) | 竖屏小游戏，攻城加守城，可以挂机。手机添加到主屏幕后离线也能玩 |
@@ -28,6 +29,7 @@
 | 离线翻看、搜索导出的 Claude 对话 | [claude-export-viewer](claude-export-viewer/) | 浏览器，转 Markdown 要 Python 3 |
 | 让本地 Qwen 按技能库干活，并给它打分 | [QwenSkills](QwenSkills/) | Ollama，Python 3.10+ |
 | 用脚本生成一栋别墅，出渲染图和网页 | [modern-villa](modern-villa/) | Blender 5.x，重新打包网页要 Node 18+ |
+| 把网页教程下载到手机离线看 | [offline-html](offline-html/) | 浏览器，重新打包要 Python 3.9+ |
 | 规划上海迪士尼一日路线 | [shanghai-disney-map](shanghai-disney-map/) | 浏览器，重新打包要 Node 18+ |
 | 玩或者改一个网页塔防游戏 | [zombie-defense](zombie-defense/) | 浏览器，跑平衡测试要 Node |
 

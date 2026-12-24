@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>离线网页</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f5f7;--card:#fff;--fg:#1b1f24;--sub:#667080;--line:#e2e5ea;--ac:#0b63ce}
+@media(prefers-color-scheme:dark){:root{--bg:#14171b;--card:#1e2329;--fg:#e8ebef;--sub:#98a2b0;--line:#2d343d;--ac:#6fb0ff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:680px;padding:20px 14px 60px;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,"PingFang SC","Noto Sans SC",sans-serif}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:15px;color:var(--sub);margin:26px 4px 8px;font-weight:600}
+p{margin:0 0 12px;color:var(--sub);font-size:14px}
+.top{display:grid;gap:10px;margin:14px 0}
+.big{display:block;width:100%;padding:14px;border:1px solid var(--ac);border-radius:12px;background:var(--ac);color:var(--bg);font-family:inherit;font-size:16px;font-weight:600;line-height:1.3;text-align:center;text-decoration:none;cursor:pointer}
+.big.s{background:none;color:var(--ac)}.big[disabled]{opacity:.7}
+.r{display:flex;background:var(--card);border-bottom:1px solid var(--line)}
+h2+.r{border-radius:12px 12px 0 0}.r:has(+h2),.r:last-child{border-radius:0 0 12px 12px;border-bottom:0}
+.t{flex:1;min-width:0;display:flex;gap:12px;align-items:center;padding:11px 14px;color:inherit;text-decoration:none}
+.t b{width:24px;color:var(--sub);font-weight:600;font-variant-numeric:tabular-nums}.t small{display:block;color:var(--sub);font-size:12px}
+.d{display:flex;align-items:center;padding:0 16px;color:var(--ac);text-decoration:none;border-left:1px solid var(--line)}
+</style>
+</head>
+<body>
+<h1>离线网页</h1>
+<p>__COUNT__ 个项目，每个都是一个独立文件，断网能用。点名字直接打开，点「下载」存成文件。</p>
+<div class="top">
+<a class="big" href="__ZIP__" download="__ZIP__">下载全部（zip，__ZIPMB__ MB）</a>
+<button class="big s" id="save">存进这个浏览器，断网再打开</button>
+</div>
+__ROWS__
+<script>
+const FILES = __FILES__, btn = document.getElementById('save');
+if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) btn.remove();
+else {
+  navigator.serviceWorker.register('sw.js').catch(() => btn.remove());
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) await new Promise(r => { navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }); setTimeout(r, 3000); });
+      for (let i = 0; i < FILES.length; i++) {
+        btn.textContent = `正在存 ${i + 1} / ${FILES.length}`;
+        const r = await fetch(FILES[i]); if (!r.ok) throw r.status; await r.arrayBuffer();
+      }
+      btn.textContent = '存好了，断网也能从这一页打开';
+    } catch (e) { btn.disabled = false; btn.textContent = '中断了，点一下继续'; }
+  };
+}
+</script>
+</body>
+</html>

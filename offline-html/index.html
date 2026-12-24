@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>离线网页</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f5f7;--card:#fff;--fg:#1b1f24;--sub:#667080;--line:#e2e5ea;--ac:#0b63ce}
+@media(prefers-color-scheme:dark){:root{--bg:#14171b;--card:#1e2329;--fg:#e8ebef;--sub:#98a2b0;--line:#2d343d;--ac:#6fb0ff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:680px;padding:20px 14px 60px;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,"PingFang SC","Noto Sans SC",sans-serif}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:15px;color:var(--sub);margin:26px 4px 8px;font-weight:600}
+p{margin:0 0 12px;color:var(--sub);font-size:14px}
+.top{display:grid;gap:10px;margin:14px 0}
+.big{display:block;width:100%;padding:14px;border:1px solid var(--ac);border-radius:12px;background:var(--ac);color:var(--bg);font-family:inherit;font-size:16px;font-weight:600;line-height:1.3;text-align:center;text-decoration:none;cursor:pointer}
+.big.s{background:none;color:var(--ac)}.big[disabled]{opacity:.7}
+.r{display:flex;background:var(--card);border-bottom:1px solid var(--line)}
+h2+.r{border-radius:12px 12px 0 0}.r:has(+h2),.r:last-child{border-radius:0 0 12px 12px;border-bottom:0}
+.t{flex:1;min-width:0;display:flex;gap:12px;align-items:center;padding:11px 14px;color:inherit;text-decoration:none}
+.t b{width:24px;color:var(--sub);font-weight:600;font-variant-numeric:tabular-nums}.t small{display:block;color:var(--sub);font-size:12px}
+.d{display:flex;align-items:center;padding:0 16px;color:var(--ac);text-decoration:none;border-left:1px solid var(--line)}
+</style>
+</head>
+<body>
+<h1>离线网页</h1>
+<p>41 个项目，每个都是一个独立文件，断网能用。点名字直接打开，点「下载」存成文件。</p>
+<div class="top">
+<a class="big" href="全部离线网页.zip" download="全部离线网页.zip">下载全部（zip，37 MB）</a>
+<button class="big s" id="save">存进这个浏览器，断网再打开</button>
+</div>
+<h2>半导体设备</h2>
+<div class="r"><a class="t" href="01-单片式旋转清洗.html"><b>01</b><span>单片式旋转清洗<small>0.5 MB，2 页合一</small></span></a><a class="d" href="01-单片式旋转清洗.html" download="01-单片式旋转清洗.html">下载</a></div>
+<div class="r"><a class="t" href="02-热磷酸槽补水控温.html"><b>02</b><span>热磷酸槽补水控温<small>0.1 MB，2 页合一</small></span></a><a class="d" href="02-热磷酸槽补水控温.html" download="02-热磷酸槽补水控温.html">下载</a></div>
+<div class="r"><a class="t" href="03-双槽控制设计入门.html"><b>03</b><span>双槽控制设计入门<small>0.1 MB</small></span></a><a class="d" href="03-双槽控制设计入门.html" download="03-双槽控制设计入门.html">下载</a></div>
+<div class="r"><a class="t" href="04-干法刻蚀机.html"><b>04</b><span>干法刻蚀机<small>1.4 MB</small></span></a><a class="d" href="04-干法刻蚀机.html" download="04-干法刻蚀机.html">下载</a></div>
+<div class="r"><a class="t" href="05-半导体湿法设备的泵.html"><b>05</b><span>半导体湿法设备的泵<small>1.3 MB</small></span></a><a class="d" href="05-半导体湿法设备的泵.html" download="05-半导体湿法设备的泵.html">下载</a></div>
+<div class="r"><a class="t" href="06-湿法设备流量计.html"><b>06</b><span>湿法设备流量计<small>1.0 MB</small></span></a><a class="d" href="06-湿法设备流量计.html" download="06-湿法设备流量计.html">下载</a></div>
+<div class="r"><a class="t" href="07-超声波流量计参数实验室.html"><b>07</b><span>超声波流量计参数实验室<small>0.8 MB</small></span></a><a class="d" href="07-超声波流量计参数实验室.html" download="07-超声波流量计参数实验室.html">下载</a></div>
+<div class="r"><a class="t" href="08-湿法浓度计原理.html"><b>08</b><span>湿法浓度计原理<small>1.4 MB</small></span></a><a class="d" href="08-湿法浓度计原理.html" download="08-湿法浓度计原理.html">下载</a></div>
+<div class="r"><a class="t" href="09-湿法温调器原理.html"><b>09</b><span>湿法温调器原理<small>1.7 MB</small></span></a><a class="d" href="09-湿法温调器原理.html" download="09-湿法温调器原理.html">下载</a></div>
+<div class="r"><a class="t" href="10-液体调压阀.html"><b>10</b><span>液体调压阀<small>1.1 MB</small></span></a><a class="d" href="10-液体调压阀.html" download="10-液体调压阀.html">下载</a></div>
+<div class="r"><a class="t" href="11-气体调压阀.html"><b>11</b><span>气体调压阀<small>1.1 MB，9 页合一</small></span></a><a class="d" href="11-气体调压阀.html" download="11-气体调压阀.html">下载</a></div>
+<div class="r"><a class="t" href="12-无尘室空气过滤.html"><b>12</b><span>无尘室空气过滤<small>0.8 MB</small></span></a><a class="d" href="12-无尘室空气过滤.html" download="12-无尘室空气过滤.html">下载</a></div>
+<h2>汽车和动力</h2>
+<div class="r"><a class="t" href="13-汽车模拟器.html"><b>13</b><span>汽车模拟器<small>3.5 MB</small></span></a><a class="d" href="13-汽车模拟器.html" download="13-汽车模拟器.html">下载</a></div>
+<div class="r"><a class="t" href="14-飞度混动原理.html"><b>14</b><span>飞度混动原理<small>3.5 MB</small></span></a><a class="d" href="14-飞度混动原理.html" download="14-飞度混动原理.html">下载</a></div>
+<div class="r"><a class="t" href="15-飞度动力总成拆解.html"><b>15</b><span>飞度动力总成拆解<small>2.6 MB</small></span></a><a class="d" href="15-飞度动力总成拆解.html" download="15-飞度动力总成拆解.html">下载</a></div>
+<div class="r"><a class="t" href="16-软件定义汽车.html"><b>16</b><span>软件定义汽车<small>3.2 MB</small></span></a><a class="d" href="16-软件定义汽车.html" download="16-软件定义汽车.html">下载</a></div>
+<div class="r"><a class="t" href="17-双叉臂前悬架.html"><b>17</b><span>双叉臂前悬架<small>6.0 MB</small></span></a><a class="d" href="17-双叉臂前悬架.html" download="17-双叉臂前悬架.html">下载</a></div>
+<div class="r"><a class="t" href="18-踏板摩托车动力系统.html"><b>18</b><span>踏板摩托车动力系统<small>1.8 MB</small></span></a><a class="d" href="18-踏板摩托车动力系统.html" download="18-踏板摩托车动力系统.html">下载</a></div>
+<div class="r"><a class="t" href="19-电动车电机调速.html"><b>19</b><span>电动车电机调速<small>1.1 MB</small></span></a><a class="d" href="19-电动车电机调速.html" download="19-电动车电机调速.html">下载</a></div>
+<div class="r"><a class="t" href="20-电流怎么转动磁场.html"><b>20</b><span>电流怎么转动磁场<small>0.2 MB</small></span></a><a class="d" href="20-电流怎么转动磁场.html" download="20-电流怎么转动磁场.html">下载</a></div>
+<h2>机械、工厂、建筑</h2>
+<div class="r"><a class="t" href="21-陀飞轮机械表.html"><b>21</b><span>陀飞轮机械表<small>2.4 MB</small></span></a><a class="d" href="21-陀飞轮机械表.html" download="21-陀飞轮机械表.html">下载</a></div>
+<div class="r"><a class="t" href="22-圆甲变形机器人.html"><b>22</b><span>圆甲变形机器人<small>1.6 MB</small></span></a><a class="d" href="22-圆甲变形机器人.html" download="22-圆甲变形机器人.html">下载</a></div>
+<div class="r"><a class="t" href="23-车钻铣三合一机床.html"><b>23</b><span>车钻铣三合一机床<small>1.0 MB</small></span></a><a class="d" href="23-车钻铣三合一机床.html" download="23-车钻铣三合一机床.html">下载</a></div>
+<div class="r"><a class="t" href="24-行星锥盘无级变速器.html"><b>24</b><span>行星锥盘无级变速器<small>1.0 MB</small></span></a><a class="d" href="24-行星锥盘无级变速器.html" download="24-行星锥盘无级变速器.html">下载</a></div>
+<div class="r"><a class="t" href="25-立体车库原理.html"><b>25</b><span>立体车库原理<small>0.6 MB</small></span></a><a class="d" href="25-立体车库原理.html" download="25-立体车库原理.html">下载</a></div>
+<div class="r"><a class="t" href="26-数字工厂.html"><b>26</b><span>数字工厂<small>0.7 MB</small></span></a><a class="d" href="26-数字工厂.html" download="26-数字工厂.html">下载</a></div>
+<div class="r"><a class="t" href="27-现代建筑工地.html"><b>27</b><span>现代建筑工地<small>1.0 MB</small></span></a><a class="d" href="27-现代建筑工地.html" download="27-现代建筑工地.html">下载</a></div>
+<div class="r"><a class="t" href="28-无转盘微波炉.html"><b>28</b><span>无转盘微波炉<small>2.9 MB</small></span></a><a class="d" href="28-无转盘微波炉.html" download="28-无转盘微波炉.html">下载</a></div>
+<div class="r"><a class="t" href="29-MechLab.html"><b>29</b><span>MechLab<small>0.8 MB</small></span></a><a class="d" href="29-MechLab.html" download="29-MechLab.html">下载</a></div>
+<h2>芯片、代码、基础课</h2>
+<div class="r"><a class="t" href="30-HBM芯片制造.html"><b>30</b><span>HBM芯片制造<small>2.2 MB</small></span></a><a class="d" href="30-HBM芯片制造.html" download="30-HBM芯片制造.html">下载</a></div>
+<div class="r"><a class="t" href="31-H200显卡拆解.html"><b>31</b><span>H200显卡拆解<small>1.0 MB</small></span></a><a class="d" href="31-H200显卡拆解.html" download="31-H200显卡拆解.html">下载</a></div>
+<div class="r"><a class="t" href="32-4位CPU互动教学.html"><b>32</b><span>4位CPU互动教学<small>0.1 MB</small></span></a><a class="d" href="32-4位CPU互动教学.html" download="32-4位CPU互动教学.html">下载</a></div>
+<div class="r"><a class="t" href="33-GPIO引脚实验台.html"><b>33</b><span>GPIO引脚实验台<small>0.7 MB</small></span></a><a class="d" href="33-GPIO引脚实验台.html" download="33-GPIO引脚实验台.html">下载</a></div>
+<div class="r"><a class="t" href="34-一条指令到手指.html"><b>34</b><span>一条指令到手指<small>1.0 MB</small></span></a><a class="d" href="34-一条指令到手指.html" download="34-一条指令到手指.html">下载</a></div>
+<div class="r"><a class="t" href="35-按D到闪现.html"><b>35</b><span>按D到闪现<small>0.1 MB</small></span></a><a class="d" href="35-按D到闪现.html" download="35-按D到闪现.html">下载</a></div>
+<div class="r"><a class="t" href="36-电梯调度算法.html"><b>36</b><span>电梯调度算法<small>0.1 MB</small></span></a><a class="d" href="36-电梯调度算法.html" download="36-电梯调度算法.html">下载</a></div>
+<div class="r"><a class="t" href="37-机器听谁的.html"><b>37</b><span>机器听谁的<small>2.2 MB，15 页合一</small></span></a><a class="d" href="37-机器听谁的.html" download="37-机器听谁的.html">下载</a></div>
+<div class="r"><a class="t" href="38-力学课.html"><b>38</b><span>力学课<small>0.2 MB，45 页合一</small></span></a><a class="d" href="38-力学课.html" download="38-力学课.html">下载</a></div>
+<h2>本仓库</h2>
+<div class="r"><a class="t" href="A-上海迪士尼3D地图.html"><b>A</b><span>上海迪士尼3D地图<small>1.0 MB</small></span></a><a class="d" href="A-上海迪士尼3D地图.html" download="A-上海迪士尼3D地图.html">下载</a></div>
+<div class="r"><a class="t" href="B-从图纸到17张表.html"><b>B</b><span>从图纸到17张表<small>0.6 MB</small></span></a><a class="d" href="B-从图纸到17张表.html" download="B-从图纸到17张表.html">下载</a></div>
+<div class="r"><a class="t" href="C-别墅网页看房.html"><b>C</b><span>别墅网页看房<small>10.3 MB</small></span></a><a class="d" href="C-别墅网页看房.html" download="C-别墅网页看房.html">下载</a></div>
+<script>
+const FILES = ["01-单片式旋转清洗.html", "02-热磷酸槽补水控温.html", "03-双槽控制设计入门.html", "04-干法刻蚀机.html", "05-半导体湿法设备的泵.html", "06-湿法设备流量计.html", "07-超声波流量计参数实验室.html", "08-湿法浓度计原理.html", "09-湿法温调器原理.html", "10-液体调压阀.html", "11-气体调压阀.html", "12-无尘室空气过滤.html", "13-汽车模拟器.html", "14-飞度混动原理.html", "15-飞度动力总成拆解.html", "16-软件定义汽车.html", "17-双叉臂前悬架.html", "18-踏板摩托车动力系统.html", "19-电动车电机调速.html", "20-电流怎么转动磁场.html", "21-陀飞轮机械表.html", "22-圆甲变形机器人.html", "23-车钻铣三合一机床.html", "24-行星锥盘无级变速器.html", "25-立体车库原理.html", "26-数字工厂.html", "27-现代建筑工地.html", "28-无转盘微波炉.html", "29-MechLab.html", "30-HBM芯片制造.html", "31-H200显卡拆解.html", "32-4位CPU互动教学.html", "33-GPIO引脚实验台.html", "34-一条指令到手指.html", "35-按D到闪现.html", "36-电梯调度算法.html", "37-机器听谁的.html", "38-力学课.html", "A-上海迪士尼3D地图.html", "B-从图纸到17张表.html", "C-别墅网页看房.html"], btn = document.getElementById('save');
+if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) btn.remove();
+else {
+  navigator.serviceWorker.register('sw.js').catch(() => btn.remove());
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) await new Promise(r => { navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }); setTimeout(r, 3000); });
+      for (let i = 0; i < FILES.length; i++) {
+        btn.textContent = `正在存 ${i + 1} / ${FILES.length}`;
+        const r = await fetch(FILES[i]); if (!r.ok) throw r.status; await r.arrayBuffer();
+      }
+      btn.textContent = '存好了，断网也能从这一页打开';
+    } catch (e) { btn.disabled = false; btn.textContent = '中断了，点一下继续'; }
+  };
+}
+</script>
+</body>
+</html>

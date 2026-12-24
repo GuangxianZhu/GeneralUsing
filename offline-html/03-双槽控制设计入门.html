@@ -1,0 +1,485 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>从图纸到控制设计 · 双槽实验台入门</title>
+<style>
+:root{--ink:#182e39;--sub:#506574;--muted:#617685;--line:#d9e2e5;--teal:#006c60;--sea:#e1f3ee;--soft:#f4f7f8;--gold:#885019;--sand:#fff5e4;--red:#a33e32;--blue:#185daf;--nav:264px;--bar:66px}
+*{box-sizing:border-box}html{scroll-padding:88px 0 0}body{margin:0;color:var(--ink);background:white;font:16px/1.8 "Microsoft YaHei UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(27px,2.4vw,38px);line-height:1.35;letter-spacing:-.9px;margin:9px 0 13px}h2{font-size:22px;line-height:1.45;margin:40px 0 15px;letter-spacing:-.4px}h3{font-size:17px;line-height:1.6}p+p{margin-top:9px}small,.small{font-size:13px;line-height:1.6;color:var(--sub)}strong,b{font-weight:700}a{color:var(--teal)}button,input,select,textarea{font:inherit;color:inherit}button,summary{cursor:pointer}button{background:none;border:0;padding:0;line-height:1.5}button:disabled{cursor:default;opacity:.48}button:focus-visible,summary:focus-visible,[tabindex]:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #42b4a3;outline-offset:3px}button:active:not(:disabled){transform:translateY(1px)}.ic{width:18px;height:18px;flex:none;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.flex,.tools,.row,.bt,.choice,.chip,.mark,.navbtn,.brand,.eyebrow,.prev,.next{display:flex;align-items:center;gap:9px}.row{justify-content:space-between;flex-wrap:wrap}.tools{flex-wrap:wrap}.bt,.prev,.next{border:1px solid #cad7da;background:white;border-radius:8px;padding:9px 14px;font-size:14px;font-weight:600;justify-content:center}.bt:hover,.prev:hover,.chip:hover,summary:hover{color:var(--teal);background:var(--soft)}.primary,.next,.primary:hover,.next:hover{background:var(--teal);color:white;border-color:var(--teal)}.primary:hover,.next:hover{background:#045448}.link{color:var(--teal);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:5px}.link:hover{text-decoration:underline}
+#bar{position:sticky;top:0;height:var(--bar);display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 23px;background:#fff;border-bottom:1px solid var(--line);z-index:10;gap:12px}.brand{font-size:18px;font-weight:700;letter-spacing:-.4px}.logo{display:grid;place-items:center;width:35px;height:35px;background:var(--teal);color:white;border-radius:10px}.logo svg{width:27px;height:27px}.tagline{margin-left:15px;padding-left:20px;border-left:1px solid var(--line);font-size:14px;color:var(--sub);font-weight:400;letter-spacing:0}.barlink{border-color:transparent;background:transparent;padding:9px 11px}.close.mobile{display:none}
+#rail{position:fixed;top:var(--bar);left:0;bottom:0;width:var(--nav);background:#f7f9fa;border-right:1px solid var(--line);padding:23px 16px;overflow:auto;z-index:9;scrollbar-width:thin}.pg{margin:0 9px 20px;font-size:14px;font-weight:600}.track{border-radius:20px;background:#dfe7e9;height:6px;margin:10px 0 0}.track div{height:100%;border-radius:20px;background:var(--teal);transition:width .15s}.group{font-size:12px;letter-spacing:1px;font-weight:700;color:var(--muted);margin:20px 0 6px 11px}.navbtn{width:100%;text-align:left;border-radius:8px;gap:11px;font-size:14.5px;margin:2px 0;padding:9px 11px;color:#344f60;min-height:40px}.navbtn:hover{background:#e8eff1}.navbtn.active{background:#dcefe9;color:#005c52;font-weight:bold}.num{font:600 13px/1.4 Consolas,monospace;color:var(--muted);min-width:20px;display:inline-grid;place-items:center}.active .num,.passed .num{color:var(--teal)}.navbtn .ic{margin-left:auto;width:15px}.navbtn .num .ic{margin:0;width:17px}.save{font-size:12px;color:var(--muted);margin:20px 9px 2px;border-top:1px solid var(--line);padding-top:15px;line-height:1.7}
+main{margin-left:var(--nav);padding:36px clamp(24px,5.4vw,102px) 64px}article{max-width:1090px;margin:auto}#heading:focus{outline:0}.eyebrow{font-size:13px;color:var(--teal);font-weight:700;letter-spacing:.7px}.eyebrow i{height:3px;width:3px;border-radius:50%;background:#809c9a}.intro{font-size:17px;color:var(--sub);line-height:1.8;max-width:980px;text-wrap:pretty}.panel,.lessonbox,.quiz,.work{border-radius:14px;border:1px solid var(--line);overflow:hidden;background:white;margin:24px 0}.panel{box-shadow:0 3px 9px #223a4806}.panhead{padding:16px 21px;border-bottom:1px solid var(--line);gap:12px}.panhead h3{display:flex;gap:9px;align-items:center}.panhead .ic{color:var(--teal)}.pad{padding:21px 24px}.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{font-size:14px;border-radius:7px;padding:7px 13px;font-weight:600;color:var(--sub);border:1px solid transparent}.chip.on{color:var(--teal);background:var(--sea);border-color:#bcdfd6}.chip.solid{background:#fff;border-color:var(--line)}.chip.solid.on{border-color:var(--teal);background:var(--sea)}.scroller{overflow:auto;max-width:100%;scrollbar-width:thin}.diagram{background:radial-gradient(#dfe7ea .8px,transparent 1px) 0 0/18px 18px,#fbfdfd}.diagram svg{display:block;width:100%;min-width:700px;max-height:410px}.diagram .node{cursor:pointer}.node:hover .touch,.node:focus .touch,.node.sel .touch{fill:#ffe9b1;stroke:#be7b22;stroke-width:1.7}.diagline{stroke-dasharray:9 13;animation:flow 1.8s linear infinite}@keyframes flow{to{stroke-dashoffset:-44}}@media(prefers-reduced-motion:reduce){.diagline{animation:none}*{transition:none!important}}.readout{background:#f0f7f5;padding:15px 21px;display:flex;align-items:flex-start;gap:16px;line-height:1.75;font-size:15px;border-top:1px solid #deebe6}.readout strong{color:var(--teal);min-width:max-content}.note{background:#f3f7fa;border-left:3px solid #6b879c;border-radius:0 7px 7px 0;padding:13px 17px;font-size:15px;margin:15px 0;line-height:1.8}.note.warn,.bad{background:var(--sand);color:#804815;border-color:#db9a42}.note.good,.good{color:#095f54;background:#eaf6f1;border-color:#389983}.pill{display:inline-block;border-radius:5px;padding:2px 8px;background:#e7eef2;color:#445c6e;font-size:12.5px;font-weight:600;vertical-align:1px;line-height:1.65}.pill.gold{color:var(--gold);background:#fff0d1}.pill.green{color:var(--teal);background:#e0f5ea}.pill.blue{color:#235c9c;background:#e7f1ff}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.65;text-align:left}td,th{padding:12px 15px;border-bottom:1px solid var(--line);vertical-align:top;min-width:102px;overflow-wrap:anywhere}th{font-weight:bold;color:#435c69;background:var(--soft);font-size:14px}tr:last-child td{border:0}td:first-child{font-weight:600;color:#234358;min-width:118px}.tbl{border:1px solid var(--line);border-radius:10px;margin:12px 0}.tbl tr:hover td{background:#f9fbfc}.step{display:flex;align-items:flex-start;gap:15px;padding:13px 0}.step+.step{border-top:1px solid #e6ecef}.stepnum{border-radius:50%;width:28px;flex:none;background:#e6f3ef;color:var(--teal);text-align:center;font-size:14px;font-weight:bold;line-height:28px;margin-top:2px}.step p{margin:4px 0 0;color:#3c5361}.step b{font-size:17px}.work,.quiz{padding:22px 24px}.work{border-color:#c5dbd9;background:#f7fbfa}.work h2,.quiz h2,dialog h2{margin:0;font-size:19px}.line{display:block;margin-top:14px;font-size:14px;font-weight:600}.line span{display:block;margin-bottom:5px}textarea,input[type=text],input[type=search],select{width:100%;border-radius:7px;padding:9px 11px;border:1px solid #c6d4da;line-height:1.7;background:white;font-size:15px;font-weight:400}textarea{resize:vertical;display:block;min-height:68px;overflow:auto}textarea::placeholder,input::placeholder{color:#788b95}.line+details{margin-top:14px}details{margin:12px 0}summary{color:var(--teal);font-weight:600;font-size:15px}details>div{margin-top:8px}details p{font-size:15px;line-height:1.75}#quiz h3{margin:15px 0 11px}.choice{width:100%;text-align:left;margin:8px 0;border:1px solid var(--line);padding:10px 12px;gap:11px;border-radius:9px;font-size:15px}.choice:hover{border-color:#80ada4}.choice span{font:600 13px/1.3 Consolas,monospace;border:1px solid #c9d5d7;border-radius:6px;min-width:26px;text-align:center;padding:4px}.choice.good{border-color:#4a9a85}.choice.bad{border-color:#e7bd7e}.quiz .note,.panel .note:last-child{margin-bottom:0}.source{font-size:13px;color:var(--muted);margin:14px 0 24px}.foot{padding-top:20px;border-top:1px solid var(--line)}.foot button{padding:12px 16px}.muted{color:var(--sub)}.space{margin-top:16px}
+.labinfo{font-size:15px;color:var(--sub);margin-bottom:15px}.grid2{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:18px}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.tile{border-radius:9px;padding:13px;background:var(--soft);font-size:14px;line-height:1.7}.tile b{display:block;font-size:18px;font-weight:700;line-height:1.45;margin-top:5px}.tile.lit{background:var(--sea);color:var(--teal)}.tile.wait{background:var(--sand);color:var(--gold)}.big{font-size:22px;font-weight:700}.labbtn{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}.log{list-style:none;margin:14px 0 0;padding:8px 15px;background:#f6f9fa;border-radius:9px;max-height:210px;overflow:auto;font-size:14.5px}.log li{padding:6px 0}.log li+li{border-top:1px solid var(--line)}.log b{font:600 13px Consolas,monospace;color:var(--teal);margin-right:10px}.check{display:flex;gap:10px;align-items:flex-start;padding:9px 0;cursor:pointer;font-size:15px}.check input{accent-color:var(--teal);width:18px;height:18px;flex:none;margin:5px 0 0}.check+.check{border-top:1px solid #e2e9eb}.code{font:600 15px Consolas,monospace;color:var(--teal)}.tank{border:2px solid #456478;border-radius:8px;overflow:hidden;position:relative}.switch{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;width:100%;text-align:left;font-size:15px;border-bottom:1px dashed #b0c6d1}.switch:last-child{border:0}.switch.on{background:#dbf1fb;color:#13578e}.switch b{background:#eee;border-radius:6px;min-width:55px;text-align:center;padding:4px 6px;font-size:14px}.switch.on b{background:#185daf;color:white}.switch:hover span{text-decoration:underline}.trace{display:flex;gap:7px;align-items:center;flex-wrap:wrap;font-size:14px;margin-bottom:15px}.trace b{font-size:14px;background:#edf2f4;border-radius:7px;padding:6px 10px}.trace .here{background:var(--teal);color:white}.trace .done{background:var(--sea);color:#20685c}
+dialog{width:min(820px,96vw);max-width:none;max-height:91vh;padding:0;border:1px solid var(--line);border-radius:15px;color:var(--ink);box-shadow:0 15px 80px #18364033;overscroll-behavior:contain}dialog::backdrop{background:#1229367a}dialog.wide{width:min(1450px,97vw)}#modalhead{position:sticky;top:0;z-index:3;background:white;padding:13px 22px;border-bottom:1px solid var(--line)}#modalbody{padding:20px 23px 26px}#modalbody .tbl{max-height:53vh}#modalbody th{position:sticky;top:0}#viewer{max-height:65vh;background:#f1f4f6;margin-top:14px;border:1px solid var(--line);overscroll-behavior:contain}#viewer img{display:block;width:100%;max-width:none}.entry{padding:14px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.7}.entry b{display:block}.entry p{white-space:pre-wrap;overflow-wrap:anywhere}.entry:last-child{border-bottom:0}.bar{display:flex;align-items:center;gap:9px}.close{border-radius:7px;width:35px;height:35px;display:grid;place-items:center}.close:hover{background:var(--soft)}#toast{position:fixed;z-index:50;bottom:32px;left:50%;transform:translateX(-50%);color:#fff;background:var(--ink);padding:10px 18px;border-radius:9px;font-size:14px}#shade{display:none}#paper{display:none}
+@media(max-width:1100px){:root{--nav:224px}.tagline{display:none}main{padding:30px 30px 55px}.navbtn{font-size:14px;padding:9px 5px;gap:6px}.barlink{padding-inline:7px}.grid2{gap:13px}}
+@media(max-width:880px){:root{--bar:59px;--nav:270px}.close.mobile{display:grid}#bar{padding:0 15px;gap:6px}#rail{transform:translateX(-102%);visibility:hidden}body.show #rail{transform:none;visibility:visible}body.show #shade{display:block;position:fixed;inset:var(--bar) 0 0;background:#1d334654;z-index:8}main{margin:0;padding:26px 22px 50px}.brand{font-size:16px}.logo{display:none}.tools{gap:5px}.navbtn{font-size:15px;padding:10px}.panhead{padding:13px 15px}}
+@media(max-width:630px){.brand{font-size:15px}.brand .brandend,.barlink span,#bar .primary span{display:none}#bar .bt{padding:8px}#bar .tools{gap:0}#bar{padding:0 11px 0 6px}.intro{font-size:16px}.grid2{grid-template-columns:1fr}.pad,.work,.quiz,#modalbody{padding:16px}.readout{display:block;padding:13px 16px}.readout strong{display:block;margin-bottom:5px}.chip{font-size:13px;padding:6px 9px}.chips{gap:4px}main{padding:20px 15px 45px}.prev,.next,.bt{font-size:13.5px}.foot button{padding:11px}.step{gap:10px}.diagram svg{min-width:755px}h2{font-size:20px;margin:30px 0 10px}h1{font-size:26px}.step p,td{font-size:15px}th,td{padding:10px}#modalhead{padding:10px 13px}.panel{margin:20px 0}.small{font-size:13px}#bar .brand{gap:4px}.navbtn .num{font-size:14px}}
+@media print{@page{margin:16mm}#bar,#rail,#shade,dialog,#toast,main,#modalhead{display:none!important}#paper{display:block!important;color:black;font:11pt/1.6 "Microsoft YaHei",sans-serif}#paper .entry{break-inside:avoid}#paper h1{font-size:19pt}#paper h2{font-size:15pt;break-after:avoid}#paper p{white-space:pre-wrap}#paper button{display:none}}
+</style></head><body>
+<header id="bar"><div class="brand"><button class="close mobile" data-act="menu" aria-label="课程目录" id="menubtn"></button><span class="logo"><svg viewBox="0 0 32 32" aria-hidden="true" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" fill="none"><path d="M6 7v16h8V9h-4m16 16V9h-8v14h4M2 17h4m20 0h4"/><path d="M6 17h8m4-3h8"/></svg></span><span>从图纸到控制设计</span><span class="tagline">双槽实验台 · 虚构教学案例</span></div><div id="tools" class="tools"></div></header>
+<div id="shade" data-act="menu"></div><nav id="rail" aria-label="课程目录"></nav>
+<main><article id="lesson"></article></main>
+<dialog id="modal" aria-labelledby="mt"><div class="row" id="modalhead"><h2 id="mt"></h2><button class="close" data-act="close" aria-label="关闭" id="x"></button></div><div id="modalbody"></div></dialog>
+<div id="toast" role="status" hidden></div><div id="paper"></div>
+<noscript>本教程需要浏览器启用 JavaScript，所有内容都在文件内。请用 Edge 或 Chrome 打开。</noscript>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+const pack={
+io:[...[1,2].flatMap(n=>[
+['V-'+n,'补水阀指令','DO'],['D-'+n,'槽底排水阀指令','DO'],['P-'+n,'循环泵运行指令','DO'],['H-'+n,'允许加热','DO'],['R-'+n,'回流阀指令','DO'],['F-'+n,'流量证据','待核'],['T-'+n,'储水槽温度','AI'],['U-'+n,'泵后温度','AI'],['G-'+n,'过滤器本体','被动件'],...['上限','定量','下限 1','下限 2'].map((s,i)=>['L'+n+'-'+(i+1),s,'DI'])].map(r=>[...r,'循环 '+n])),
+['B-H','缓冲罐上限','DI','公用'],['W-OK','水源可用','DI','公用'],['STOP','紧急停止状态（示意）','DI','公用'],['M','进水总手阀','被动件','公用'],['REG','减压阀','被动件','公用']],
+alarms:[
+['AL-D','排水超时','未按时降到目标','D、L','本路'],
+['AL-W','补水超时','未按时达到定量','V、L','本路'],
+['AL-S','启动未建立流量','启泵后确认窗口结束仍未证实流量','P、F','本路'],
+['AL-T','升温超时','超过升温时限仍不稳定','T','本路'],
+['AL-F','循环失流','此前已有流量，运行时失流','F','本路'],
+['AL-L','下限失液','运行中最低点失液','下限 2','本路'],
+['AL-H','达到上限','最高点有液','上限','本路'],
+['AL-X','液位矛盾','上方有液而下方无液','四个液位开关','本路'],
+['AL-B','缓冲罐满','共用罐上限有效','B-H','两路'],
+['AL-E','急停','紧急停止有效','STOP','两路']],
+questions:[
+['练习甲','排到哪个液位才停止？','假设排至下限 1，需说明如何验证剩余水量。'],
+['练习乙','流量传感器给出数字还是连续值？','核对接口，统一生成有效流量判定位。'],
+['练习丙','用水结束后如何进入下一轮？','比较回到停止与回到保温的条件。'],
+['练习丁','两路同时补水能到达目标吗？','测算供水上限，测试最慢一路能否按时完成。'],
+['练习戊','进水总阀由谁负责？','把手动隔离和每路自动补水分开记录。']
+]};
+const icons={book:'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15',draw:'M3 4h18v16H3z M7 15v-5h4v5h6V9 M15 9h4',menu:'M3 6h18M3 12h18M3 18h18',edit:'M13 5H4v16h16v-9M9 12l10-10 3 3-10 10-4 1z',close:'M5 5l14 14M19 5 5 19',right:'M5 12h14m-6-6 6 6-6 6',left:'M19 12H5m6-6-6 6 6 6',tick:'M4 12l5 5L20 6',lab:'M9 3h6m-5 0v6L4 19q-1 2 1 2h14q2 0 1-2L14 9V3M8 14h8',list:'M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1',down:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',ref:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18M12 11v6M12 7v1',play:'M6 3v18l15-9z'};
+const ic=k=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[k]||icons.right}"/></svg>`;
+const btn=(label,act,style='bt',extra='')=>`<button type="button" class="${style}" data-act="${act}" ${extra}>${label}</button>`;
+const tag=(s,type='')=>`<span class="pill ${type}">${s}</span>`;
+const note=(s,t='')=>`<div class="note ${t}">${s}</div>`;
+const tile=(s,t,k='')=>`<div class="tile ${k}">${s}<b>${t}</b></div>`;
+const table=(heads,rows)=>`<div class="tbl scroller" tabindex="0"><table><thead><tr>${heads.split('|').map(h=>'<th scope="col">'+h+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+(Array.isArray(r)?r:r.split('|')).map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`;
+const chips=(labels,pick,key)=>'<div class="chips">'+labels.map((s,j)=>btn(s,key+':'+j,'chip '+(j===pick?'on':''),'aria-pressed="'+(j===pick)+'"')).join('')+'</div>';
+const box=(title,inner,other='',nopad=false)=>`<section class="panel"><div class="panhead row"><h3>${ic('lab')} ${title}</h3>${other}</div><div class="${nopad?'':'pad'}">${inner}</div></section>`;
+const numbered=n=>String(n).padStart(2,'0');
+const groups=['认识设备','写出运行逻辑','处理异常与协作','验证与交付'];
+const lessons=[];
+function add(nav,title,intro,lab,steps,head,rows,warn,work,f1,f2,quiz,source){lessons.push({nav,title,intro,lab,steps,head,rows,warn,work,fields:[f1,f2],quiz,source})}
+
+
+add('读图与划定边界','水从哪里来，又回到哪里？','用虚构的双槽温水实验台，练习从 P&ID（管道仪表流程图）和 I/O（输入输出）表开始设计。先切换工况，沿着一条水路走。','flow',[
+['用手指沿着管线走一遍','从外部接口 IN 出发，经过供水阀和减压阀，找到储水槽。再沿槽底出口找到循环泵 P-1。看箭头判断方向，遇到分支就分别追到终点。'],
+['给系统画一圈边界','把水槽、泵和阀放在本单元一侧，把实验台的用水杯架放在另一侧。供水口和回水口的方向以本单元为准。确认谁给加热许可、谁真正调功率。'],
+['用第二路检查遗漏','两路的泵分别标成 P-1、P-2，第二路的外部接口为 OUT-2、RET-2。每槽标称 20 L，每次补水量还取决于剩余水量。把共用缓冲罐和进水口单独列。']
+],'接口或设备|在图上找什么|要写进设计的事',[
+'IN → 两个槽|实验台共用水源|同时补水的供给能力待核，登记练习丁',
+'OUT-1 / RET-1|循环 1 送往杯架 / 从杯架 返回|准备时回水，给杯子供水时暂停回水',
+'OUT-2 / RET-2|循环 2 送出 / 返回|第二路单独接收准备、投入和温度设定',
+'D-1、D-2 → 缓冲罐|两个槽分别排入缓冲罐|两路要共用一个排水许可',
+'缓冲罐 → 排水口|水靠重力排出|入口流量与排水能力要分开核对'
+],'同一个部件在两份资料里可能写法不同。图上写 P-1，点表里却只写“左泵”，先问清是不是同一件设备，确认后再统一编号。','设备边界表',
+['描述循环 1 的供回水路径','按起点 → 设备 → 接口 → 终点填写','IN 补入储水槽 1。槽底经 P-1、F-1、过滤器 G-1、加热器 H-1 到 OUT-1，杯架回水由 RET-1 经 R-1 回槽。'],
+['记下一项跨设备问题','哪件事无法单凭图纸确定？','本例把加热器画在供水管上。需要约定加热许可的输出方，以及谁提供实际加热反馈。'],
+['图中 RET-1 表示什么？',['两路共用的进水口','从杯架 返回循环 1 的水口','循环 2 送水口'],1,['入口是 IN，蓝色管线在入口后分成两路。','对。OUT-1 从循环 1 送出，RET-1 回到循环 1。','循环 2 的供回口是 OUT-2 和 RET-2。']],'教学图 · 总览和两张回路图');
+add('整理 I/O 点表','图上的位号，哪些要接进 PLC？','PLC 是可编程逻辑控制器。站在 PLC 的位置看，传感器把信息送进来，控制器把指令送出去。同一件设备可能同时有指令和反馈。','io',[
+['做一张能对账的清单','从图纸逐个抄位号，再跟 I/O 表双向核对。每行写位号、中文作用、所属回路、是否选配、信号类型、端子或地址、图纸页和未决项。找不到的先标待核。'],
+['按方向和数据形式分四类','DI 是开关输入，DO 是开关输出。AI 是连续数值输入，AO 是连续数值输出。例子见下表。机械件可以只有图纸位号，没有 PLC 电气点。'],
+['把执行命令与动作反馈分开','例如补水阀 V-1 的开阀请求是输出。若阀门还有到位触点，再把它列为输入。核实有没有该触点，并分别确认设备断电和急停时的位置。']
+],'类型|实验台示例|核对方法',[
+'DI 开关输入|L1-4 下限 2，检测有液或无液|问清原始触点极性，区分断线和正常状态',
+'DO 开关输出|P-1 运行指令、D-1 排液命令|命令发出后，是否有独立反馈？',
+'AI 数值输入|T-1 槽温、U-1 循环温度|确认量程、单位、异常值和断线处理',
+'AO 数值输出|例如给调节阀发开度百分比|这是通用示例。本例未确认有该输出',
+'被动 / 待核|G-1 过滤器，F-1 流量信号待核|先查规格书和接线图，勿按缩写猜类型'
+],'教学清单有 31 行，其中包含手阀和过滤器。计算通道数时要剔除这些被动件，再确认设备反馈、通信信号和备用点。','I/O 核对表',
+['写一条输入和一条输出','位号 / 方向 / 作用 / 还需什么证据','L1-4 / DI / 储水槽下限 2 / 原始极性待查。P-1 / DO / 启动循环泵 / 运转反馈待查。'],
+['记录一个不能直接分配地址的点','注明待核资料和影响','F-1 暂列待核。查传感器型号、量程与接线图，再确认 AI 或 DI，关联练习乙。'],
+['看到循环泵 P-1 的运行输出为 ON，能证明水已经流动吗？',['可以，泵已收到指令','可以，只要 L1-4 有液','不能，要另看有效的流量信号'],2,['输出只能说明命令已发出。','有液是启动条件之一，泵可能未运转。','对。命令、设备反馈和工艺结果应分开记录。']],'打开“术语与点表”查阅教学资料');
+add('读懂传感器','四个液位开关，怎样判断一槽水？','把原始电信号换成工艺含义。这里先约定 1 表示该传感器检测到液体，按 L1-1 到 L1-4 从高到低排列。试着点开关，看看哪种组合不合理。','level',[
+['先翻译 ON 和 OFF','在表里分别写原始信号、取反规则、滤波时间和最终含义。练习用的 ON 表示有液，接到新图纸时需重新核对。把下限 2 有液写成一个明确条件，后面统一引用。'],
+['列出所有组合','四个开关有 16 种组合。静止、连续液面正常时，高位有液意味着下面各点也应有液，所以只有 5 种组合符合假设。'],
+['处理矛盾和隐蔽故障','规定组合持续矛盾时如何报警、涉及哪一路、哪些动作受限。开关卡在 ON 仍可能形成看似正常的组合，故障分析还要看独立证据。']
+],'位号|从高到低的含义|参与的判断',[
+'L1-1|上限|补水中触发时关闭补水，报警 AL-H',
+'L1-2|定量|准备补水的建议目标，尚未确定',
+'L1-3|下限 1|准备排液拟在此点失液后按延时结束',
+'L1-4|下限 2|失液禁止启泵。运行中失液停泵、撤销加热许可',
+'B-H|缓冲罐的上限开关|影响两路排水，单独记录'
+],'0001 表示液面处在两个下限之间，不能据此断定整槽已排空。组合正常也不能单独证明可以启动泵。','传感器判定表',
+['解释 0111 的液位范围','按 L1-1 → L1-4 的顺序读','L1-1 无液，L1-2、L1-3、L1-4 有液。液面达到定量，未达到上限。'],
+['写一条液位矛盾规则','检测条件 / 报警 / 还要确认什么','过滤后 L1-3 有液而 L1-4 无液，判为组合矛盾，对应 AL-X。具体滤波、停机范围和复位方式需复核。'],
+['下面哪组信号与连续液面的假设矛盾？',['0011','0101','1111'],1,['下方两个都有液，组合合理。','对。L1-2 有液，下面的 L1-3 却无液。','四个都检测到水，液面已到上限。组合合理仍可能需要报警。']],'打开“术语与点表”查阅教学资料');
+add('写需求与参数','“温度到了”要怎样写才测得出来？','把口头要求改成能验收的句子。下面用虚构温差记录练习“连续稳定”，数值只用于课堂。温度的设定值简称 SV，实际测量值简称 PV。','temp',[
+['写明开始条件和验收点','例子是上位机请求循环 1 准备热水。本课堂约定槽温稳定代表准备完成。槽温 T-1、泵后 U-1 和加热器出口处于不同位置。'],
+['把模糊词换成参数','将“差不多到了”写成 |PV − SV| ≤ 允许偏差，连续满足规定时间。越界后的计时规则、无效测量处理及升温超时单独写清。'],
+['找出需要验证的能力','问清进水温度、最不利的用水流量、允许升温时间和单路加热能力。投入时补入冷水，两路同用还会争用进水。让工艺与设备方提供数据，再验证可达性。']
+],'参数或问题|记录方式|示例状态',[
+'排液目标液位|枚举 L1-3 或 L1-4|练习甲未决，默认建议 L1-3 失液',
+'补水目标液位|枚举液位点，写明检测方向|本例约定 L1-2 有液',
+'温度到达带宽|单位 °C，记录上下界是否包含|数值待定',
+'温度稳定时间|单位 s，写明计时起点、清零条件|数值待定',
+'升温超时|单位 s，记录超时去向和报警 AL-T|与稳定时间分别设定',
+'功率与流量|每路 kW、L/min，另列并发条件|练习丁需要这两项输入'
+],'本课数字均为虚构练习值。每个参数还应记录下限、上限、默认值、修改权限、来源和确认人。空白值不能按零解释。','可验收的需求与参数表',
+['把“水热了就准备好”改成验收句','测点 / 允许误差 / 持续时间 / 超时','在选定测点有效时，绝对温差不超过带宽且连续达到稳定时间，才报准备完成。超过升温时限走 AL-T。'],
+['写出一个参数的定义和状态','名称 / 单位 / 来源 / 谁确认','温度稳定时间，单位 s。当前值为空，等工艺方确认允许波动与验收方式后填写。'],
+['约定连续 3 个采样周期在带内才算到温。记录为“内、内、外、内”，最后连续几周期？',['1','3','4'],0,['对。第三个周期越界，连续计数重新开始。','三个周期合计在带内，但中间断过一次。','总采样数是 4，不能当连续合格数。']],'打开“术语与点表”查阅教学资料');
+add('状态与上位机接口','上位机发来请求，现在能接吗？','状态表示设备当前处境，事件表示刚发生的事。先决定这条请求是否接受，再决定内部怎么做。试试在“停止”时直接按“投入请求”。','state',[
+['把每路的状态写成名词','列出上电初始化、停止、准备中、准备完成（保温）、投入中、附加功能中、中止处理中、异常停止、维护。先串起正常主线，再补分支。'],
+['画状态 × 事件表','每格写清是否受理、去哪个状态、回复哪个码以及怎么处理重复请求。空格代表还没分析，明确不可能的组合也要写理由。'],
+['把上位机握手拆成往返','上位机是发任务的控制系统。它下发目标回路、设定温度和请求。本单元返回允许位、受理或拒绝、状态、步号，最后报告完成或异常。另定超时、通信中断和重复消息的处理。']
+],'当前状态 × 事件|示例表建议反应|需要验证',[
+'停止 × 投入请求|拒绝 未就绪，保持停止|不产生投入输出',
+'停止 × 准备请求|返回受理，进入准备中|此时还不能报准备完成',
+'准备中 × 中止|转中止处理中|关闭当前输出并释放占用的资源',
+'保温 × 投入请求|进入投入中|投入时补水策略仍待确认',
+'投入中 × 投入停止|练习丙尚未决定|不可把待决去向当成已确认需求'
+],'“受理”只表示接下任务。“完成”还需等待步骤结束。表格演示主流程。掉电、维修和异常后怎样恢复，见第 10 课。','状态迁移与握手表',
+['写一条正常迁移','当前状态 + 事件 → 应答 + 新状态','停止 + 热水准备请求 → 受理，进入准备中。仅在排液、补水、升温稳定结束后报告准备完成。'],
+['写一条拒绝或未决分支','状态 / 事件 / 应答 / 输出','停止中收到投入请求，建议回复 未就绪，保持停止，不执行投入。消息形式和超时待双方确定。'],
+['准备请求已受理，可以立即向上位机报告什么？',['已达到设定温度','热水投入已完成','任务已接受，正在准备'],2,['温度稳定还需测量和计时。','投入是后续任务，尚未开始。','对。受理和完成需要两个不同的反馈。']],'打开“术语与点表”查阅教学资料');
+add('拆分动作与步骤','把“准备中”拆成能执行的步骤','一个状态里可以有多个步骤。用这张纸面推演表试一次热水准备，每走一步都问“靠什么证据才能继续”。','steps',[
+['先写动词，找可以反复调用的动作','本例把排液、补水、循环和等待拆成可复用的动作。每个动作都写启动检查、开始输出、运行监视、完成条件、超时、中止清理和资源释放。'],
+['把动作排成顺序','实验要求每轮用新水做一次升温观察。将它改写成排至下限、补水、循环升温三步。排水目标暂用下限 1，见讨论题中的练习甲。'],
+['为每一步画两条出口','正常出口带上跳到的下一步。另一条出口写异常、超时或中止时的动作及目标状态。比如排液遇罐满时关阀并暂停计时，不能直接算排液完成。']
+],'准备步骤|开始做什么|怎样结束|异常出口',[
+'1 排液|确认 B-H 未触发并取得排水权。撤加热许可，停泵，再开 D-1|目标液位失液并满足排液后延时，关阀、释放排水权|AL-D 排液超时',
+'2 补水|确认 W-OK 有效、L1-1 未触发，打开补水阀 V-1|目标液位有液后关闭补水|AL-W 超时，AL-H 上限',
+'3 循环|确认 L1-4 有液，核对泵的启动条件。启泵后确认流量再允许加热|到温并稳定后进入保温循环|AL-S 启泵无流量，AL-T 升温超时'
+],'准备有回水。投入阶段拟按用水量消耗、按液位补水，停止投入后的去向待练习丙确认。若增加清洗功能，还要另列清洗步骤。','功能步骤表',
+['写一条排液步骤','启动前提 / 输出 / 完成条件 / 收尾','B-H 未触发且已取得排水权 → 关加热、停泵、开 D-1 → 目标失液且后延时完成 → 关阀并释放排水权。'],
+['中途取消怎么办？','写出清理动作和下一状态','排液中收到中止，转中止处理，关闭 D-1 并释放排水权。清理完成后回停止，关联 测例 C。'],
+['正在排液，缓冲罐 B-H 触发，但储水槽还没到目标。怎么处理？',['提前判成功，直接补水','关排液阀，暂停计时并等待处理','只让计时器继续走'],1,['目标没有达到，不能宣告完成。','对。解除条件和复位策略要另外确认。','示例表要求暂停计时，并关阀等待。']],'打开“术语与点表”查阅教学资料');
+
+
+add('输出矩阵与许可','哪一步开阀，什么时候能加热？','把每一步放在表格左侧，把每个输出放在上方，逐格写出期望命令。这叫输出矩阵。下面把一次启动拆开，观察“请求”和“最终许可”的差别。','gate',[
+['每个输出只留一个最终写入位置','先列步骤希望得到的命令，再经过共用资源条件、自动或维护模式选择、联锁限制，最后统一写出。气动阀先核实得电和实际开闭的关系。'],
+['把循环拆成启动和已建立流量','启泵后需要时间建立流量。启动时允许泵请求存在，加热许可仍应等待流量确认。运行中失去流量则撤销许可。具体时限单独列参数。'],
+['核对矩阵里的每个空格','逐个写 ON、OFF、保持、公用逻辑或手动。保持要说明从哪里继承、何时清除。缓冲罐排水许可由两路共用的逻辑分配。下表只列出四项，其余命令可仿照填写。']
+],'步骤（教学示例）|D-1|补水请求|P-1 请求|加热许可',[
+'排液执行|ON|OFF|OFF|OFF',
+'补水执行|OFF|ON，打开 V-1|OFF|OFF',
+'循环启动，等待流量|OFF|OFF|ON|OFF',
+'准备升温，流量已证实|OFF|OFF|ON|满足其余条件后 ON',
+'循环中流量低|OFF|由异常策略决定|按停机策略复核|强制 OFF'
+],'同一只补水阀可能收到自动请求和手动请求。先定义哪种模式有效，再写最终命令。断电位置要单独查阀型。','步骤输出矩阵',
+['写循环启动这一行','泵请求 / 加热许可 / 检测条件','满足启动前提后，P-1 请求 ON。流量未确认时加热许可 OFF，等待 F-1 确认。'],
+['补一条输出冲突规则','两个命令冲突时谁优先？','有加热请求但 L1-4 失液时，联锁撤销加热许可并禁止泵运行，不能让步骤输出再次覆盖。'],
+['启动时刚向 P-1 发出运行指令，F-1 尚未建立流量，该怎样填写？',['泵请求 ON，加热许可 OFF','泵请求 ON，加热许可 ON','直接报告准备完成'],0,['对。启动阶段需要等待规定时间内的流量证据。','流量尚未确认。','还需确认流量并完成升温和稳定判定。']],'打开“术语与点表”查阅教学资料');
+add('联锁与报警','同样是没有流量，为什么有两个报警号？','联锁决定哪些动作必须被阻止或撤销。报警说明发生了什么、影响谁、如何处理。先选故障发生的时机，再查对应的原因和结果。','alarm',[
+['从后果反推要监视的条件','例如担心管路没有有效流量却仍收到加热许可。先写需要限制哪个输出，再找谁能提供证据，核对检测失效时还会漏掉什么。'],
+['写原因与结果表（C&E）','一行是一个原因，一列是一个输出。分清“禁止启动”和“运行中强制关”。每个原因写判定时刻、持续时间、作用范围、复位条件以及维护模式是否有效。'],
+['建立对应的报警卡','写编号、用户能懂的消息、条件、动作、确认方法和排查顺序。报警确认表示人已知晓。原因消失、允许复位和允许重新启动要分别定义。']
+],'情景|检测和时机|动作与报警',[
+'启动未建立流量|启泵后，确认窗口结束仍没有有效流量|不给加热许可，AL-S',
+'运行中流量低|此前已有流量，运行中判定为低流量|撤销加热许可，AL-F。报警判定延时另列',
+'循环中下限 2 失液|运行中 L1-4 判定 OFF|停泵并撤销加热许可，AL-L',
+'缓冲罐上限|B-H 判定 ON|暂停槽排液，AL-B 影响两路',
+'急停|STOP 紧急停止状态有效|课堂模型中两路均停止，报警 AL-E'
+],'启动确认和升温超时是两个时限。即使都发生在循环步骤，也要分别定义计时起点和故障去向。课堂推演不能验证现场安全功能。','联锁与报警卡',
+['为 AL-S 写一条原因和结果','原因 / 时机 / 限制 / 范围 / 复位','本路启泵后，在 F-1 确认窗口内未证实流量，禁止加热并报 AL-S，按异常流程处理，复位条件另行约定。'],
+['写一条与 AL-F 的分界','怎样避免启动阶段误报？','在本次已建立有效流量后才进入运行中低流量监视。AL-F 的低流量延时与 AL-S 的启动确认时间分开定义。'],
+['已正常循环一段时间，后来流量降到低限并满足判定条件。对应什么报警？',['AL-S 开泵后无流量','AL-T 升温超时','AL-F 循环中流量低'],2,['AL-S 关注启动时流量没有建立。','AL-T 监视升温是否按时完成。','对。出现问题前已证实过流量。']],'打开“术语与点表”查阅教学资料');
+add('两路与公用资源','两个槽同时要排水，谁先排？','单路能正常运行，还要检查两路一起运行的组合。下面按公用资源表的暂定方案演示“先申请、先排液”。试着让循环 2 先申请，再让循环 1 排队。','queue',[
+['从管线汇合处列出共用设备','缓冲罐和进水入口都属于两路。还要检查共用水源、急停和上位通信。'],
+['写清谁能占用，谁必须等','给排水权定义持有者、等待队列、最长等待、持有超时和取消条件。两路同时到达的平局规则要单独确认。罐满时等待，并区分排液许可与实际排水能力。'],
+['主动试一次中止','让占用方中止，核对是否关阀并释放，等待方是否重新检查条件。再考虑中途掉电、反复申请、等待方取消或罐满时的队列。']
+],'组合|拟采用的策略|待核证据',[
+'两路都准备|排液按先后排队，补水能力另核|缓冲罐容量、排出能力和超时',
+'一路投入、一路补水|练习时假设供水路优先|练习丁需要并发流量和压力数据',
+'一路维护、另一路自动|暂定限制维护路排液|检查维护操作是否影响另一条回路',
+'两路都投入|不能从两台独立泵推断上游能力|检查最不利同时用水工况'
+],'示例只演示可控的槽底排液请求。溢流和其他支路也可能入罐，排队逻辑本身不能证明排水能力足够。','公用资源分配表',
+['描述排水权如何取得与释放','申请条件 / 优先级 / 异常释放','暂拟先到先得。B-H 未触发且获得排水权后才能开槽底排液阀。完成、中止都要关阀并释放。'],
+['补一个容易遗漏的场景','两路有冲突时的处理、待确认内容','循环 1 排液时罐满，关阀暂停，循环 2 仍等待。持有超时、复位后是否续排、同时申请规则待评审。'],
+['循环 1 正在排，循环 2 等待。循环 1 被中止，最容易遗漏什么？',['给循环 2 改温度','关闭循环 1 排液阀并释放排水权','直接令循环 2 无条件开阀'],1,['改温度与排水资源无关。','对。等待方取得资源后仍要复查罐液位。','还需检查资源持有方和 B-H 等条件。']],'打开“术语与点表”查阅教学资料');
+add('故障、复位与维护','断电、卡阀或传感器坏了怎么办？','先假设一个部件以某种方式失效，再记录后果、怎么发现以及发现不了的情况。这个过程叫失效模式与影响分析（FMEA）。','fault',[
+['把“坏了”拆成不同失效方式','对阀分别问卡开和卡关。对传感器问卡 ON、卡 OFF、断线和漂移。把后果写成可观察的现象，例如开了排液指令但液位一直不降。'],
+['写中断恢复表','行是中断前状态，列是断电恢复、急停解除并复位、水源恢复。按课堂假设练习回到停止，再重新判断条件。不要把上一次的软件状态当作当前机械位置。'],
+['逐个输出写维护权限','记录谁可以申请手动操作、另一路运行时允许做什么、保留哪些联锁、退出维护后如何清理命令。实际维护与隔离由现场合格人员依据批准流程执行。']
+],'故障假设|可能后果|检测线索与局限',[
+'故障甲 排液阀卡开|补水同时水被排走|AL-W 可能出现，但也可能是供水不足',
+'故障乙 排液阀卡关|液位降不下来|AL-D 只说明排液超时，不能直接断定阀坏',
+'故障丙 下限开关卡 ON|实际缺液却仍显示有液|组合可能看起来合法，需补充独立证据',
+'故障丁 F-1 卡 ON|无真实流量却误判有流量|若缺少独立证据，登记为检测缺口'
+],'软件设计表无法代替现场风险评估、安全回路设计和实机验证。这里仅在页面里推演，不连接 PLC、不驱动设备。','故障与恢复表',
+['分析一种失效','部件 / 失效 / 后果 / 证据 / 局限','D-1 卡关，排液时液位不降，可能出现 AL-D。还应排查排水通道受阻或液位检测异常。'],
+['写一条恢复规则','中断前状态 / 恢复事件 / 去向 / 复查','准备中断电，恢复后建议重新初始化并回停止，清除旧命令，重新核对液位、排水资源和启动条件。'],
+['F-1 卡在 ON，四个液位信号看起来合理。能否凭这些证明水在流动？',['不能，要分析错误信号未被发现的风险','可以，流量已显示 ON','可以，只要泵命令为 ON'],0,['对。此时流量信号本身可能失真。','这正好是“卡 ON”失效的盲点。','泵命令不能替代流量证据。']],'打开“术语与点表”查阅教学资料');
+add('设计验证与追溯','怎样写一条别人也能复测的用例？','测试要把“预计会怎样”和“实际发生了什么”分开。先按一个具体场景预测，再展开参考结果。课堂作答不会将项目测试标记为通过。','test',[
+['先给需求编号','例如给“流量未证实，不能加热”编一个教学编号 REQ-F。把它连到 P-1、F-1、许可输出、启动步骤、报警 AL-S 和测例 B。'],
+['写下可以观察的现象','列前提、模拟事件、计时起点、观察点、预期结果和复位后状态。正常、刚到边界、超时、异常、中止、并发都要覆盖。临界时刻同一扫描周期的优先级也要明确。'],
+['保留证据和版本','测试后填程序版本、参数版本、实际结果、趋势或日志、复测人和日期。模拟器、工厂验收（FAT）及现场验收（SAT）分别记录，失败要能关联改动和复测。']
+],'教学用例|怎么触发（纸面场景）|重点观察',[
+'测例 A|两个回路先后请求准备|等待方排队，释放后再检查条件',
+'测例 B|开泵后确认窗口内没有流量|AL-S、加热许可未打开、本路状态',
+'测例 C|准备排液时中止|D-1 关、释放排水权、回停止',
+'测例 D|保温时收到投入请求|进入投入中，补水是否按液位控制',
+'测例 E|投入时请求停止投入|预期取决于练习丙，暂时不能判为通过'
+],'复制旧版用例时，保留前提和预期，清空执行结果。新版本需要重新验证，标记“可模拟”也不能代替通过记录。','需求与测试追溯表',
+['编一条流量测试','用例号 / 前提 / 模拟事件 / 预期','测例 B，循环 1 满足启动条件，模拟启泵后流量始终未确认。确认时间到，预期 AL-S，许可保持 OFF，本路异常停止。'],
+['补上证据与结论','记录哪些量？什么情况下标未测？','记录 P-1 指令、F-1 有效位、加热许可、报警号、步号与时间戳。没有当前版本执行记录时填未测。'],
+['新程序沿用了旧模拟器的用例号，能直接把 测例 B 写成通过吗？',['能，编号相同','能，参考答案写得很完整','不能，要有对应版本的测试结果'],2,['编号只能建立关联。','预期结果和执行证据不同。','对。版本、条件、实际结果和证据需要对应。']],'打开“术语与点表”查阅教学资料');
+add('整合与交付评审','把设计交给另一位工程师，能看懂吗？','拿“启泵后没流量”做最后一遍核对。沿着位号、动作、报警和测试走到底，再检查两路共用部分。下方可以核对自己的设计草稿。','review',[
+['按四组打包交付物','第一组为图纸、边界、I/O 和参数。第二组为状态、动作、步骤和输出矩阵。第三组为联锁、报警、接口、共用资源、恢复和维护。第四组为故障分析、未决清单、测试证据和变更记录。'],
+['让编程人员按同一顺序读设计','可按输入采集与有效性判定、上位请求、状态与步骤、资源分配、命令合成与最终联锁、状态和报警回传划分程序。定义每个模块读什么、写什么、谁拥有最终输出。'],
+['从异常反查一次，再从图纸正查一次','从 AL-S 找到启动窗口、F-1、P-1、加热许可和 测例 B。反向再查一次每个输出的断电位置、手动权限与异常动作。没有结论的地方标责任人、期限和验证证据。']
+],'检查范围|复核问题|完成证据',[
+'图纸 ↔ 点表|两路编号、共用进水口和缓冲罐是否一致？|修订记录、图号、端子及信号清单',
+'步骤 ↔ 输出|每一步能否明确写出动作和结束条件？|状态表、步骤表、矩阵无未解释空格',
+'联锁 ↔ 报警|同一原因在自动、维护和复位时如何处理？|原因结果表与报警卡逐项对应',
+'需求 ↔ 验证|正常、异常、中止和并发是否有用例？|用例、执行记录及未关闭缺陷',
+'未决 ↔ 版本|设计假设是否被误写为确定值？|有证据的决定记录和评审结论'
+],'完成课程只代表理解了方法。本例的图纸、编号、问题和参数全部为虚构。实际项目需要独立评审、测试和验收。导出的草稿要经过相应专业人员复核。','交付前复核记录',
+['写出一条完整追溯链','需求 → 位号 → 步骤 → 输出 → 报警 → 用例','REQ-F（教学编号）启动时先证实流量 → P-1、F-1 → 准备第 3 步 → 未确认时禁止加热 → AL-S → 测例 B。'],
+['选一个仍需关闭的问题','问题 / 建议责任角色 / 影响 / 关闭证据','练习甲下限选择，交由工艺与电控共同确认。影响排液终点、后延时、泵启动前提。以确认后的图纸、参数表和复测记录关闭。'],
+['下面哪种交付状态最准确？',['上完课了，实际设备验收也已完成','教学草稿已形成，未决问题和验证证据仍要复核','点表齐全就可以跳过联锁表'],1,['课堂练习不包含实机验收。','对。把草稿、批准版和验证结论分清楚。','点表说明有哪些信号，联锁表定义它们怎样影响输出。']],'打开“术语与点表”查阅教学资料');
+
+const paths=[
+['补水','水源 IN 经手阀 M 和减压阀 REG 分给两路，V-1 控制循环 1 补水。点图上的位号可以查看作用。'],
+['升温循环','循环泵将水送过流量检测点、过滤器和加热器。杯架的水由 RET-1 返回本槽，循环升温。'],
+['投入用水','杯架向杯子供水时停止回流，储水槽按液位补水。蓝线表示可能开启的补水支路。'],
+['槽底排液','停止加热和循环。取得排水权后打开 D-1，水进入两路共用的缓冲罐。']
+];
+const points={
+'IN':'两条回路共用的水源入口。沿蓝线向右看，找到 M。','M':'共用进水手阀，由人操作，点表中不分配自动控制输出。','REG':'减压阀，调节供水压力。机械件未必有电信号。','V-1':'由控制器发指令的补水阀。阀门是否实际打开，还要查有没有反馈。','T-1':'储水槽温度。泵后的 U-1 测量供水管温度，见循环 1 教学详图。','L1-4':'位置最低的液位开关。第 3 课可试不同液位组合。','P-1':'循环泵。发出运行指令后，还需等待 F-1 证实流量。','F-1':'流量检测点。信号形式留作练习乙，先列出需要的接口资料。','G-1':'过滤器本体。这里没有给它配电气信号。','OUT-1':'循环 1 送往杯架的水口。','RET-1':'从杯架回到循环 1 的水口。','R-1':'循环升温时打开回流阀，让水回到原来的槽。','D-1':'循环 1 的槽底排水阀。排水前先检查 B-H 和排水权。','B-H':'共用缓冲罐上限。触发时暂停两路槽底排水。'};
+function flow(){
+const m=L.mode,blue='#1766bb',orange='#c55520',green='#057564',purple='#8e4e83',grey='#bacad2';
+function route(d,col,lit,arr){return `<path d="${d}" stroke="${lit?col:grey}" fill="none" stroke-width="4" stroke-linejoin="round"/>${lit?'<path class="diagline" stroke="white" stroke-opacity=".74" stroke-width="2.8" fill="none" d="'+d+'"/>':''}<path d="${arr}" fill="${lit?col:grey}"/>`}
+function label(k,x,y){let w=k.length*9.2+15;return `<g role="button" tabindex="0" class="node ${L.point===k?'sel':''}" aria-label="查看 ${k}" data-act="point:${k}" transform="translate(${x} ${y})"><title>查看 ${k}</title><rect class="touch" x="${-w/2}" width="${w}" height="26" y="-13" rx="6" fill="${L.point===k?'#ffe9b1':'#fff'}" stroke="#bacfd5"/><text y="5" font-family="Arial" font-weight="bold" font-size="14">${k}</text></g>`}
+function valve(x,y){return `<g transform="translate(${x} ${y})" fill="#fff" stroke="#274955" stroke-width="2"><path d="M-12-8L12 8V-8L-12 8Z"/><path d="M0 0V-12M-9-12A9 7 0 0 1 9-12Z"/></g>`}
+const head=`<div class="panhead row">${chips(paths.map(p=>p[0]),m,'mode')}${btn(ic('draw')+' 查看教学图纸','draw','link')}</div>`;
+return `<section class="panel">${head}<div class="scroller diagram" tabindex="0"><svg viewBox="0 0 960 338" role="group" aria-label="循环 1 简化教学图，可点选各个位号" text-anchor="middle" fill="#203e4b" font-size="15">
+<rect x="819" y="29" width="122" height="209" rx="10" stroke="#9fb6bf" stroke-dasharray="6 5" fill="#f1f6f8"/>
+<rect x="832" y="45" width="96" height="56" rx="7" fill="#fff" stroke="#426575" stroke-width="2"/>
+<text x="880" y="68" font-weight="bold">实验杯架</text><text x="880" y="89" font-size="14">用水点 1</text>
+${route('M34 165H316',blue,m===0||m===2,'M90 165l-13-7v14z M300 165l-13-7v14z')}
+${route('M832 62H421V111',green,m===1,'M542 62l14-7v14z M421 104l-7-13h14z')}
+${route('M447 234V254H517V200H880V101',orange,m===1||m===2,'M501 254l-14-7v14z M633 200l-14-7v14z M816 200l-14-7v14z M880 114l-7 13h14z')}
+${route('M358 234V305H611',purple,m===3,'M596 305l-14-7v14z')}
+<g stroke="#365565" stroke-width="2" fill="#fff"><rect x="316" y="111" width="163" height="123" rx="6"/><path d="M352 110V82"/><circle cx="202" cy="165" r="12"/><path d="M193 174l18-18M207 155h5v5" fill="none"/><circle cx="566" cy="200" r="24"/><path d="M555 188l25 12-25 12Z" fill="#d2e2ea"/><path d="M551 221l-6 9h42l-6-9M657 200v-20"/><circle cx="657" cy="167" r="16"/><path d="M734 180l20 20-20 20-20-20Z"/><path d="M725 210l18-20" stroke-dasharray="4 3"/><circle cx="880" cy="160" r="19" stroke="#c55520"/><path d="M880 141v7l-9 6 18 10-9 6v9" fill="none" stroke="#c55520"/><rect x="611" y="274" width="161" height="51" rx="5"/></g>
+<path fill="#d6edf8" d="M318 ${m===3?211:158}H477V231H318Z"/><path d="M318 ${m===3?211:158}H477" stroke="#8cbdda" stroke-width="2"/>
+<text x="397" y="141" font-weight="bold" font-size="18">储水槽 1</text><text x="397" y="184" font-size="20" font-weight="bold">20 L</text>
+<text x="691" y="305" font-weight="bold">共用缓冲罐</text><path d="M772 289h37" stroke="#365565" stroke-width="2"/>
+<text x="52" y="197" fill="#205e93">水源</text><text x="201" y="222" font-size="14">减压阀</text><text x="566" y="255">循环泵</text><text x="657" y="172" font-weight="bold">F</text><text x="734" y="251" font-size="14">过滤器</text><text x="879" y="225" font-size="14">H-1 加热器</text>
+<text x="552" y="40" fill="#087365" font-weight="bold">回槽</text><text x="705" y="92" font-size="14" fill="#506e75">杯架回水</text><text x="680" y="226" font-size="14" fill="#a44721">供水</text><text x="286" y="307" fill="#864979" font-size="14">槽底排液</text>
+${'<g fill="#fff" stroke="#274955" stroke-width="2"><path d="M112 157l24 16v-16l-24 16Z M124 165v-15m-8 0h16"/></g>'}${valve(265,165)}${valve(633,62)}${valve(555,305)}
+${label('IN',45,165)}${label('M',124,119)}${label('REG',202,195)}${label('V-1',264,119)}${label('T-1',352,68)}${label('L1-4',392,213)}${label('P-1',566,148)}${label('F-1',657,128)}${label('G-1',728,148)}${label('OUT-1',789,175)}${label('RET-1',770,62)}${label('R-1',633,22)}${label('D-1',493,275)}${label('B-H',835,289)}
+</svg></div>
+<div class="readout" aria-live="polite"><strong>${L.point||paths[m][0]}</strong><div>${L.point?points[L.point]:paths[m][1]}</div></div>
+<div class="row" style="padding:10px 20px"><span class="small">虚构的循环 1 简图 · 点位号看用途，小屏可左右滑动。完整支路见图纸。</span>${L.point?btn('返回工况说明','mode:'+m,'link'):btn('下一种工况 '+ic('right'),'mode:'+((m+1)%4),'link')}</div></section>`}
+
+
+const quizIO=[['L1-4','下限 2 液位开关给 PLC 送来有液或无液信号。',0,'只有两种状态的输入，用 DI。'],['P-1','PLC 发出的循环泵运行命令。',1,'这是开关命令。是否运行是另一个问题。'],['U-1','PLC 读取泵出口温度的连续测量值。',2,'有连续数值和工程单位，用 AI。'],['示例阀','假设 PLC 需要连续给出 0 至 100% 开度。',3,'连续数值输出属于 AO。这是课外示例。'],['G-1','图上画了过滤器本体。',4,'本例的 G-1 是过滤器，不默认占电气点。'],['F-1','流量传感器只有位号和待核的信号形式。',5,'核对练习乙、接线和规格，不能直接按 AI 分配。']];
+function io(){let [key,q,ans,why]=quizIO[L.mode];return box('试着分配 I/O 类型',`<div class="row"><b class="big">${key}</b>${tag('对象 '+(L.mode+1)+' / 6')}</div><p class="space">${q}</p><div class="labbtn">${['DI','DO','AI','AO','被动件','待核'].map((v,i)=>btn(v,'io:'+i,'bt '+(L.pick===i?'primary':''))).join('')}</div>${L.pick!=null?note((ans===L.pick?'判断正确。':'再分一次。')+why,ans===L.pick?'good':'warn'):''}<div class="row space">${btn('查教学 I/O 表','ref:1','link')}${btn('换一个对象 '+ic('right'),'mode:'+((L.mode+1)%quizIO.length),'bt')}</div>`)}
+const levels={'0000':'低于下限 2','0001':'下限 2 至下限 1 之间','0011':'下限 1 至定量之间','0111':'达到定量，未到上限','1111':'达到或超过上限'};
+function level(){let code=L.bits,valid=!!levels[code],clue=valid?(code==='1111'?'组合合理，但 L1-1 已触发，上限报警 AL-H。':code==='0000'?'L1-4 失液，禁止启泵。若正在循环则按 AL-L 处理。':'仅表示液位顺序合理。还要检查压力、流量和启动条件。'):'高处检测到水，下面却没有。核实接线、滤波和传感器状态，对应 AL-X。';return box('液位开关实验',`<p class="labinfo">点每行切换 ON / OFF。先试 L1-2 有液、L1-3 无液的组合。</p><div class="grid2"><div class="tank">${['上限','定量','下限 1','下限 2'].map((t,i)=>`<button class="switch ${code[i]==1?'on':''}" data-act="bit:${i}" aria-pressed="${code[i]==1}"><span>L1-${i+1}　${t}</span><b>${code[i]==1?'ON':'OFF'}</b></button>`).join('')}</div><div><div class="big">${code}　${tag(valid?'顺序正常':'信号矛盾',valid?'green':'gold')}</div><p class="space"><strong>${levels[code]||'不符合连续液面假设'}</strong></p><p class="muted">${clue}</p></div></div><div class="labbtn">${[['低液位','0000'],['定量','0111'],['上限','1111'],['矛盾示例','0101']].map(x=>btn(x[0],'bits:'+x[1])).join('')}</div><details><summary>核对全部 16 种组合</summary>${table('L1-1 到 L1-4|判断结果',Array.from({length:16},(_,i)=>{let b=i.toString(2).padStart(4,'0');return [b,levels[b]||'矛盾 · 再查传感器']}))}</details>`)}
+function temp(){let vals=[-3,-1,0,2,1,0,-1,0,0],run=0,first=0;
+let cells=vals.map((v,i)=>{let ok=Math.abs(v)<=L.band;run=ok?run+1:0;if(run>=L.hold&&!first)first=i+1;return `<div style="text-align:center;flex:1;min-width:63px" class="tile ${ok?'lit':'wait'}">第${i+1}秒<b>${v>0?'+':''}${v}°</b>${ok?'连续 '+run:'清零'}</div>`});
+return box('到温计时实验',`<p class="labinfo">这里用 9 个一秒周期模拟温差。假设每个周期内温差恒定，周期末判定。试着改变允许带宽和连续时间。</p><div class="row"><div><b>允许偏差</b>${chips(['±0 °C','±1 °C','±2 °C'],L.band,'band')}</div><div><b>连续时间</b>${chips(['2 秒','3 秒','4 秒','5 秒'],L.hold-2,'hold')}</div></div><div class="scroller space"><div class="flex" style="gap:5px;min-width:675px">${cells.join('')}</div></div>${note(first?'第 '+first+' 秒末首次达到要求。任一周期出带，就从零重新累计。':'这段记录里还没有连续 '+L.hold+' 秒合格，需要继续观察。',first?'good':'warn')}`,tag('虚构数据','blue'))}
+const stateList=['停止','准备中','保温','投入中','中止处理中'];
+function slog(t){L.log.unshift(t);L.log=L.log.slice(0,7)}
+function logView(){return '<ol class="log" aria-live="polite">'+L.log.map((t,i)=>'<li><b>'+(i===0?'最新':'之前')+'</b>'+esc(t)+'</li>').join('')+'</ol>'}
+const events=['准备请求','准备完成','投入请求','投入停止','中止请求','清理完成'];
+function stateEvent(i){let from=L.state;let to=({'0,0':1,'1,1':2,'2,2':3,'2,0':1,'1,4':4,'2,4':4,'3,4':4,'4,5':0})[[from,i]];
+if(to!=null){L.state=to;slog(stateList[from]+' → '+events[i]+' → '+stateList[to]+(i===0?'。新一轮准备从排液开始。':''))}
+else if(from===3&&i===3)slog('练习丙待决定。需要比较停止和恢复保温的影响。本练习停留在原状态，等评审结论。');
+else if(from===3&&i===2)slog('重复投入请求。草案建议回复 OK，保持投入中。');
+else if(i===2&&from===0)slog('拒绝投入，拟回复 未就绪。未完成准备，仍为停止。');
+else if(i===1||i===5)slog('这是内部完成事件，当前没有对应任务，不能越过步骤。');
+else slog('当前状态不执行该动作。查状态迁移确认拒绝或原状态应答。')}
+const trace=(items,idx)=>'<div class="trace">'+items.map((s,j)=>(j?' → ':'')+'<b class="'+(idx===j?'here':j<idx?'done':'')+'">'+s+'</b>').join('')+'</div>';
+function state(){return box('上位机请求演练',`<p class="labinfo">先试一次错误顺序，再依次点准备请求、准备完成、投入请求。下面两个“完成”按钮代表本机内部事件。</p>${trace(stateList.slice(0,4),L.state===4?-1:L.state)}<div class="row"><div class="big">当前 · ${stateList[L.state]}</div>${btn('重新演练','reset','link')}</div>${[0,1].map((v,i)=>'<div class="labbtn"><span class="small" style="align-self:center">'+(i?'内部事件':'上位请求')+'</span>'+events.map((e,j)=>[1,5].includes(j)===!!i?btn(e,'event:'+j):'').join('')+'</div>').join('')}${logView()}`,tag('按草案演示','gold'))}
+const stepsData=[
+['等排水权','确认共用缓冲罐可接收排液并取得排水权。','允许排液','缓冲罐已满','B-H 触发，暂时等待，不能开排液阀。'],
+['排至下限','先撤销加热许可，停止 P-1，再开 D-1。目标液位暂用下限 1。','目标失液且延时完成','收到中止','关闭 D-1，释放排水权，转中止处理。清理完回停止。'],
+['补水','已关排液阀并释放排水权。确认 W-OK 有效、L1-1 未触发，再打开补水阀 V-1。','补到目标液位','上限触发','关闭补水，报 AL-H。后续去向按评审结果确定。'],
+['启动循环','补水已关。确认 L1-4 有液、泵启动条件满足，启动 P-1，等待流量。加热许可仍为 OFF。','流量在时限内建立','启泵后无流量','确认超时，报 AL-S，加热许可保持 OFF，按异常流程处理。'],
+['升温','流量已确认并满足其他前提，发出加热许可。此时仍要监视液位、流量和温度。','到温且持续稳定','升温超时','报 AL-T，转中止处理，撤销加热许可并按步骤清理。'],
+['保温','准备任务完成，向上位机报告准备完成。继续回水保温，等待下一条请求。']];
+function steps(){let j=L.step,a=stepsData[j];return box('手动推演一次准备',trace(stepsData.map(r=>r[0]),j)+`<div class="row"><h3>${j+1} / 6　${a[0]}</h3>${btn('从头推演','reset','link')}</div><p class="space">${a[1]}</p>${L.issue?note(a[4],'warn'):''}<div class="labbtn">${L.issue?btn(j===0?'模拟罐满解除并重新检查':'重新开始',j===0?'retry':'reset','bt primary'):j===5?btn('再练一次','reset','bt primary'):btn(a[2]+' '+ic('right'),'advance','bt primary')+btn(a[3],'issue')}</div><p class="small">六个观察点对应步骤表中的三步。这里点击的是纸面事件，未连接实际设备。</p>`)}
+function gate(){let [heat,lv,pump,flowOK,other]=L.gates,run=lv&&pump&&other,permit=heat&&run&&flowOK;
+return box('试着撤掉一个许可条件',`<p class="labinfo">先勾选流量，再取消 L1-4。看下方的最终命令怎样变化。其他联锁在本题中合并为一项。</p><div class="grid2"><div>${['步骤请求加热','L1-4 确认有液','步骤请求 P-1 运转','本次启动已确认流量且当前有效','其余许可条件均满足'].map((x,i)=>`<label class="check"><input type="checkbox" data-gate="${i}" ${L.gates[i]?'checked':''}>${x}</label>`).join('')}</div><div><div class="tiles">${tile('泵命令',run?'ON':'OFF',run?'lit':'')}${tile('加热许可',permit?'ON':'OFF',permit?'lit':'wait')}</div>${note(!lv?'下限 2 失液，限制泵和加热。':!other?'其余条件未满足，本题统一阻止输出。':!pump?'步骤没有请求运行泵。':!flowOK?'流量未证实。泵请求可以存在，加热许可仍为 OFF。':!heat?'步骤没有加热请求。':'本题所列条件均满足，许可为 ON。实际加热状态需要另外的反馈。',permit?'good':'warn')}</div></div>`,tag('逻辑简化练习','blue'))}
+const alarmData=[['启动无流量','AL-S','P-1 启动后，确认窗口到期仍未证实流量。','本路不给加热许可，检查泵运行与流量证据。','测例 B · 记录启动时刻和 F-1 判定时刻。'],['运行失流','AL-F','本轮已建立流量，运行时又判定流量低。','撤销加热许可。报警延时不能直接当作许可撤销延时。','另建用例，检查低流量判定与许可变化顺序。'],['下限失液','AL-L','循环中 L1-4 失液。','本路停泵，撤销加热许可。','分别测试启动前无液和运行中失液。'],['缓冲罐满','AL-B','共用 B-H 触发。','暂停槽排液，影响两路。复位及恢复策略需核实。','核对持有排水权的一路和等待中的另一路。']];
+function alarm(){let [name,id,reason,act,test]=alarmData[L.mode];return box('按故障发生时机查报警',chips(alarmData.map(r=>r[0]),L.mode,'mode')+table('报警卡|'+id+' · '+name,[['触发条件',reason],['动作和影响',act],['怎样验证',test]])+btn('打开报警索引','ref:2','link'))}
+
+
+function qevent(id){let Q=L.queue;
+if(id===0){L.full=!L.full;slog(L.full?'模拟 B-H 触发，关排液阀、暂停计时。队列保留。':'模拟已满足消警和恢复条件，队首重新检查后继续。')}
+else if(id===3){if(L.full||!Q.length)slog('当前没有可完成的排液。');else slog('循环 '+Q.shift()+' 排液完成，关阀并释放排水权。')}
+else if(id<0){if(!Q.includes(-id))slog('循环 '+(-id)+' 没有申请。');else{let first=Q[0]===-id;Q.splice(Q.indexOf(-id),1);slog('循环 '+(-id)+(first?' 中止，撤销输出并释放占用。':' 取消等待，移出队列。'))}}
+else if(Q.includes(id))slog('循环 '+id+' 已申请，重复请求不再排队。');
+else{Q.push(id);slog('循环 '+id+' 申请排液，排在第 '+Q.length+' 位。')}
+}
+function queue(){let q=L.queue;return box('两路排液排队实验',`<p class="labinfo">按顺序点击两路申请，再模拟罐满和中止。演示假定罐满后保留顺序，恢复条件满足后重查。实际策略待核。</p><div class="tiles">${[1,2].map(n=>tile('循环 '+n+' · D-'+n,n===q[0]?(L.full?'暂停 · 关阀':'排液 · 开阀'):q.includes(n)?'等待 · 关阀':'空闲 · 关阀',n===q[0]&&!L.full?'lit':q.includes(n)?'wait':'')).join('')}${tile('缓冲罐 B-H',L.full?'上限触发':'未触发',L.full?'wait':'')}</div><div class="labbtn">${[1,2,3,0,-1,-2].map((v,i)=>btn(['循环 1 申请','循环 2 申请','当前排液完成',L.full?'模拟恢复条件满足':'模拟罐满','中止循环 1','中止循环 2'][i],'q:'+v,'bt '+(i<2?'primary':''))).join('')}</div><div class="row"><b>排队顺序　${q.length?q.map(x=>'循环 '+x).join(' → '):'无'}</b>${btn('重新演练','reset','link')}</div>${logView()}`)}
+const faults=[['阀卡开','故障甲 · D-1 卡开','补水时进水又流走，目标液位迟迟不到。','可能报 AL-W。还应看供水压力和液位变化，不能仅凭超时断定阀卡开。'],['阀卡关','故障乙 · D-1 卡关','排液命令已发，液面却不下降。','可能报 AL-D。核对排液去向、液位信号，也要确认是否因罐满暂停。'],['流量卡高','故障丁 · F-1 卡 ON','没有流量，却一直显示有流量。','单靠 F-1 可能发现不了。把检测缺口交给工程评审，不要把 AL-S 当成必然会触发。'],['恢复供电','准备中断电','恢复供电后，液位和阀门位置可能已改变。','恢复表暂拟回停止。重新检查物理状态、旧命令和排水权，再决定能否受理新请求。']];
+function fault(){let f=faults[L.mode];return box('从故障现象反推原因',chips(faults.map(x=>x[0]),L.mode,'mode')+`<h3 class="space">${f[1]}</h3><p>${f[2]}</p><details><summary>怎么发现？哪些结论还不能下？</summary>${note(f[3])}</details>`)}
+const tests=[['测例 A','两路处于停止，缓冲罐可接收排液。','先收到循环 2 的准备请求，随后收到循环 1 请求。','按先申请先排的草案，循环 2 先排，循环 1 等待。观察两个排液命令和资源归属。'],['测例 B','本路满足启泵前提，已发运行指令。','模拟本次流量始终未建立，直到确认时间届满。','全程没有加热许可，超时报 AL-S，按示例预期本路异常停止。'],['测例 C','循环 1 处于准备中的排液阶段。','收到本路中止请求。','D-1 关，排水权释放，清理完成后回到停止。'],['测例 D','本路已处于准备完成（保温）。','上位机发投入请求。','按草案进入投入中，按液位补水，记录是否接受、状态及液位变化。'],['测例 E','本路投入中。','上位机发停止投入请求。','练习丙仍未决。先明确目标状态和是否重新排液，再给出预期，暂不判通过。']];
+function test(){let t=tests[L.mode];return box('预测这次测试的结果',chips(tests.map(x=>x[0]),L.mode,'mode')+table('用例|'+t[0],[['前提',t[1]],['模拟事件',t[2]]])+`<label class="line"><span>先写预测，再核对。预测将随笔记导出。</span><textarea data-pred="${L.mode}" placeholder="阀和泵的命令怎样变？报警、状态和资源如何变化？">${esc(S.pred[L.mode])}</textarea></label><details><summary>查看参考预期</summary>${note(t[3])}</details>`,tag('纸面预测','blue'))}
+const checks=['图纸上的每条主要路径都能追到接口和设备。','点表已区分命令、反馈、被动件和待确认信号。','每一步都写了启动前提、完成条件和异常出口。','联锁、报警与手动维护的限制已逐项核对。','两路同时申请、中途取消和恢复都有处理记录。','每条主要需求都有用例，预期与实际结果分开写。','所有待定事项都有负责角色、影响和关闭证据。'];
+function review(){return box('交付前自查',`<div class="tiles">${tile('答对的小测',passed()+' / 12')+tile('已写的设计项',filled()+' / 24')+tile('课堂讨论题','5 项','wait')}</div><p class="labinfo space">逐条核对自己的草稿。下列勾选仅代表个人检查记录，不改变示例状态。</p>${checks.map((t,i)=>`<label class="check"><input type="checkbox" data-check="${i}" ${S.check[i]?'checked':''}>${t}</label>`).join('')}<div class="labbtn">${btn('查看 5 道讨论题','ref:3')+btn(ic('edit')+' 汇总我的设计','notes','bt primary')}</div>`)}
+const labs={flow,io,level,temp,state,steps,gate,alarm,queue,fault,test,review};
+
+
+const key='classroom-water-lab-v1',fresh=()=>({format:'classroom-water-notes-v1',page:0,picks:Array(12).fill(null),done:Array(12).fill(false),fields:Array(24).fill(''),pred:Array(5).fill(''),check:Array(7).fill(false)});
+let S=fresh(),L,stored=true,modalType='',refMode=0,zoom=100,sheet=0,toastTimer;
+function valid(x){return !!x&&x.format==='classroom-water-notes-v1'&&Number.isInteger(x.page)&&x.page>=0&&x.page<12&&['picks','done','fields','pred','check'].every(k=>Array.isArray(x[k])&&x[k].length===fresh()[k].length&&x[k].every(v=>k==='picks'?v===null||[0,1,2].includes(v):k==='fields'||k==='pred'?typeof v==='string':typeof v==='boolean'))}
+try{const s=JSON.parse(localStorage.getItem(key));if(valid(s))S=s}catch(e){stored=false}
+const passed=()=>S.done.filter(Boolean).length,filled=()=>S.fields.filter(v=>v.trim()).length;
+const markText=()=>stored?'学习记录保存在当前浏览器。移动文件前请在“我的设计”里备份。':'浏览器未允许本地保存。关闭前请在“我的设计”里导出备份。';
+function save(){try{localStorage.setItem(key,JSON.stringify(S));stored=true}catch(e){stored=false}if($('save'))$('save').textContent=markText();if($('meter'))$('meter').textContent=filled()+' / 24 项设计已填写'}
+function toast(s){if($('modal').open){let m=$('msg');if(m)m.textContent=s;return}$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3200)}
+function labInit(){L={mode:0,bits:'0111',band:1,hold:3,state:0,step:0,issue:false,pick:null,gates:[true,true,true,false,true],queue:[],full:false,log:[S.page===8?'两路都空闲，等待申请。':'初始化完成，当前停止。']}}
+function nav(){
+let y=$('rail').scrollTop;
+$('rail').innerHTML=`<div class="pg"><div class="row"><span>课程进度</span><span class="code">${passed()} / 12</span></div><div class="track" role="progressbar" aria-label="答对的小测" aria-valuenow="${passed()}" aria-valuemax="12"><div style="width:${100*passed()/12}%"></div></div><div style="font-weight:400;margin-top:8px" class="small" id="meter">${filled()} / 24 项设计已填写</div></div>`+lessons.map((a,i)=>(i%3===0?'<div class="group">'+['一','二','三','四'][i/3]+'　'+groups[i/3]+'</div>':'')+btn('<span class="num">'+(S.done[i]?ic('tick'):numbered(i+1))+'</span>'+a.nav+(i===S.page?ic('right'):''),'go:'+i,'navbtn '+(i===S.page?'active ':'')+(S.done[i]?'passed':''),i===S.page?'aria-current="step"':'')).join('')+`<div class="save" id="save">${markText()}</div>`;
+$('rail').scrollTop=y;
+let current=$('rail').querySelector('.active');if(current.offsetTop+current.offsetHeight>y+$('rail').clientHeight||current.offsetTop<y)$('rail').scrollTop=Math.max(0,current.offsetTop-140)
+}
+function quizRender(){let j=S.page,[q,opts,ans,why]=lessons[j].quiz,p=S.picks[j];$('quiz').innerHTML=`<div class="row"><h2>一分钟自测</h2>${tag(S.done[j]?'已答对过':'答对后记录进度',S.done[j]?'green':'')}</div><h3>${q}</h3>${opts.map((s,i)=>btn('<span>'+'ABC'[i]+'</span>'+s,'answer:'+i,'choice '+(p===i?(ans===i?'good':'bad'):''),'aria-pressed="'+(p===i)+'"')).join('')}<div aria-live="polite">${p!==null?note((p===ans?'':'再想想。')+why[p],p===ans?'good':'warn'):''}</div>`}
+function walkthrough(){return `<details><summary>看完整示范 · 从 F-1 一个点写到一条测试</summary>
+<div><p>假设你在图纸上找到了循环泵，却不知道什么时候允许加热。先问工艺负责人“怎样才算有水流过温水器”，再沿下面的顺序把答案写进设计。遇到缺失的信息就保留问题。</p>
+${table('拿到什么|下一步怎么想|具体写在哪里',[
+'泵后管线上有 F-1|它能证明流量吗？信号形式、量程与有效性怎么核实？|点表与练习乙。现阶段先记录为待核。',
+'本次启动要确认流量|定义“本次流量已证实”，上次运行的结果不能直接沿用。|传感器判定。补充输入有效性、阈值和滤波约定。',
+'启动后需要等待|多长时间算没流量？计时从哪个信号开始？|参数表。流量确认时间以秒记录，具体值待核。',
+'准备第 3 步要升温|先请求启泵，确认本次流量再允许加热。|动作定义、步骤表、输出矩阵。',
+'仍然没有流量|到达启动确认时限时不给加热许可，并记录本路异常。|联锁与报警。启动未建立为 AL-S，运行中失流另查 AL-F。',
+'需要证明逻辑有效|模拟流量始终无效，记录从启泵到超时的许可、报警号与状态。|测试追溯 测例 B。没有当前版本执行证据时记为未测。'
+])}<p>把 F-1 换成 L1-4，再试一遍。先定位传感器，写清什么时候失液、影响哪个输出、报哪条警，最后补一条能复现的测试。</p></div></details>`}
+function render(focus=false){let i=S.page,a=lessons[i];labInit();nav();
+$('lesson').innerHTML=`<div class="row"><div class="eyebrow">第 ${numbered(i+1)} 课 <i></i> ${groups[Math.floor(i/3)]}</div>${btn('本课要写　'+a.work+' ↓','work','link')}</div>
+<h1 id="heading" tabindex="-1">${a.title}</h1><p class="intro">${a.intro}</p>
+<div id="lab">${labs[a.lab]()}</div>
+${i===0?`<details><summary>第一次学？看看这 12 课怎么用</summary><div>${note('先确认你拿到的两份资料属于同一台设备、同一版配置，记下图号、版本和选配项。然后在每课顶部做一次练习，再照着例子填两项设计，最后答题。答对一题，目录点亮一课。右上角可随时查术语、查点表和翻图纸。在“术语与点表”里可以查到五道课堂讨论题。在“我的设计”中可把 24 项填写内容汇总、打印或导出。')}<p>本课学习 PLC 控制系统的功能设计。P&ID 是管道仪表流程图，PID 调节则是一种自动调节方法。课程不涉及现场接线、整定或真实设备控制。</p></div></details>`:''}
+${i===0||i===11?walkthrough():''}<h2>跟着做</h2>${a.steps.map(([h,t],j)=>`<div class="step"><span class="stepnum">${j+1}</span><div><b>${h}</b><p>${t}</p></div></div>`).join('')}
+<h2>${a.work}怎么写</h2>
+<div class="row"><div class="small">${tag('虚构案例','green')}　表中“拟、建议、待核”表示尚未定案。教学示例仅供练习。</div></div>
+${table(a.head,a.rows)}${note('<b>容易漏掉的事　</b>'+a.warn,'warn')}
+<section id="work" class="work"><div class="row"><h2>动手写 · ${a.work}</h2>${btn('查看我的设计 '+ic('right'),'notes','link')}</div><p class="small" style="margin-top:7px">照着上表试写。两项内容会自动汇入你的设计草稿。</p>${a.fields.map(([name,hint],k)=>`<label class="line"><span>${k+1}. ${name}</span><textarea rows="2" data-f="${i*2+k}" placeholder="${esc(hint)}">${esc(S.fields[i*2+k])}</textarea></label>`).join('')}
+<details><summary>写完再看参考写法</summary><div>${a.fields.map(([name,hint,s])=>`<p><b>${name}</b><br>${s}</p>`).join('')}</div></details></section>
+<section class="quiz" id="quiz"></section>
+<div class="source"><b>课后核对　</b>${a.source}<br>本实验台为虚构案例。所有点位、数值和控制关系均用于教学，不能用于实际设备操作。</div>
+<div class="row foot">${i?btn(ic('left')+' 上一课','go:'+(i-1),'prev'):btn(ic('book')+' 术语和点表','ref:0','prev')}${i<11?btn('下一课　'+lessons[i+1].nav+ic('right'),'go:'+(i+1),'next'):btn('汇总并导出设计 '+ic('right'),'notes','next')}</div>`;quizRender();
+if(focus){window.scrollTo(0,0);$('heading').focus({preventScroll:true})}}
+function refreshLab(){let old=document.activeElement?.dataset?.act,oldGate=document.activeElement?.dataset?.gate,scroll=$('lab').querySelector('.scroller')?.scrollLeft||0;
+$('lab').innerHTML=labs[lessons[S.page].lab]();let el=$('lab').querySelector('.scroller');if(el)el.scrollLeft=scroll;
+let same=Array.from($('lab').querySelectorAll('[data-act],[data-gate]')).find(el=>(old&&el.dataset.act===old)||(oldGate!==undefined&&el.dataset.gate===oldGate));if(same)same.focus({preventScroll:true})}
+const glossary=[
+['P&ID','管道仪表流程图。读接口、设备、管线、流向、仪表和信号关系。项目图例优先。'],
+['位号 / Tag','一件仪表、设备或功能的识别代号。例如 P-1 表示循环 1 的循环泵。'],
+['PLC / I/O','可编程逻辑控制器 / 输入与输出。从 PLC 的角度，读到的是输入，发出的是输出。'],
+['DI / DO','数字量输入 / 输出，常用 ON 和 OFF 两种状态来说明。'],['AI / AO','模拟量输入 / 输出，表示温度、压力、开度等连续数值。'],
+['IN / OUT / RET','共用进水、各路送水和回水口。编号 1 或 2 表示回路。'],
+['L / F / T','本例用 L 表示液位开关，F 表示流量检测，T 表示槽温。'],
+['P / G / H','循环泵、过滤器、加热器。H 在点表中指加热许可输出。'],
+['V / D / R','本例分别表示补水、排水、回水阀。M 是手动总阀。'],
+['T-1 / U-1','分别监视储水槽温度和泵后的管路温度。测点决定了测量值的实际含义。'],
+['SV / PV','在温控语境指设定值和实测值。'],
+['准备 / 保温 / 投入','先把水准备到规定状态，再保持温度等待，收到投入请求后向用水设备供水。'],
+['联锁 / 许可','联锁在特定条件下限制动作。许可表示具备执行某动作的条件，不能证明动作已发生。'],
+['C&E / FMEA','原因与结果矩阵 / 失效模式与影响分析。前者写条件怎样影响输出，后者从部件故障推断后果。'],
+['EMO / 复位','紧急停止 / 在规定条件下解除故障锁存。确认报警、复位、重新启动是不同事件。'],
+['OP / ? / 空白','OP 是选件。示例表里的问号是待确认建议，空白表示缺信息或尚未分析，不能直接按 OFF 处理。'],
+['握手 / NG','双方用请求、受理或拒绝、完成或异常来同步。NG 表示未接受或不符合要求，含义由双方约定。'],
+['FAT / SAT','工厂验收测试 / 现场验收测试。纸面推演与模拟测试不能替代现场验证。'],
+['控制设计交付物','在本课程中包括设备边界、点表、状态、步骤、矩阵、参数、接口、异常处理和测试记录。']
+];
+const sets=[['术语','名称|新手解释',glossary],['I/O 表','位号|中文用途|类型|范围',pack.io],['报警','编号|含义|触发条件|位号|范围',pack.alarms],['讨论题','编号|思考题|练习提示',pack.questions]];
+function openDialog(kind,title,wide=false){modalType=kind;$('mt').textContent=title;$('modal').className=wide?'wide':'';if(!$('modal').open)$('modal').showModal();$('modal').scrollTop=0;document.body.style.overflow='hidden'}
+function reference(j){refMode=j;openDialog('ref','随手查 · 教学资料',j!==0);
+$('modalbody').innerHTML=chips(sets.map(a=>a[0]),j,'ref')+`<div class="space"><input type="search" id="lookup" aria-label="查找资料" placeholder="输入位号、用途或关键词，如 L1-4、排液"></div><div class="small space" id="count"></div><div id="results"></div><div class="small">${['本页只解释课堂用法，实际图纸以图例为准。','实验台对象清单。被动件与信号点分开统计，F 的信号类型留作练习。','课堂报警卡按原因编号，实际记录需附回路号与发生时间。','试着写下还缺什么资料、谁来确认、用什么方法验证。'][j]}</div>`;lookup('');$('lookup').focus()}
+function lookup(v){let [t,cols,data]=sets[refMode],rows=data.filter(r=>r.join(' ').toLowerCase().includes(v.trim().toLowerCase()));$('count').textContent='找到 '+rows.length+' / '+data.length+' 条';$('results').innerHTML=rows.length?table(cols,rows.map(r=>r.map(esc))):note('没有找到，请缩短关键词或切换上方分类。')}
+
+function sketch(n){
+const col='#214257',b='#1263b2',h='#b34b1c',r='#007463',d='#88457c';
+const txt=(x,y,s,z=17,c=col,bold=0)=>`<text x="${x}" y="${y}" font-size="${z}" fill="${c}" font-weight="${bold?700:400}">${s}</text>`;
+const path=(a,c=col,w=3)=>`<path d="${a}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linejoin="round"/>`;
+const box=(x,y,w,t,s,c=col,bg='white')=>`<rect x="${x}" y="${y}" width="${w}" height="${t}" fill="${bg}" stroke="${c}" stroke-width="2" rx="6"/>`+(s?txt(x+w/2,y+t/2+6,s,17,c,1):'');
+const circle=(x,y,s)=>`<circle cx="${x}" cy="${y}" r="25" fill="white" stroke="${col}" stroke-width="2"/>`+txt(x,y+6,s,16,col,1);
+const arrow=(x,y,c,angle=0)=>`<path d="M-8 -7 L8 0 L-8 7Z" fill="${c}" transform="translate(${x} ${y}) rotate(${angle})"/>`;
+const valve=(x,y,t)=>`<g transform="translate(${x} ${y})" stroke="${col}" stroke-width="2" fill="white"><path d="M-15 -10L15 10V-10L-15 10ZM0 0V-17"/><path d="M-10 -17a10 8 0 0 1 20 0Z"/></g>`+txt(x,y+34,t,16,col,1);
+let a=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 620" width="1120" height="620" font-family="Microsoft YaHei, sans-serif" text-anchor="middle"><rect width="1120" height="620" fill="white"/><rect x="10" y="10" width="1100" height="600" fill="white" stroke="#b8cbd4"/>`;
+a+=txt(560,54,n?'温水实验台 · 循环 '+n+' 的管路和仪表':'温水实验台 · 两路供回水与共用缓冲罐',26,col,1);
+['补水','供水','回流','排水'].forEach((s,j)=>{let x=305+j*145,c=[b,h,r,d][j];a+=path('M'+x+' 89h45',c)+arrow(x+39,89,c)+txt(x+78,95,s,16,c,1)});
+a+=path('M36 114H1084M36 551H1084','#c4d4db',1.5);
+if(!n){
+a+=box(39,276,112,60,'IN 水源',b)+path('M151 306H201V216H302M201 306V398H302',b)+txt(120,257,'M / REG',16,b)+txt(162,372,'W-OK',14,b);
+for(let j of [1,2]){
+let y=216+(j-1)*182;
+a+=arrow(273,y,b)+box(302,y-38,148,76,'储水槽 '+j,col,'#eff8fc')+path('M450 '+y+'H899',h)+arrow(844,y,h)+box(899,y-42,157,84,'杯架 '+j);
+a+=path('M978 '+(y-42)+'v-25H376v29',r)+arrow(687,y-67,r,180)+txt(813,y-77,'RET-'+j,16,r)+txt(795,y-14,'OUT-'+j,16,h);
+a+=circle(534,y,'P-'+j)+circle(644,y,'H-'+j)+txt(534,y+48,'循环泵',15)+txt(644,y+48,'加热器',15);
+}
+a+=path('M254 388V408','white',12)+path('M348 254V291H254V504H718M402 436V504',d)+arrow(641,504,d)+txt(301,279,'D-1',15,d,1)+txt(433,482,'D-2',15,d,1);
+a+=`<circle cx="402" cy="504" r="5" fill="${d}"/>`+box(718,479,210,50,'共用缓冲罐 · B-H',d,'#fcf4fa')+path('M928 504H1062',d)+arrow(1058,504,d)+txt(994,486,'重力排水',15,d);
+}else{
+a+=box(286,251,249,182,'',col,'#f1f8fb')+txt(353,306,'储水槽 '+n,19,col,1)+txt(353,351,'20 L',23,col,1);
+for(let j=1;j<=4;j++){let y=237+j*42;a+=path('M513 '+y+'h22',col,2)+txt(461,y+5,'L'+n+'-'+j,16,col,1)}
+a+=box(40,310,92,48,'IN',b)+path('M132 334H286',b)+valve(199,334,'V-'+n)+arrow(263,334,b)+txt(161,409,'共用进水条件 W-OK',15,b);
+a+=path('M344 251V217',col,2)+circle(344,197,'T-'+n)+txt(344,155,'槽温',15);
+a+=path('M535 384H996V294',h)+circle(610,384,'P-'+n)+circle(731,384,'F-'+n)+box(797,360,75,48,'G-'+n)+circle(930,384,'H-'+n)+arrow(996,323,h,-90);
+a+=txt(610,434,'泵',15)+txt(731,434,'流量',15)+txt(834,434,'过滤器',15)+txt(930,434,'加热器',15)+txt(1040,348,'OUT-'+n,16,h,1);
+a+=path('M666 384V309',col,2)+circle(666,286,'U-'+n)+txt(666,242,'泵后温度',15);
+a+=box(921,227,151,67,'杯架 '+n)+path('M996 227V165H454V251',r)+arrow(454,229,r,90)+arrow(593,165,r,180)+valve(758,165,'R-'+n)+txt(897,151,'RET-'+n,16,r,1);
+a+=path('M374 433V493H797',d)+valve(555,493,'D-'+n)+arrow(721,493,d)+box(797,470,253,46,'共用缓冲罐 · B-H',d);
+}
+return a+txt(560,586,'虚构教学图   /   非施工图      ·      阀门符号不表示当前开闭状态      ·      0'+(n+1)+' / 03',15,'#496777')+'</svg>'}
+function drawings(){openDialog('draw','实验台 P&ID · 虚构教学图',true);$('modalbody').innerHTML=`<div class="row">${chips(['01 系统总览','02 循环 1','03 循环 2'],sheet,'sheet')}<div class="tools">${btn('−','minus','bt','aria-label="缩小"')}${btn(zoom===100?'适应宽度':zoom+'%','fit')}${btn('＋','plus','bt','aria-label="放大"')}${btn(ic('down')+' 保存本页 SVG','diagram')}</div></div><div id="viewer" class="scroller" tabindex="0"><img alt="实验台教学图 第 ${sheet+1} 页" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(sketch(sheet))}" style="width:${zoom}%"></div><p class="small space">放大后可左右滚动。实验台共用入口的总手阀 M 和减压阀 REG 在总览中标示。所有编号均为课堂自编，仅用于练习。</p>`}
+
+function download(blob,name){let link=document.createElement('a');let url=URL.createObjectURL(blob);link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+
+
+function workHtml(){return `<p class="muted small">双槽温水实验台 · 教学草稿　｜　已写 ${filled()} / 24 项，答对 ${passed()} / 12 课。仅供练习，未作工程审批。</p>`+lessons.map((a,i)=>`<div class="entry"><div class="row"><h3>${numbered(i+1)}　${a.work}</h3>${btn('回去填写','jump:'+i,'link')}</div>${a.fields.map(([name],k)=>'<p><b>'+name+'</b>'+esc(S.fields[i*2+k].trim()||'（未填写）')+'</p>').join('')}</div>`).join('')+'<h2 class="space">用例预测 · 非执行记录</h2>'+tests.map(([id],i)=>`<div class="entry"><p>${id}　${esc(S.pred[i].trim()||'未预测')}</p></div>`).join('')+'<h2 class="space">个人交付自查</h2>'+checks.map((v,k)=>'<p>'+(S.check[k]?'[已自查] ':'[待检查] ')+v+'</p>').join('')}
+function notes(){openDialog('notes','我的设计草稿');$('modalbody').innerHTML=`<div class="tools">${btn(ic('down')+' 导出草稿','export','bt primary')+btn('打印 / 存为 PDF','print')+btn('空白模板','template')}</div><details><summary>进度备份与恢复</summary><div><p class="small">${markText()} 导出备份会保存课程、答题、设计、用例预测和自查记录。练习面板切换课程后重新开始。导入会先请求确认再替换当前记录。</p><div class="labbtn">${btn('导出备份','backup')+btn('导入备份','import')}<input type="file" accept=".json,application/json" id="recover" hidden></div></div></details><div id="msg" role="status" class="small"></div>${workHtml()}`}
+function textDoc(blank=false){let lines=['双槽温水实验台 | '+(blank?'控制设计练习模板':'个人控制设计草稿'),'教学练习 · 不作为工程批准或验收记录','双槽实验台 · 虚构课堂案例',''];
+lessons.forEach((a,i)=>{lines.push(numbered(i+1)+'  '+a.work,'-------------------------------------');a.fields.forEach(([name,h],j)=>lines.push(name+'（'+h+'）',blank?'':S.fields[2*i+j].trim()||'待填写',''));lines.push('资料定位　'+a.source,'')});
+lines.push('用例预测（非执行结果）');tests.forEach(([id,pre,event],i)=>lines.push(id+'　'+pre+event,blank?'':S.pred[i].trim()||'待预测',''));lines.push('交付前自查',...checks.map((v,i)=>(!blank&&S.check[i]?'[x] ':'[ ] ')+v),'','课堂讨论题',...pack.questions.map(([id,q])=>id+'　'+q));return lines.join('\r\n')}
+function go(n){if(n<0||n>=lessons.length)return;S.page=n;document.body.classList.remove('show');if($('modal').open)$('modal').close();save();render(true)}
+function printPrep(){$('paper').innerHTML='<h1>控制系统设计草稿</h1>'+workHtml()}
+window.addEventListener('beforeprint',printPrep);
+$('modal').addEventListener('close',()=>{document.body.style.overflow='';modalType='';$('modalbody').innerHTML=''});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.body.classList.remove('show');if(e.key==='Enter'||e.key===' '){if(e.target.classList?.contains('node')){e.preventDefault();act(e.target.dataset.act)}}});
+document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(b)act(b.dataset.act)});
+document.addEventListener('input',e=>{let t=e.target;if(t.id==='lookup'){lookup(t.value);return}if(t.hasAttribute('data-f'))S.fields[+t.dataset.f]=t.value;else if(t.hasAttribute('data-pred'))S.pred[+t.dataset.pred]=t.value;else return;save()});
+let incoming=null;
+document.addEventListener('change',async e=>{let t=e.target;
+if(t.dataset.gate!==undefined){L.gates[+t.dataset.gate]=t.checked;refreshLab()}
+if(t.dataset.check!==undefined){S.check[+t.dataset.check]=t.checked;save()}
+if(t.id==='recover'&&t.files[0]){try{let f=t.files[0];if(f.size>4000000)throw Error();let cand=JSON.parse(await f.text());if(!valid(cand))throw Error();incoming=cand;if($('msg'))$('msg').innerHTML=note('备份含 '+cand.fields.filter(x=>x.trim()).length+' 项设计内容。确认替换本浏览器中的当前学习记录？','warn')+'<div class="labbtn">'+btn('确认导入','yes','bt primary')+btn('取消','no')+'</div>'}catch{toast('无效的教程备份。请选择本教程导出的 JSON 文件。')}t.value=''}});
+function act(action){let [k,v]=action.split(':'),n=Number(v);
+switch(k){
+case 'go':go(n);return;
+case 'jump':go(n);$('work').scrollIntoView();return;
+case 'menu':document.body.classList.toggle('show');return;
+case 'work':$('work').scrollIntoView();return;
+case 'ref':reference(n);return;
+case 'draw':zoom=100;sheet=0;drawings();return;
+case 'sheet':zoom=100;sheet=n;drawings();return;
+case 'plus':case 'minus':case 'fit':{zoom=k==='fit'?100:Math.min(400,Math.max(100,zoom+(k==='plus'?50:-50)));let img=$('viewer').querySelector('img');img.style.width=zoom+'%';$('modalbody').querySelector('[data-act="fit"]').textContent=zoom===100?'适应宽度':zoom+'%';return}
+case 'diagram':download(new Blob([sketch(sheet)],{type:'image/svg+xml;charset=utf-8'}),'双槽实验台_教学图'+(sheet+1)+'.svg');return;
+case 'close':$('modal').close();return;
+case 'notes':notes();return;
+case 'print':printPrep();window.print();return;
+case 'export':case 'template':download(new Blob(['\ufeff',textDoc(k==='template')],{type:'text/plain;charset=utf-8'}),k==='export'?'我的控制设计草稿.txt':'控制设计练习模板.txt');return;
+case 'backup':download(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}),'双槽教程_进度备份.json');return;
+case 'import':$('recover').click();return;
+case 'yes':if(incoming){S=incoming;incoming=null;go(S.page);toast('已恢复学习进度和草稿。')}return;
+case 'no':incoming=null;$('msg').textContent='已取消，原记录保留。';return;
+case 'answer':S.picks[S.page]=n;if(n===lessons[S.page].quiz[2])S.done[S.page]=true;save();nav();quizRender();if(S.page===11)refreshLab();$('quiz').querySelector('[aria-pressed=true]').focus({preventScroll:true});return;
+case 'mode':L.mode=n;L.point=null;L.pick=null;break;
+case 'point':L.point=L.point===v?null:v;break;
+case 'io':L.pick=n;break;
+case 'bit':L.bits=L.bits.slice(0,n)+(L.bits[n]==1?'0':'1')+L.bits.slice(n+1);break;
+case 'bits':L.bits=v;break;
+case 'band':L.band=n;break;
+case 'hold':L.hold=n+2;break;
+case 'event':stateEvent(n);break;
+case 'q':qevent(n);break;
+case 'reset':labInit();break;
+case 'advance':if(L.step<5)L.step++;break;
+case 'issue':L.issue=true;break;
+case 'retry':L.issue=false;break;
+default:return;
+}refreshLab()}
+$('x').innerHTML=ic('close');$('menubtn').innerHTML=ic('menu');
+$('tools').innerHTML=[['draw','教学图纸','draw'],['book','术语与点表','ref:0'],['edit','我的设计','notes']].map(([icon,text,a],j)=>btn(ic(icon)+'<span>'+text+'</span>',a,j===2?'bt primary':'bt barlink','aria-label="'+text+'" title="'+text+'"')).join('');
+render();save();
+</script></body></html>
