@@ -74,9 +74,22 @@ h3{font-size:15px;margin:18px 0 2px;padding-left:9px;border-left:4px solid var(-
 #osm{position:fixed;left:6px;top:calc(4px + env(safe-area-inset-top,0px));font-size:10px;line-height:1;padding:3px 5px;border-radius:4px;background:#ffffffb0;color:#27384a;text-decoration:none}
 @media(min-width:900px){#sheet,#sheet[data-s]{left:14px;right:auto;top:14px;bottom:14px;width:386px;height:auto;border-radius:16px}#sheet[data-s=min] #body{display:block}#grip,#next{display:none!important}#tabs{order:0;border:0;border-bottom:1px solid var(--line)}#body{padding-top:12px}.bar{left:414px;right:auto;max-width:460px}#card{margin-top:10px}#load,#fail{inset:0 0 0 400px}#osm{left:auto;right:8px;top:auto;bottom:4px}}
 @media(prefers-reduced-motion:reduce){#sheet,#toast{transition:none}}
+/* 静态版：脚本没跑起来时显示 */
+.js #static{display:none}
+html:not(.js),html:not(.js) body{height:auto;overflow:auto;background:var(--bg)}
+html:not(.js) body>:not(#static){display:none}
+#static{max-width:680px;margin:0 auto;padding:16px 16px 40px}
+#static h1{font-size:21px;margin:0 0 10px}#static h2{font-size:19px;margin:30px 0 4px}#static p{margin:4px 0 10px;font-size:14px;color:var(--sub)}
+#static .tip{background:var(--fill);border-radius:10px;padding:11px 13px;font-size:14px}#static .tip a{display:block;margin:6px 0;color:#0b5fd0;word-break:break-all}
+#static .map{display:block;width:100%;border-radius:10px}#static li{flex-wrap:nowrap;align-items:baseline;gap:12px;padding:9px 0}#static li span{flex:1;min-width:0}
+#static p i{display:inline-block;font-style:normal;font-size:12px;line-height:20px;width:20px;border-radius:10px;text-align:center;color:#fff;margin:0 4px 0 8px}
+.map text{font-weight:700;text-anchor:middle}.map .land text{font-size:27px;stroke:#fff;stroke-width:6px;paint-order:stroke}.map .dots text{font-size:25px;fill:#fff}.map .dots circle{stroke:#fff;stroke-width:3px}
+.map .way{fill:none;stroke:#e8405e;stroke-width:7px;stroke-linejoin:round;stroke-linecap:round}
 </style>
+<script>document.documentElement.className='js';if(![].at)Array.prototype.at=function(i){return this[i<0?this.length+i:i]};</script>
 </head>
 <body>
+<main id="static"><!--STATIC--></main>
 <canvas id="view" aria-label="上海迪士尼乐园 3D 地图"></canvas>
 <div id="labels"></div>
 <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">地图数据 © OpenStreetMap 贡献者</a>
@@ -91,6 +104,7 @@ h3{font-size:15px;margin:18px 0 2px;padding-left:9px;border-left:4px solid var(-
 <div id="card" hidden></div><div id="body"></div>
 <nav id="tabs" role="tablist"><button role="tab" data-t="route">路线</button><button role="tab" data-t="near">找附近</button><button role="tab" data-t="time">时刻表</button><button role="tab" data-t="rides">项目</button></nav>
 </section>
-<script type="module">/*BUNDLE*/</script>
+<script>/*BUNDLE*/</script>
+<script>if(!window.__map)document.documentElement.className='';</script>
 </body>
 </html>

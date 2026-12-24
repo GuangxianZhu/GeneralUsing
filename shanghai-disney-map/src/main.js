@@ -173,5 +173,5 @@ $('#leg button').onclick = clearLeg; $('#play button').onclick = stopPlay;
 plan = simulate(nav, todo(), options()); sheet('half');
 setTimeout(() => { try { init3D(); } catch (err) { console.error(err); $('#fail').hidden = false; } $('#load').remove(); refresh(); if (R3 && innerWidth < 900) R3.fly([85, -20], 1500, new THREE.Vector3(.52, 0, .85).normalize()); }, 30);
 setInterval(() => { if (st.live && open < 0 && !document.activeElement?.matches('input,select')) refresh(); }, 60000);
-if ('serviceWorker' in navigator && isSecureContext && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+try { if ('serviceWorker' in navigator && isSecureContext && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch { /* 受限的内嵌窗口不让用，跳过 */ }
 window.__map = { get R3() { return R3; }, get plan() { return plan; }, st, setMe, select, nav };

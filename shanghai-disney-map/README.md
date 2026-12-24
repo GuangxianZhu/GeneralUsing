@@ -1,6 +1,6 @@
 # 上海迪士尼 3D 游玩地图
 
-手机和电脑都能用的 3D 园区地图：排路线、找附近、看时刻表。单个网页，约 0.8 MB。
+手机和电脑都能用的 3D 园区地图：排路线、找附近、看时刻表。单个网页，约 1 MB。
 
 [▶ 在线打开](https://guangxianzhu.github.io/GeneralUsing/shanghai-disney-map/)
 
@@ -24,7 +24,11 @@
 
 ## 离线用
 
-下载 `index.html`，双击打开。这种方式一般用不了手机定位，点「定位」后在图上点一下自己的位置就行。
+**手机**：不用下载文件。用 Safari 或 Chrome 打开一次上面的在线版，等 3D 画面出来，之后断网也能再打开。
+
+**电脑**：下载 `index.html`，双击打开。
+
+手机上点开下载的 `index.html`，看到的往往是文件预览，它不运行网页程序，会显示静态版：平面图、三条路线、设施位置和时刻表。安卓可以在「打开方式」里选 Chrome 进入 3D 版。本地文件一般用不了手机定位，点「定位」后在图上点一下自己的位置就行。
 
 ## 数据说明
 
@@ -48,6 +52,7 @@ npm run build    # 生成 index.html
 | 排程和步行导航 | `src/plan.js` |
 | 3D 场景 | `src/scene.js` |
 | 界面 | `src/main.js`、`src/template.html` |
+| 静态版 | `src/static.js` |
 
 地图数据要更新时，从 Overpass 导出园区范围的 `osm.json`（`out body geom`），再运行：
 
