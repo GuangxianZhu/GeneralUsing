@@ -7,6 +7,7 @@ import { makeNav, simulate, optimize, waitAt, toMin, toStr, SPEED } from './plan
 import { buildScene, makeRoute } from './scene.js';
 
 const $ = s => document.querySelector(s), nav = makeNav(NAV), mobile = Math.min(innerWidth, innerHeight) < 620;
+const WIDE = matchMedia('(min-width:900px),(orientation:landscape) and (max-height:500px)'); // 面板在左边
 const KEY = 'shdr-map-v1', CLOSE = toMin(HOURS.close);
 const fromPreset = p => p.s.map(s => Array.isArray(s) ? { id: s[0], slot: s[1] } : { id: s });
 let st = { stops: fromPreset(PRESETS[0]), start: HOURS.open, crowd: 1, live: false, preset: 0, gcj: false };
@@ -23,7 +24,7 @@ function toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('o
 function options() {
   const done = st.stops.filter(s => s.done), n = nowMin();
   if (!st.live) return { start: toMin(st.start), from: GATE.p, crowd: st.crowd, close: CLOSE };
-  return { start: Math.max(n, toMin(HOURS.open)), from: me || (done.length ? byId[done.at(-1).id].p : GATE.p), crowd: st.crowd, close: CLOSE };
+  return { start: n > CLOSE ? toMin(HOURS.open) : Math.max(n, toMin(HOURS.open)), from: me || (done.length ? byId[done.at(-1).id].p : GATE.p), crowd: st.crowd, close: CLOSE };
 }
 const todo = () => st.live ? st.stops.filter(s => !s.done) : st.stops;
 function refresh() { plan = simulate(nav, todo(), options()); save(); draw(); drawRoute(); syncLabels(); }
@@ -39,7 +40,7 @@ function init3D() {
   R3 = { renderer, camera, ctl, route, pin, ...w }; let active = 0, last = 0, tween = null; const bump = () => { active = performance.now(); }; R3.bump = bump;
   ctl.addEventListener('change', bump); addEventListener('pointerdown', bump, true);
   R3.setMode = k => { w.setMode(k, renderer); R3.mode = k; $('#mode').innerHTML = { day: '☀️<i>白天</i>', dusk: '🌇<i>黄昏</i>', night: '🎆<i>夜晚</i>' }[k]; document.body.dataset.mode = k; bump(); };
-  R3.resize = () => { const W = innerWidth, H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; const side = W >= 900, cover = side ? 0 : $('#sheet').getBoundingClientRect().height; camera.setViewOffset(W, H, side ? -200 : 0, side ? 0 : Math.min(cover, H * .5) / 2, W, H); camera.updateProjectionMatrix(); bump(); };
+  R3.resize = () => { const W = innerWidth, H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; const side = WIDE.matches, box = $('#sheet').getBoundingClientRect(), cover = side ? 0 : box.height; camera.setViewOffset(W, H, side ? -box.right / 2 : 0, side ? 0 : Math.min(cover, H * .5) / 2, W, H); camera.updateProjectionMatrix(); bump(); };
   R3.fly = (p, d = 230, dir) => { const t0 = ctl.target.clone(), c0 = camera.position.clone(), t1 = new THREE.Vector3(p[0], 0, -p[1]), v = dir || camera.position.clone().sub(ctl.target).setY(0).normalize(); const c1 = t1.clone().addScaledVector(v, d * .72).setY(d * .7); tween = { t: performance.now(), t0, c0, t1, c1 }; };
   R3.play = null;
   const v = new THREE.Vector3();
@@ -67,11 +68,13 @@ function syncLabels() {
   R3.bump();
 }
 function placeLabels(v) {
-  const W = innerWidth, H = innerHeight, cam = R3.camera, D = cam.position.distanceTo(R3.ctl.target), used = [], sorted = [...labels.values()].sort((a, b) => b.pr - a.pr);
+  const W = innerWidth, H = innerHeight, cam = R3.camera, D = cam.position.distanceTo(R3.ctl.target), box = q => { const r = $(q).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+  const panel = box('#sheet'), side = box('#side'), left = WIDE.matches ? panel[2] : 0, used = [panel, side, box('#osm'), box('#leg'), box('#play')],   // 名牌避开按钮和面板
+    sorted = [...labels.values()].sort((a, b) => b.pr - a.pr);
   for (const l of sorted) {
     v.set(l.p[0], l.y, -l.p[1]).project(cam); let ok = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 && !(l.near && D > 330) && !(l.far && D < 260);
-    const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H; if (!l.w) { l.el.style.display = ''; l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; l.vis = true; }
-    if (ok) { const a = [x - l.w / 2 - 2, y - l.h - 2, x + l.w / 2 + 2, y + 2]; ok = !used.some(b => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]); if (ok) used.push(a); }
+    let x = (v.x + 1) / 2 * W; const y = (1 - v.y) / 2 * H; if (!l.w) { l.el.style.display = ''; l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; l.vis = true; }
+    if (ok) { ok = x >= left && x <= W && y - l.h > 2; const max = y > side[1] && y - l.h < side[3] ? side[0] : W; x = Math.max(left + l.w / 2 + 4, Math.min(max - l.w / 2 - 4, x)); const a = [x - l.w / 2 - 2, y - l.h - 2, x + l.w / 2 + 2, y + 2]; ok = ok && !used.some(b => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]); if (ok) used.push(a); }
     if (ok !== l.vis) { l.el.style.display = ok ? '' : 'none'; l.vis = ok; } if (ok) l.el.style.transform = `translate(${(x - l.w / 2).toFixed(1)}px,${(y - l.h).toFixed(1)}px)`;
   }
 }
@@ -79,7 +82,7 @@ function drawRoute() {
   if (!R3) return; if (leg) { R3.route.set([nav.path(leg[0], leg[1])], '#1677ff', 5); return; }
   let a = options().from; R3.route.set(plan.rows.map(r => { const q = nav.path(a, r.poi.p); a = r.poi.p; return q; })); R3.bump();
 }
-function showLeg(from, id, text) { leg = [from, byId[id].p]; drawRoute(); const m = nav.dist(...leg); $('#leg').hidden = false; $('#leg span').textContent = text || `到「${byId[id].n}」${meters(m)}，走 ${Math.ceil(m / SPEED)} 分钟`; const mid = [(leg[0][0] + leg[1][0]) / 2, (leg[0][1] + leg[1][1]) / 2]; R3?.fly(mid, Math.max(190, Math.hypot(leg[0][0] - leg[1][0], leg[0][1] - leg[1][1]) * 1.5)); if (innerWidth < 900) sheet('half'); }
+function showLeg(from, id, text) { leg = [from, byId[id].p]; drawRoute(); const m = nav.dist(...leg); $('#leg').hidden = false; $('#leg span').textContent = text || `到「${byId[id].n}」${meters(m)}，走 ${Math.ceil(m / SPEED)} 分钟`; const mid = [(leg[0][0] + leg[1][0]) / 2, (leg[0][1] + leg[1][1]) / 2]; R3?.fly(mid, Math.max(190, Math.hypot(leg[0][0] - leg[1][0], leg[0][1] - leg[1][1]) * 1.5)); if (!WIDE.matches) sheet('half'); }
 function clearLeg() { leg = null; $('#leg').hidden = true; drawRoute(); }
 
 // ---------- 播放路线 ----------
@@ -116,15 +119,18 @@ function locate() {
 }
 
 // ---------- 面板 ----------
-function sheet(s) { $('#sheet').dataset.s = s; }
+function sheet(s) { $('#sheet').dataset.s = document.body.dataset.sheet = s; }
+let cardY = 0; function showCard(on) {                        // 手机半屏时详情卡会盖住列表，关掉后回到原来滚到的位置
+  const b = $('#body'), c = $('#card'); if (on && c.hidden) cardY = b.scrollTop; c.hidden = !on; $('#sheet').classList.toggle('card', on); if (on) c.scrollTop = 0; else { if (!b.scrollTop) b.scrollTop = cardY; if (R3) R3.parade.visible = false; }
+}
 function select(id) {
   const p = byId[id], i = st.stops.findIndex(s => s.id === id), o = me || GATE.p, m = nav.dist(o, p.p), c = $('#card'); if (id === 'gate') { R3?.fly(p.p, 200); return; }
-  const facts = [LANDS[p.land]?.n, p.k === 'ride' && (p.h ? `身高 ≥ ${p.h} cm` : '身高不限'), p.k === 'ride' && !p.s && `现在估计排 ${waitAt(p, Math.min(CLOSE, Math.max(510, nowMin())), st.crowd)} 分`, p.k === 'show' && (p.slots.length ? `参考场次 ${p.slots.join('、')}` : '场次看 App'), p.ride && `${p.k === 'show' ? '时长' : '体验'}约 ${p.ride} 分`].filter(Boolean);
+  const facts = [LANDS[p.land]?.n, p.k === 'ride' && (p.h ? `身高 ≥ ${p.h} cm` : p.d.includes('身高') ? '' : '身高不限'), p.k === 'ride' && !p.s && `现在估计排 ${waitAt(p, Math.min(CLOSE, Math.max(510, nowMin())), st.crowd)} 分`, p.k === 'show' && (p.slots.length ? `参考场次 ${p.slots.join('、')}` : '场次看 App'), p.ride && `${p.k === 'show' ? '时长' : '体验'}约 ${p.ride} 分`].filter(Boolean);
   c.innerHTML = `<button class="x" aria-label="关闭">×</button><h2>${p.n}</h2>${p.s ? `<p class="warn">${p.s}</p>` : ''}<p class="facts">${facts.map(f => `<span>${f}</span>`).join('')}</p>${p.d ? `<p>${p.d}</p>` : ''}<div class="row"><button class="pri" data-a="go">${me ? '从我这里' : '从入口'}走 ${Math.ceil(m / SPEED)} 分钟</button>${p.k in KINDS && p.k !== 'food' ? '' : `<button data-a="add">${i < 0 ? '加进路线' : '移出路线'}</button>`}</div>`;
-  c.hidden = false; c.querySelector('.x').onclick = () => { c.hidden = true; R3 && (R3.parade.visible = false); };
-  c.querySelector('[data-a=go]').onclick = () => { c.hidden = true; showLeg(o, id); };
-  const add = c.querySelector('[data-a=add]'); if (add) add.onclick = () => { if (i < 0) addStop(id); else { st.stops.splice(i, 1); open = -1; toast('已移出路线'); } st.preset = -1; c.hidden = true; clearLeg(); refresh(); };
-  if (R3) { R3.parade.visible = id === 'parade'; R3.fly(p.p, id === 'parade' ? 420 : 210); } if (innerWidth < 900 && $('#sheet').dataset.s === 'full') sheet('half');
+  showCard(true); c.querySelector('.x').onclick = () => showCard(false);
+  c.querySelector('[data-a=go]').onclick = () => { showCard(false); showLeg(o, id); };
+  const add = c.querySelector('[data-a=add]'); if (add) add.onclick = () => { if (i < 0) addStop(id); else { st.stops.splice(i, 1); open = -1; toast('已移出路线'); } st.preset = -1; showCard(false); clearLeg(); refresh(); };
+  if (R3) { R3.parade.visible = id === 'parade'; R3.fly(p.p, id === 'parade' ? 420 : 210); } if (!WIDE.matches && $('#sheet').dataset.s === 'full') sheet('half');
 }
 function addStop(id, slot) {                                   // 插到总耗时增加最少的位置
   const p = byId[id], s = { id }; if (p.k === 'show') s.slot = slot || p.slots[0] || ''; const o = options(), n = st.stops.filter(x => x.done).length; let best = st.stops.length, bc = 1e9;
@@ -149,6 +155,7 @@ const views = {
   rides: () => Object.entries(LANDS).map(([k, l]) => { const r = RIDES.filter(p => p.land === k); return r.length ? `<h3 style="--c:${l.c}">${l.n}</h3><ul>${r.map(p => { const i = st.stops.some(s => s.id === p.id); return `<li class="${p.s ? 'off' : ''}"><button class="main" data-a="ride" data-v="${p.id}"><time>${p.s ? '停运' : p.w ? `~${p.w} 分` : '免排'}</time><span><b>${p.n}</b><small>${p.h ? `身高 ≥ ${p.h} cm，` : ''}${p.d}</small></span></button>${p.s ? '' : `<button class="plus ${i ? 'on' : ''}" data-a="toggle" data-v="${p.id}" aria-label="${i ? '移出路线' : '加进路线'}">${i ? '✓' : '+'}</button>`}</li>`; }).join('')}</ul>` : ''; }).join('') + '<p class="note">左边是旺季白天的排队估算。</p>',
 };
 function draw() { const b = $('#body'), y = b.scrollTop; b.innerHTML = views[tab](); b.scrollTop = y; document.querySelectorAll('#tabs button').forEach(x => x.setAttribute('aria-selected', x.dataset.t === tab)); const n = plan.rows[0]; $('#next').textContent = n ? `${st.live ? '下一站' : '第一站'}：${n.poi.n}，走 ${n.go} 分` : '还没有安排'; }
+function reveal() { const e = $('#body .open'); if (!e) return; const b = $('#body'), r = e.getBoundingClientRect(), q = b.getBoundingClientRect(); b.scrollTop += r.bottom > q.bottom ? Math.min(r.bottom - q.bottom, r.top - q.top) : Math.min(0, r.top - q.top); }   // 展开的那一站整个露出来
 function copyText() {
   const s = `上海迪士尼路线（走 ${(plan.walk / 1000).toFixed(1)} 公里）\n` + plan.rows.map((r, i) => `${toStr(r.poi.k === 'show' && r.s.slot ? r.begin : r.arrive)} ${i + 1}. ${r.poi.n}${r.poi.k === 'ride' && r.wait ? `（约排 ${r.wait} 分）` : ''}`).join('\n');
   const old = () => { const t = document.createElement('textarea'); t.value = s; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); toast(ok ? '已复制，可以直接粘贴到微信' : '复制失败，请截图'); };
@@ -161,17 +168,17 @@ $('#body').addEventListener('click', e => {
     up() { if (i) { [st.stops[i - 1], st.stops[i]] = [s, st.stops[i - 1]]; open = i - 1; st.preset = -1; } }, down() { if (i < st.stops.length - 1) { [st.stops[i + 1], st.stops[i]] = [s, st.stops[i + 1]]; open = i + 1; st.preset = -1; } }, del() { st.stops.splice(i, 1); open = -1; st.preset = -1; },
     opt() { const o = options(), d = st.live ? st.stops.filter(x => x.done) : [], was = plan.end, wq = plan.queue + plan.walk / SPEED; st.stops = [...d, ...optimize(nav, todo(), o)]; open = -1; const r = simulate(nav, todo(), o), g = Math.round(wq - r.queue - r.walk / SPEED); toast(g > 0 ? `排好了，走路加排队少 ${g} 分钟` : r.end < was ? '排好了' : '已经是比较顺的顺序'); }, clear() { st.stops = []; st.preset = -1; open = -1; },
     gcj() { st.gcj = !st.gcj; toast(st.gcj ? '校正已开，重新点一次定位' : '校正已关'); }, addshow() { addStop(v, b.dataset.t); }, toggle() { const k = st.stops.findIndex(x => x.id === v); if (k < 0) addStop(v); else { st.stops.splice(k, 1); st.preset = -1; toast('已移出路线'); } } };
-  const act = { open() { open = open === i ? -1 : i; draw(); if (open >= 0) R3?.fly(byId[s.id].p, 230); }, go() { const k = plan.rows.indexOf(row); showLeg(k ? plan.rows[k - 1].poi.p : options().from, s.id); }, play: startPlay, copy: copyText, kind() { nearKind = v; draw(); syncLabels(); }, pick() { setPicking(true); }, near() { showLeg(me || GATE.p, v); }, show() { select(v); }, ride() { select(v); } };
+  const act = { open() { open = open === i ? -1 : i; draw(); reveal(); if (open >= 0) R3?.fly(byId[s.id].p, 230); }, go() { const k = plan.rows.indexOf(row); showLeg(k ? plan.rows[k - 1].poi.p : options().from, s.id); }, play: startPlay, copy: copyText, kind() { nearKind = v; draw(); syncLabels(); }, pick() { setPicking(true); }, near() { showLeg(me || GATE.p, v); }, show() { select(v); }, ride() { select(v); } };
   if (edit[a]) { leg = null; $('#leg').hidden = true; stopPlay(); edit[a](); refresh(); } else act[a]?.();
 });
 $('#body').addEventListener('change', e => { const a = e.target.dataset.a, v = e.target.value; if (a === 'start' && v) st.start = v; else if (a === 'crowd') st.crowd = +v; else if (a === 'slot') st.stops[+e.target.dataset.i].slot = v; else return; refresh(); });
-$('#tabs').addEventListener('click', e => { const t = e.target.closest('[data-t]')?.dataset.t; if (!t) return; const s = $('#sheet').dataset.s; if (t === tab && s !== 'min') { if (innerWidth < 900) sheet('min'); return; } tab = t; if (s === 'min') sheet('half'); $('#body').scrollTop = 0; $('#card').hidden = true; draw(); syncLabels(); });
+$('#tabs').addEventListener('click', e => { const t = e.target.closest('[data-t]')?.dataset.t; if (!t) return; const s = $('#sheet').dataset.s; if (t === tab && s !== 'min') { if (!$('#card').hidden) { showCard(false); return; } if (!WIDE.matches) sheet('min'); return; } tab = t; if (s === 'min') sheet('half'); showCard(false); draw(); $('#body').scrollTop = 0; syncLabels(); });
 { const h = $('#grip'); let y0 = null, moved; const L = ['min', 'half', 'full']; h.addEventListener('pointerdown', e => { y0 = e.clientY; moved = 0; h.setPointerCapture(e.pointerId); }); h.addEventListener('pointermove', e => { if (y0 !== null) moved = e.clientY - y0; }); h.addEventListener('pointerup', () => { const i = L.indexOf($('#sheet').dataset.s); sheet(L[Math.abs(moved) < 8 ? (i === 1 ? 2 : 1) : Math.max(0, Math.min(2, i + (moved < 0 ? 1 : -1)))]); y0 = null; }); }
-$('#mode').onclick = () => R3?.setMode({ day: 'dusk', dusk: 'night', night: 'day' }[R3.mode]); $('#gps').onclick = locate; $('#home').onclick = () => { stopPlay(); clearLeg(); $('#card').hidden = true; R3?.fly([85, -20], innerWidth < 900 ? 1500 : 760, new THREE.Vector3(.52, 0, .85).normalize()); };
+$('#mode').onclick = () => R3?.setMode({ day: 'dusk', dusk: 'night', night: 'day' }[R3.mode]); $('#gps').onclick = locate; $('#home').onclick = () => { stopPlay(); clearLeg(); showCard(false); R3?.fly([85, -20], !WIDE.matches ? 1500 : 760, new THREE.Vector3(.52, 0, .85).normalize()); };
 $('#leg button').onclick = clearLeg; $('#play button').onclick = stopPlay;
 
 plan = simulate(nav, todo(), options()); sheet('half');
-setTimeout(() => { try { init3D(); } catch (err) { console.error(err); $('#fail').hidden = false; } $('#load').remove(); refresh(); if (R3 && innerWidth < 900) R3.fly([85, -20], 1500, new THREE.Vector3(.52, 0, .85).normalize()); }, 30);
+setTimeout(() => { try { init3D(); } catch (err) { console.error(err); $('#fail').hidden = false; } $('#load').remove(); refresh(); if (R3 && !WIDE.matches) R3.fly([85, -20], 1500, new THREE.Vector3(.52, 0, .85).normalize()); }, 30);
 setInterval(() => { if (st.live && open < 0 && !document.activeElement?.matches('input,select')) refresh(); }, 60000);
 try { if ('serviceWorker' in navigator && isSecureContext && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch { /* 受限的内嵌窗口不让用，跳过 */ }
 window.__map = { get R3() { return R3; }, get plan() { return plan; }, st, setMe, select, nav };

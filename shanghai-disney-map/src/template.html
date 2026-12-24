@@ -10,6 +10,7 @@
 <style>
 :root{--ink:#1c2a38;--sub:#5d6b7a;--line:#dfe5ea;--bg:#fbfcfd;--fill:#eef2f5;--hit:#e8405e;--safe:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{margin:0;height:100%;overflow:hidden;background:#cbdce6;color:var(--ink);font:15px/1.5 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;overscroll-behavior:none}
 button,input,select{font:inherit;color:inherit}
 button{border:0;background:none;cursor:pointer;padding:0;touch-action:manipulation}
@@ -31,10 +32,13 @@ body.picking #view{cursor:crosshair}
 #side .on{background:#1677ff}#side .on i{color:#fff}
 .bar{position:fixed;left:10px;right:70px;top:calc(26px + env(safe-area-inset-top,0px));max-width:420px;background:var(--ink);color:#fff;border-radius:12px;padding:11px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:14px}
 .bar button{flex:none;padding:5px 11px;border-radius:7px;background:#ffffff26}
-#toast{position:fixed;left:50%;top:76px;transform:translate(-50%,-14px);opacity:0;pointer-events:none;transition:.2s;background:var(--ink);color:#fff;border-radius:9px;padding:9px 14px;font-size:14px;max-width:84vw;z-index:9;width:max-content}
+#toast{position:fixed;left:50%;top:76px;transform:translate(-50%,-14px);opacity:0;pointer-events:none;transition:.2s;background:var(--ink);color:#fff;border-radius:9px;padding:9px 14px;font-size:14px;max-width:calc(100vw - 140px);z-index:9;width:max-content}
+.bar:not([hidden])~#toast{top:128px}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #sheet{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-radius:16px 16px 0 0;box-shadow:0 -3px 18px rgba(20,35,50,.2);display:flex;flex-direction:column;height:48%;transition:height .24s ease}
 #sheet[data-s=min]{height:calc(104px + var(--safe))}#sheet[data-s=full]{height:88%}
+body[data-sheet=full] #side{visibility:hidden}
+#sheet.card[data-s=half]{height:auto;max-height:62%}#sheet.card[data-s=half] #body{display:none}
 #sheet[data-s=min] #body,#sheet[data-s=min] #card{display:none}#sheet:not([data-s=min]) #next{display:none}
 #grip{height:22px;flex:none;touch-action:none;width:100%;display:grid;place-items:center}
 #grip::before{content:"";width:40px;height:4px;border-radius:2px;background:#c3ccd4}
@@ -52,8 +56,9 @@ body.picking #view{cursor:crosshair}
 input,select{height:38px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 8px;font-size:16px}
 ol,ul{list-style:none;margin:0;padding:0}
 li{border-bottom:1px solid var(--line);position:relative;display:flex;flex-wrap:wrap;align-items:center}
+li.stop{display:block}li.stop .main{width:100%}
 li .main{flex:1;min-width:0;display:flex;gap:12px;text-align:left;padding:10px 0;align-items:baseline}
-li time{flex:none;width:52px;font-weight:700;font-variant-numeric:tabular-nums}
+li time{flex:none;width:58px;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
 li .main span{flex:1;min-width:0}li b{font-weight:600}li small{display:block;color:var(--sub);font-size:13px}
 li em{display:block;font-style:normal;font-size:13px;color:#b5341f}
 li .main i{flex:none;align-self:center;font-style:normal;font-size:12px;font-weight:700;width:22px;height:22px;line-height:22px;text-align:center;border-radius:11px;color:#fff;background:var(--c)}
@@ -65,14 +70,23 @@ button.pri{background:var(--hit)!important;color:#fff;font-weight:600}
 .plus{width:44px;height:44px;font-size:22px;color:var(--hit)}.plus.on{color:#2c8a57;font-size:18px}
 h3{font-size:15px;margin:18px 0 2px;padding-left:9px;border-left:4px solid var(--c,var(--ink));line-height:1.2}
 .note{font-size:13px;color:var(--sub);margin:12px 0 0}.note.top{margin:0 0 6px}
-#card{position:relative;flex:none;margin:0 10px 8px;padding:12px 14px;border-radius:12px;background:var(--fill)}
+#card{position:relative;flex:0 1 auto;min-height:0;overflow-y:auto;margin:0 10px 8px;padding:12px 14px;border-radius:12px;background:var(--fill)}
 #card .row button:not(.pri){background:#fff}
-#card h2{font-size:17px;margin:0 36px 4px 0}#card p{margin:4px 0 9px;font-size:14px}
+#card h2{font-size:17px;margin:0 36px 4px 0}#card p{margin:4px 0 9px;font-size:14px}#card h2+p{margin-right:36px}
 #card .x{position:absolute;right:4px;top:4px;width:44px;height:44px;font-size:22px;color:var(--sub)}
 .facts{display:flex;flex-wrap:wrap;gap:2px 12px;color:var(--sub)}.warn{color:#b5341f}
 #load,#fail{position:fixed;inset:0 0 48%;display:grid;place-content:center;text-align:center;color:#33475a;pointer-events:none}
 #osm{position:fixed;left:6px;top:calc(4px + env(safe-area-inset-top,0px));font-size:10px;line-height:1;padding:3px 5px;border-radius:4px;background:#ffffffb0;color:#27384a;text-decoration:none}
-@media(min-width:900px){#sheet,#sheet[data-s]{left:14px;right:auto;top:14px;bottom:14px;width:386px;height:auto;border-radius:16px}#sheet[data-s=min] #body{display:block}#grip,#next{display:none!important}#tabs{order:0;border:0;border-bottom:1px solid var(--line)}#body{padding-top:12px}.bar{left:414px;right:auto;max-width:460px}#card{margin-top:10px}#load,#fail{inset:0 0 0 400px}#osm{left:auto;right:8px;top:auto;bottom:4px}}
+/* 面板放左边：电脑，以及横着拿的手机。条件要和 main.js 的 WIDE 一致 */
+@media(min-width:900px),(orientation:landscape) and (max-height:500px){
+:root{--l:calc(14px + env(safe-area-inset-left,0px));--w:min(386px,44vw)}
+#sheet,#sheet[data-s],#sheet.card[data-s]{left:var(--l);right:auto;top:14px;bottom:14px;width:var(--w);height:auto;max-height:none;border-radius:16px}
+#sheet[data-s] #body,#sheet.card[data-s] #body{display:block}#sheet[data-s=min] #card:not([hidden]){display:block}
+#grip,#next{display:none!important}#sheet{overflow:hidden}#tabs{order:-1;border:0;border-bottom:1px solid var(--line);padding:0}#tabs [aria-selected=true]{box-shadow:inset 0 -2px var(--hit)}#body{padding-top:12px}#card{margin-top:10px}
+.bar{left:calc(var(--l) + var(--w) + 14px);max-width:460px}#toast{left:calc((100vw + var(--l) + var(--w) - 60px)/2);max-width:calc(100vw - var(--l) - var(--w) - 100px)}
+#side{right:calc(10px + env(safe-area-inset-right,0px));visibility:visible!important}.bar{right:calc(70px + env(safe-area-inset-right,0px))}
+#load,#fail{inset:0 0 0 calc(var(--l) + var(--w))}#osm{left:auto;right:8px;top:auto;bottom:4px}}
+@media(orientation:landscape) and (max-height:500px){#sheet,#sheet[data-s],#sheet.card[data-s]{top:8px;bottom:8px}#tabs button{height:42px}#sheet.card[data-s] #body{display:none}}
 @media(prefers-reduced-motion:reduce){#sheet,#toast{transition:none}}
 /* 静态版：脚本没跑起来时显示 */
 .js #static{display:none}
