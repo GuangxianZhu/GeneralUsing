@@ -1,5 +1,5 @@
 // 打开过的页面断网也能再打开。页面内容变了，版本号跟着变，旧缓存自动清掉
-const C = 'offline-notes-c0930cac30';
+const C = 'offline-notes-7ea934e910';
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.add('./')).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
   .then(k => Promise.all(k.filter(n => n.startsWith('offline-notes-') && n !== C).map(n => caches.delete(n))))

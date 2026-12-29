@@ -1,5 +1,6 @@
 [
   { "group": "半导体和芯片", "items": [
+    { "md": "china-28nm-training-chips-after-export-ban.md", "name": "28nm训练卡、国产光刻机和禁令之后", "date": "2026-12-30" },
     { "md": "china-us-ai-chip-national-power-gap.md", "name": "中美AI、芯片和国力差距", "date": "2026-12-29" },
     { "md": "china-ai-huawei-ascend-report.md", "name": "中国AI向华为芯片集结", "date": "2026-12-29" },
     { "md": "china-domestic-duv-lithography-status.md", "name": "国产DUV光刻机现状", "date": "2026-12-27" },
