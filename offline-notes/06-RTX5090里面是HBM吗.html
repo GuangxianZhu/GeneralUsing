@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RTX 5090 里面是 HBM 吗？</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f5f7;--card:#fff;--fg:#1b1f24;--sub:#667080;--line:#e2e5ea;--ac:#0b63ce;--code:#eceff3}
+@media(prefers-color-scheme:dark){:root{--bg:#14171b;--card:#1e2329;--fg:#e8ebef;--sub:#98a2b0;--line:#2d343d;--ac:#6fb0ff;--code:#232931}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC",sans-serif}
+a{color:var(--ac);text-decoration:none}
+.bar{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:6px;padding:env(safe-area-inset-top) 14px 0 4px;background:var(--card);border-bottom:1px solid var(--line)}
+.bar a{flex:none;padding:12px 10px;font-weight:600}
+.bar span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--sub);font-size:14px}
+article{max-width:720px;margin:0 auto;padding:18px 16px calc(50px + env(safe-area-inset-bottom));font-size:17px;line-height:1.75;overflow-wrap:break-word}
+article h1{font-size:24px;line-height:1.35;margin:4px 0 16px}
+article h2{font-size:20px;line-height:1.4;margin:34px 0 10px;padding-top:14px;border-top:1px solid var(--line)}
+article h3{font-size:17px;margin:24px 0 8px}
+article p,article ul,article ol,article pre,article blockquote,.tb{margin:0 0 14px}
+article ul,article ol{padding-left:1.4em}
+article li{margin:4px 0}
+article blockquote{padding:2px 14px;border-left:3px solid var(--ac);color:var(--sub)}
+article blockquote>:last-child{margin-bottom:6px}
+article img{display:block;max-width:100%;height:auto;margin:6px auto 14px;border-radius:10px;background:#fff}
+.flow{margin:6px 0 14px;overflow-x:auto;border-radius:10px;background:#fff}
+article .flow img{margin:0 auto}
+article hr{border:0;border-top:1px solid var(--line);margin:26px 0}
+code{padding:2px 5px;border-radius:5px;background:var(--code);font:.86em/1.5 ui-monospace,Menlo,Consolas,"Noto Sans Mono CJK SC",monospace}
+pre{font-size:9px;line-height:1.35;padding:12px 14px;border-radius:10px;background:var(--code);overflow-x:auto}
+pre code{padding:0;background:none;font-size:13px;line-height:1.35}
+.tb{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.55}
+th,td{min-width:5em;padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--card);font-weight:600}
+tr:last-child td{border-bottom:0}
+details{margin:0 0 14px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+summary{cursor:pointer;color:var(--ac);font-weight:600}
+details[open]>summary{margin-bottom:10px}
+.end{display:block;margin-top:36px;padding:14px;border:1px solid var(--ac);border-radius:12px;font-size:16px;font-weight:600;line-height:1.3;text-align:center}
+</style>
+</head>
+<body>
+<div class="bar"><a href="index.html">‹ 目录</a><span>RTX 5090 里面是 HBM 吗？</span></div>
+<article>
+<h1>RTX 5090 里面是 HBM 吗？</h1>
+<blockquote>
+<p>资料截至 2026-12-27，全部来自公开资料。</p>
+</blockquote>
+<h2>一、结论</h2>
+<p><strong>没有 HBM。RTX 5090 用的是 32 GB GDDR7，位宽 512-bit。</strong> 这是 <a href="https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5090/" target="_blank" rel="noopener">NVIDIA 官网规格表</a>写明的。</p>
+<p>HBM 用在 NVIDIA 的数据中心 AI 卡上，例如 H200、B200。5090 和 B200 同属 Blackwell 这一代，名字又常一起出现，所以容易搞混。</p>
+<h2>二、看图就能分清</h2>
+<pre><code style="font-size:clamp(9px,calc((100vw - 64px)/34.0),13px)">RTX 5090（GDDR7）：显存颗粒焊在电路板上，围着 GPU 一圈
+
+      [M] [M] [M] [M]
+  [M]  ┌───────────┐  [M]
+  [M]  │    GPU    │  [M]      [M] = 一颗 GDDR7，2 GB
+  [M]  │   GB202   │  [M]      共 16 颗（位置为示意）
+  [M]  └───────────┘  [M]
+      [M] [M] [M] [M]
+ ═══════════ 电路板 ═══════════
+
+
+AI 卡（HBM）：显存叠成小楼，和 GPU 封装在一起（侧面图）
+
+  ┌────┐                ┌────┐
+  │DRAM│                │DRAM│
+  │DRAM│  ┌──────────┐  │DRAM│   每栋楼叠 4～16 层
+  │DRAM│  │   GPU    │  │DRAM│   层间用穿硅的竖井（TSV）通电
+  └────┘  └──────────┘  └────┘
+ ▔▔▔▔▔▔▔▔▔ 中介层 ▔▔▔▔▔▔▔▔▔   布线极密的一层底座
+ ═══════════ 封装基板 ══════════</code></pre>
+<p>拆开散热器看一眼就知道：GPU 周围有一圈独立的黑色小方块，就是 GDDR；电路板上找不到显存颗粒，显存和 GPU 挤在同一块封装里，就是 HBM。</p>
+<p>不想拆机的话，装个免费的 GPU-Z，看 Memory Type 一栏。</p>
+<h2>三、带宽差多少</h2>
+<p>带宽就是显存每秒能搬多少数据，可以想成高速公路：</p>
+<p><strong>带宽 ＝ 车道数（位宽）× 每条车道的速度 ÷ 8</strong></p>
+<p>除以 8 是把 bit 换算成 Byte。</p>
+<div class="tb"><table>
+<thead>
+<tr>
+<th></th>
+<th align="right">车道数</th>
+<th align="right">每条车道的速度</th>
+<th align="right">带宽</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>GDDR7 一颗</td>
+<td align="right">32</td>
+<td align="right">28 Gbps</td>
+<td align="right">112 GB/s</td>
+</tr>
+<tr>
+<td><strong>RTX 5090 整卡（16 颗）</strong></td>
+<td align="right"><strong>512</strong></td>
+<td align="right"><strong>28 Gbps</strong></td>
+<td align="right"><strong>1792 GB/s</strong></td>
+</tr>
+<tr>
+<td>HBM3E 一栋楼</td>
+<td align="right">1024</td>
+<td align="right">9.6 Gbps</td>
+<td align="right">约 1229 GB/s</td>
+</tr>
+</tbody></table></div>
+<p>GDDR7 的路线是车道少、车速快；HBM 的路线是车速慢、车道特别多。5090 的 16 颗加起来，约等于 1.5 栋 HBM3E。</p>
+<p>放到整卡上比：</p>
+<div class="tb"><table>
+<thead>
+<tr>
+<th>显卡</th>
+<th>显存</th>
+<th align="right">容量</th>
+<th align="right">带宽</th>
+<th align="right">相对 5090</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>RTX 5090</td>
+<td>GDDR7</td>
+<td align="right">32 GB</td>
+<td align="right">1.8 TB/s</td>
+<td align="right">1 倍</td>
+</tr>
+<tr>
+<td><a href="https://www.nvidia.com/en-us/products/workstations/professional-desktop-gpus/rtx-pro-6000/" target="_blank" rel="noopener">RTX PRO 6000 Blackwell</a></td>
+<td>GDDR7</td>
+<td align="right">96 GB</td>
+<td align="right">1.8 TB/s</td>
+<td align="right">1 倍</td>
+</tr>
+<tr>
+<td><a href="https://www.nvidia.com/en-us/data-center/h200/" target="_blank" rel="noopener">H200</a></td>
+<td>HBM3e</td>
+<td align="right">141 GB</td>
+<td align="right">4.8 TB/s</td>
+<td align="right">约 2.7 倍</td>
+</tr>
+<tr>
+<td><a href="https://www.nvidia.com/en-us/data-center/dgx-b200/" target="_blank" rel="noopener">B200</a></td>
+<td>HBM3e</td>
+<td align="right">180 GB</td>
+<td align="right">8 TB/s</td>
+<td align="right">约 4.5 倍</td>
+</tr>
+</tbody></table></div>
+<p>B200 一行由 DGX B200 整机（8 块 GPU，共 1440 GB、64 TB/s）除以 8 得出。</p>
+<p>RTX PRO 6000 这种工作站专业卡用的也是 GDDR7，所以「贵的卡就有 HBM」这个判断不成立。</p>
+<h2>四、为什么 5090 不用 HBM</h2>
+<p>NVIDIA 没有公开解释过，以下是根据公开资料的推断，按影响大小排：</p>
+<ol>
+<li><strong>贵。</strong> 行业分析机构估计，HBM 每 GB 的成本是普通 DDR5 的 <a href="https://newsletter.semianalysis.com/p/the-memory-wall" target="_blank" rel="noopener">3 倍以上</a>，在 Blackwell AI 卡的制造成本里占到六成左右。</li>
+<li><strong>封装麻烦。</strong> HBM 车道太多，普通电路板布不下这么密的线，<a href="https://newsletter.semianalysis.com/p/scaling-the-memory-wall-the-rise-and-roadmap-of-hbm" target="_blank" rel="noopener">必须加中介层</a>做先进封装。GDDR7 直接焊在电路板上就行。</li>
+<li><strong>产能紧。</strong> 做同样容量，HBM 消耗的晶圆面积约为 DDR5 的 <a href="https://www.tomshardware.com/tech-industry/semiconductors/micron-says-the-silicon-gap-between-hbm-and-ddr5-is-widening-with-every-generation" target="_blank" rel="noopener">3 倍</a>。有限的 HBM 优先给利润更高的 AI 卡，更划算。</li>
+<li><strong>游戏用不着。</strong> GDDR7 已经给到 1.8 TB/s，比上一代 4090 的约 1 TB/s 多了近八成。</li>
+</ol>
+<h2>五、消费级显卡真的用过 HBM</h2>
+<div class="tb"><table>
+<thead>
+<tr>
+<th>显卡</th>
+<th align="right">年份</th>
+<th>显存</th>
+<th align="right">带宽</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="https://en.wikipedia.org/wiki/High_Bandwidth_Memory" target="_blank" rel="noopener">AMD R9 Fury X</a>（首款用 HBM 的显卡）</td>
+<td align="right">2015</td>
+<td>4 GB HBM</td>
+<td align="right">512 GB/s</td>
+</tr>
+<tr>
+<td><a href="https://www.tweaktown.com/news/60094/nvidia-announces-titan-12gb-hbm2-priced-2999/index.html" target="_blank" rel="noopener">NVIDIA Titan V</a>（2999 美元）</td>
+<td align="right">2017</td>
+<td>12 GB HBM2</td>
+<td align="right">653 GB/s</td>
+</tr>
+<tr>
+<td><a href="https://www.techpowerup.com/reviews/AMD/Radeon_VII/" target="_blank" rel="noopener">AMD Radeon VII</a></td>
+<td align="right">2019</td>
+<td>16 GB HBM2</td>
+<td align="right">1024 GB/s</td>
+</tr>
+</tbody></table></div>
+<p>5090 的 GDDR7 带宽比这三张都高。HBM 的优势要和同时代的 GDDR 比才看得出来。</p>
+<h2>六、数据说明</h2>
+<ul>
+<li>容量、类型、位宽：NVIDIA 官网。</li>
+<li>16 颗、28 Gbps、1792 GB/s、4090 的 1008 GB/s：<a href="https://wccftech.com/nvidia-geforce-rtx-5090-pcb-leak-massive-gb202-blackwell-gpu-die-samsung-gddr7-memory/" target="_blank" rel="noopener">Wccftech</a>，颗粒数来自发售前的电路板照片。和官网规格能对上：16 × 2 GB ＝ 32 GB，16 × 32-bit ＝ 512-bit。</li>
+<li>HBM 的层数、位宽和单栈速度：<a href="https://en.wikipedia.org/wiki/High_Bandwidth_Memory" target="_blank" rel="noopener">Wikipedia</a>。各厂 HBM3E 的速度不同，表里取 9.6 Gbps。</li>
+</ul>
+<a class="end" href="index.html">‹ 返回目录</a>
+</article>
+</body>
+</html>

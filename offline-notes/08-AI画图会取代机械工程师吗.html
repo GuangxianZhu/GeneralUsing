@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AI 画图会不会取代机械工程师？逐条判断一篇「定心丸」</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f5f7;--card:#fff;--fg:#1b1f24;--sub:#667080;--line:#e2e5ea;--ac:#0b63ce;--code:#eceff3}
+@media(prefers-color-scheme:dark){:root{--bg:#14171b;--card:#1e2329;--fg:#e8ebef;--sub:#98a2b0;--line:#2d343d;--ac:#6fb0ff;--code:#232931}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC",sans-serif}
+a{color:var(--ac);text-decoration:none}
+.bar{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:6px;padding:env(safe-area-inset-top) 14px 0 4px;background:var(--card);border-bottom:1px solid var(--line)}
+.bar a{flex:none;padding:12px 10px;font-weight:600}
+.bar span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--sub);font-size:14px}
+article{max-width:720px;margin:0 auto;padding:18px 16px calc(50px + env(safe-area-inset-bottom));font-size:17px;line-height:1.75;overflow-wrap:break-word}
+article h1{font-size:24px;line-height:1.35;margin:4px 0 16px}
+article h2{font-size:20px;line-height:1.4;margin:34px 0 10px;padding-top:14px;border-top:1px solid var(--line)}
+article h3{font-size:17px;margin:24px 0 8px}
+article p,article ul,article ol,article pre,article blockquote,.tb{margin:0 0 14px}
+article ul,article ol{padding-left:1.4em}
+article li{margin:4px 0}
+article blockquote{padding:2px 14px;border-left:3px solid var(--ac);color:var(--sub)}
+article blockquote>:last-child{margin-bottom:6px}
+article img{display:block;max-width:100%;height:auto;margin:6px auto 14px;border-radius:10px;background:#fff}
+.flow{margin:6px 0 14px;overflow-x:auto;border-radius:10px;background:#fff}
+article .flow img{margin:0 auto}
+article hr{border:0;border-top:1px solid var(--line);margin:26px 0}
+code{padding:2px 5px;border-radius:5px;background:var(--code);font:.86em/1.5 ui-monospace,Menlo,Consolas,"Noto Sans Mono CJK SC",monospace}
+pre{font-size:9px;line-height:1.35;padding:12px 14px;border-radius:10px;background:var(--code);overflow-x:auto}
+pre code{padding:0;background:none;font-size:13px;line-height:1.35}
+.tb{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.55}
+th,td{min-width:5em;padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--card);font-weight:600}
+tr:last-child td{border-bottom:0}
+details{margin:0 0 14px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+summary{cursor:pointer;color:var(--ac);font-weight:600}
+details[open]>summary{margin-bottom:10px}
+.end{display:block;margin-top:36px;padding:14px;border:1px solid var(--ac);border-radius:12px;font-size:16px;font-weight:600;line-height:1.3;text-align:center}
+</style>
+</head>
+<body>
+<div class="bar"><a href="index.html">‹ 目录</a><span>AI 画图会不会取代机械工程师？逐条判断一篇「定心丸」</span></div>
+<article>
+<h1>AI 画图会不会取代机械工程师？逐条判断一篇「定心丸」</h1>
+<blockquote>
+<p>数据截至 2026-12-28。原帖观点来自网友，本文逐条对证据。</p>
+</blockquote>
+<h2>结论</h2>
+<p><strong>「AI 现在取代不了机械工程师」，这句对。「完全不用担心，也不必理会」，这句错。</strong></p>
+<ol>
+<li><strong>岗位要拆开看。</strong> 做判断、担责任的工程师暂时安全。只照着图建模、出图的岗位已经有风险。</li>
+<li><strong>帖子最准的一点</strong>：AI 画得出来，改不好。测试数据支持。</li>
+<li><strong>帖子最弱的一点</strong>：「提升效率是伪命题」。订单少的时候，老板更想用更少的人干同样的活。这一条正好拆了他自己的定心丸。</li>
+</ol>
+<div class="tb"><table>
+<thead>
+<tr>
+<th>原帖观点</th>
+<th>判断</th>
+<th>一句话理由</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1. AI 画的图只有 AI 会改</td>
+<td><strong>大半对</strong></td>
+<td>改图确实是弱项；「只有 AI 能改」说过头了</td>
+</tr>
+<tr>
+<td>2. AI 不理解设计，没有迭代</td>
+<td><strong>一半对</strong></td>
+<td>不懂为什么留余量；但它会自己算、自己改</td>
+</tr>
+<tr>
+<td>3. AI 没有记忆，所以无法积累</td>
+<td><strong>前半对，结论错</strong></td>
+<td>经验写成文档，AI 就能用</td>
+</tr>
+<tr>
+<td>4. 不用担心被取代</td>
+<td><strong>分岗位</strong></td>
+<td>工程师和绘图员的前景正在分开</td>
+</tr>
+<tr>
+<td>5. 没订单，提效是伪命题</td>
+<td><strong>不成立</strong></td>
+<td>营收还在涨，利润薄了，成本压力更大</td>
+</tr>
+</tbody></table></div>
+<h2>先看一个零件要走的路</h2>
+<pre><code style="font-size:clamp(9px,calc((100vw - 64px)/45.2),13px)">需求 → 定方案 → 定尺寸和公差 → 建模 → 出图 → 审核入库 → 加工装配 → 出问题改图
+ 人      人          人           AI强    AI中     人          人        AI弱
+└──── 为什么这样设计 ────┘   └ 把它画出来 ┘   └──── 出了事谁负责 ────┘</code></pre>
+<p>（强弱是我根据下面的测试和产品功能做的归纳。）</p>
+<p>刷到的演示视频，拍的几乎都是中间那一小段。机械工程师的价值主要在两头。</p>
+<h2>1.「AI 画的图只有 AI 会改」：大半对</h2>
+<p>2026 年 11 月的一项测试要求 AI 交出<strong>带特征树的原生模型</strong>（特征树就是软件左边那串「拉伸、打孔、倒角」的建模步骤，改图全靠它）。13 套 AI 系统，100 道题，满分 100：[1]</p>
+<div class="tb"><table>
+<thead>
+<tr>
+<th>任务</th>
+<th align="right">最高平均分</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>看工程图，重建模型</td>
+<td align="right"><strong>84.7</strong></td>
+</tr>
+<tr>
+<td>看文字描述，新建模型</td>
+<td align="right">55.5</td>
+</tr>
+<tr>
+<td>先建模，再按要求修改</td>
+<td align="right"><strong>44.4</strong></td>
+</tr>
+</tbody></table></div>
+<ul>
+<li>修改类 30 道题里，有 5 道<strong>所有系统都是零分</strong>。</li>
+<li>这还是改自己刚建的模型。改同事三年前留下的模型，这项测试没有考。</li>
+<li>PDM（管图纸版本、审批和借用关系的系统）和公司建模规范，也没有考。帖子说的「大公司有要求」，目前缺少公开成绩。</li>
+</ul>
+<p><strong>说过头的地方</strong>：AI 已经能留下人可以接着改的东西。SolidWorks 2027 里，AI 生成的爆炸图是可编辑的原生爆炸图，还能直接建立阵列、全局变量和方程式。限制也很实在：阵列暂不支持双向和跳过个别实例，熟手自己点可能更快。[2]</p>
+<h2>2.「AI 不理解，也没有迭代」：一半对</h2>
+<p><strong>「不理解」有证据。</strong> 2026 年 12 月的另一项测试让 AI 设计承重零件，AI 可以自己反复做受力计算：[3]</p>
+<ul>
+<li>最强的 5 个 AI，失败案例里约三分之二是同一种死法：<strong>看得见的检查全过，最后加考时不合格</strong>。</li>
+<li>原因是它为了减重，把材料削到刚好及格。失败的零件只剩约 6% 的余量，合格的约有 23%，而加考会多压 10% 的力。</li>
+<li>老工程师会想「现场总有人乱来，多留一点」。AI 只盯着写出来的及格线。</li>
+<li>看图也有短板：尺寸少的图，最强的 4 个 AI 能做对 93% 以上；尺寸达到 50 个以上，其中两个只剩约 32% 和 29%。典型错误是把尺寸标到了别的特征上，粗看还挺像。</li>
+</ul>
+<p><strong>「没有迭代」说错了。</strong> 两层迭代都在发生：</p>
+<ul>
+<li><strong>单次任务里</strong>：AI 会建模、计算、看结果、再改。承重设计题最高已有 70% 合格。[3]</li>
+<li><strong>换代时</strong>：同一家的 AI 换了一代，看图建模从 62.6 分涨到 84.7 分；但修改类只从 36.5 涨到 39.7。[1]</li>
+</ul>
+<p>所以「这次这样，下次还是这样」只对同一个版本、同一套资料成立。</p>
+<p><strong>公差</strong>：就我读到的内容，这两项测试都没考「这里该选什么配合、什么精度、为什么」。帖子的判断符合常识，我没有找到能直接证明的成绩。</p>
+<h2>3.「AI 没有记忆，所以无法积累」：前半对，结论错</h2>
+<p>他说的机制基本准确：平时聊天不会改变模型本身，所谓记忆，多半是每次把资料重新塞给它看。</p>
+<p>漏掉的是：<strong>公司的积累，本来就有很多在人脑外面。</strong> 设计规范、标准件库、故障记录、评审意见都是文档。新人进公司，也是先读这些。</p>
+<ul>
+<li>一项测试给 AI 配上整理好的操作经验文档，任务通过率从 <strong>33.9% 升到 50.5%</strong>。[4]</li>
+<li>同一研究的早期版本还发现，让 AI <strong>自己写</strong>这类经验，平均没有帮助。[5]</li>
+</ul>
+<p>合起来看很有意思：<strong>经验有用，而且眼下还得靠人来写。</strong> 真正卡住 AI 的，是老师傅脑子里那些从没写下来的东西。</p>
+<p>这对个人是双刃剑。会把经验写清楚的人更值钱；经验一旦写清楚，也更容易被别人和 AI 用上。</p>
+<h2>4. 到底该不该担心：看你干哪一段</h2>
+<p>美国劳工统计局对 2025～2035 年的预测：</p>
+<div class="tb"><table>
+<thead>
+<tr>
+<th>岗位</th>
+<th align="right">就业变化</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>机械工程师</td>
+<td align="right"><strong>+11%</strong> [6]</td>
+</tr>
+<tr>
+<td>全部职业平均</td>
+<td align="right">+3% [7]</td>
+</tr>
+<tr>
+<td>机械绘图员</td>
+<td align="right"><strong>−6%</strong> [7]</td>
+</tr>
+</tbody></table></div>
+<p>这是美国的预测，中国和日本会有差别。它把绘图岗位变少归因于 CAD 等软件，页面没有提 AI。方向值得看：<strong>工具变强，工程师顺手就把图画了，绘图员的活变少。</strong></p>
+<p>软件行业已经演过一遍：2023～2025 年，美国「程序员」（主要照要求写代码）就业降了 27.5%，「软件开发者」（负责设计）只降 0.3%。[8] 机械行业未必照搬，但分化的位置很像。</p>
+<div class="tb"><table>
+<thead>
+<tr>
+<th>风险</th>
+<th>工作内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>高</strong></td>
+<td>照图建模、二维转三维、标准件变型、出图标尺寸</td>
+</tr>
+<tr>
+<td><strong>中</strong></td>
+<td>简单支架和工装设计、常规受力计算、写装配说明</td>
+</tr>
+<tr>
+<td><strong>低</strong></td>
+<td>定需求、定公差、和加工厂扯皮、现场查故障、签字负责</td>
+</tr>
+</tbody></table></div>
+<p>（风险分级是我的判断。）</p>
+<p>还有一个帖子没提的隐患：新人以前靠画图练手。这些活给了 AI，<strong>新人从哪里积累经验</strong>，会变成整个行业的问题。</p>
+<h2>5.「没订单，所以提效是伪命题」：不成立</h2>
+<p><strong>行情确实偏冷，他的体感有依据</strong>（中国，2026 年）：</p>
+<ul>
+<li>11 月制造业新订单指数 49.4，低于 50，表示订单比上月收缩。[9]</li>
+<li>1～11 月制造业投资下降 3.7%，其中专用设备行业下降 9.5%，汽车下降 8.7%。[10]「上游不敢投」说得对。</li>
+<li>三季度汽车业产能利用率 66.2%，比去年同期低 7.1 个百分点。[11]</li>
+</ul>
+<p><strong>但「订单都没有」说过头了，冷热差别很大：</strong></p>
+<ul>
+<li>11 月专用设备行业的新订单指数在 54 以上，属于活跃。[12]</li>
+<li>日本机床订单 1～11 月同比增长 43.5%，[13] 行业协会年中提到的理由是 AI 相关和航空航天需求。[14]</li>
+</ul>
+<p><strong>更关键的是下面这张表</strong>（中国，2026 年 1～10 月同比）：[15]</p>
+<div class="tb"><table>
+<thead>
+<tr>
+<th>行业</th>
+<th align="right">营收</th>
+<th align="right">利润</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>通用设备</td>
+<td align="right">+5.8%</td>
+<td align="right">+2.9%</td>
+</tr>
+<tr>
+<td>专用设备</td>
+<td align="right">+6.8%</td>
+<td align="right"><strong>−2.9%</strong></td>
+</tr>
+<tr>
+<td>汽车</td>
+<td align="right">+1.9%</td>
+<td align="right"><strong>−26.0%</strong></td>
+</tr>
+</tbody></table></div>
+<p>活还在干，钱难赚了。提效有两种用法：</p>
+<pre><code style="font-size:clamp(9px,calc((100vw - 64px)/26.8),13px)">订单多：同样的人，干更多的活     → 大家都高兴
+订单少：同样的活，用更少的人和钱 → 老板高兴，员工紧张</code></pre>
+<p>算笔账（假设的数字）：10 个人一年做 100 单，效率提高 25%，8 个人就够了。订单涨到 125 单，10 个人都留得住；订单不涨，就多出 2 个人。</p>
+<p>所以，<strong>订单越少，提效对公司越要紧，对员工越危险</strong>。报价更快、改图更快、少返工，也是抢单的本钱。</p>
+<p>他有一点可以保留：如果瓶颈在采购、加工或客户迟迟不拍板，单单画图快一倍，整个项目快不了多少。</p>
+<h2>那该怎么办</h2>
+<ol>
+<li><strong>把活往两头挪。</strong> 多参与定需求、定公差、现场查问题，少把自己定位成「会用 SolidWorks 的人」。</li>
+<li><strong>每次改图多写一句「为什么」。</strong> 比如「这里加厚 2 mm，因为上次运输时裂了」。半分钟的事，一年下来就是自己的经验库。</li>
+<li><strong>拿一件重复的小活试 AI。</strong> 优先选装配说明、批量改参数、查规范。结果必须自己检查，重点看余量、公差、尺寸标在哪个特征上。</li>
+</ol>
+<p><strong>给原帖改一句话：AI 暂时抢不走机械工程师的饭碗，但会先抢走「只会画图」的那只碗。</strong></p>
+<h2>这份判断的软肋</h2>
+<ul>
+<li>两项建模测试用的是 FreeCAD 和代码建模，没有直接测 SolidWorks，论文也很新。分数是按几何和尺寸规则算的，84.7 分不等于 84.7% 的图能直接投产。</li>
+<li>被测的 AI 里有和我同系列的模型，我算半个当事人。数字都给了出处，可以自己核对。</li>
+<li>换代很快，建议半年后重看第 1、2 条，<strong>重点看「修改模型」那一项的分数</strong>。它涨上来，帖子最硬的一条就松了。</li>
+</ul>
+<h2>出处</h2>
+<ol>
+<li><a href="https://arxiv.org/abs/2611.02659" target="_blank" rel="noopener">Parametric CAD Bench v3</a>（2026-09-24 的成绩）</li>
+<li><a href="https://www.goengineer.com/blog/whats-new-solidworks-2027-ai" target="_blank" rel="noopener">GoEngineer：SolidWorks 2027 AI 功能实测</a></li>
+<li><a href="https://arxiv.org/abs/2612.06015" target="_blank" rel="noopener">CADAgentBench</a></li>
+<li><a href="https://arxiv.org/abs/2602.12670" target="_blank" rel="noopener">SkillsBench 最新版</a></li>
+<li><a href="https://arxiv.org/abs/2602.12670v1" target="_blank" rel="noopener">SkillsBench 第 1 版</a></li>
+<li><a href="https://www.bls.gov/ooh/architecture-and-engineering/mechanical-engineers.htm" target="_blank" rel="noopener">美国劳工统计局：机械工程师</a></li>
+<li><a href="https://www.bls.gov/ooh/architecture-and-engineering/drafters.htm" target="_blank" rel="noopener">美国劳工统计局：绘图员</a></li>
+<li><a href="https://spectrum.ieee.org/ai-effect-entry-level-jobs" target="_blank" rel="noopener">IEEE Spectrum：AI 与初级工程岗位</a></li>
+<li><a href="https://www.xinhuanet.com/20261130/5327d5aaff354f398cce2aba36a2bdca/c.html" target="_blank" rel="noopener">新华网：2026 年 11 月采购经理指数</a></li>
+<li><a href="https://news.cnfol.com/guoneicaijing/20261215/32446858.shtml" target="_blank" rel="noopener">中金在线转载国家统计局：1～11 月固定资产投资</a></li>
+<li><a href="https://www.stats.gov.cn/sj/zxfb/202610/t20261019_1965611.html" target="_blank" rel="noopener">国家统计局：三季度产能利用率</a></li>
+<li><a href="https://www.xinhuanet.com/20261130/ad55d9c49424440d9c978f98651c5cee/c.html" target="_blank" rel="noopener">新华网：11 月制造业 PMI 分行业情况</a></li>
+<li><a href="https://www.japan-planners.com/blog/8219/" target="_blank" rel="noopener">日本机床订单 2026 年 11 月速报整理</a></li>
+<li><a href="https://www.nikkei.com/article/DGXZQOUC059LG0V00C26A6000000/" target="_blank" rel="noopener">日经：2026 年机床订单预测上调至 2 万亿日元</a></li>
+<li><a href="https://jingji.cctv.com/2026/11/27/ARTI8M7mRvz3Brk3vHFPNNdE261127.shtml" target="_blank" rel="noopener">央视网转载国家统计局：1～10 月工业企业利润</a></li>
+</ol>
+<a class="end" href="index.html">‹ 返回目录</a>
+</article>
+</body>
+</html>

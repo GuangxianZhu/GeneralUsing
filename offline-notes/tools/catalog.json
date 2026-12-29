@@ -1,0 +1,33 @@
+[
+  { "group": "半导体和芯片", "items": [
+    { "md": "china-us-ai-chip-national-power-gap.md", "name": "中美AI、芯片和国力差距", "date": "2026-12-29" },
+    { "md": "china-ai-huawei-ascend-report.md", "name": "中国AI向华为芯片集结", "date": "2026-12-29" },
+    { "md": "china-domestic-duv-lithography-status.md", "name": "国产DUV光刻机现状", "date": "2026-12-27" },
+    { "md": "china-ai-euv-report.md", "name": "用AI研发EUV光刻机-详细版", "date": "2026-12-27" },
+    { "md": "china-ai-euv-roadmap.md", "name": "用AI研发EUV光刻机-三分钟版", "date": "2026-12-27" },
+    { "md": "rtx-5090-memory-gddr7-vs-hbm.md", "name": "RTX5090里面是HBM吗", "date": "2026-12-27" }
+  ] },
+  { "group": "AI、软件和机械", "items": [
+    { "md": "ai-sycophancy.md", "name": "AI为什么会顺着你说", "date": "2026-12-28" },
+    { "md": "ai-cad-vs-mechanical-engineer.md", "name": "AI画图会取代机械工程师吗", "date": "2026-12-28" },
+    { "md": "fsm-rtl-vs-software.md", "name": "为什么写RTL总要状态机", "date": "2026-12-28" }
+  ] },
+  { "group": "手机和数码", "items": [
+    { "md": "ios-limit-frame-rate.md", "name": "iOS限制帧速率会不会变慢", "date": "2026-12-29" },
+    { "md": "pura-x-view-vs-iphone-14-pro-max.md", "name": "PuraXView对比iPhone14ProMax", "date": "2026-12-28" }
+  ] },
+  { "group": "智商和图形题", "items": [
+    { "md": "what-iq-means.md", "name": "智商代表着什么", "date": "2026-12-29" },
+    { "md": "iq-matrix-puzzle-guide.md", "name": "图形找规律-套路和练习", "date": "2026-12-29" },
+    { "md": "iq-puzzle-what-it-tests.md", "name": "图形找规律-本质在考什么", "date": "2026-12-29" }
+  ] },
+  { "group": "教育和历史", "items": [
+    { "md": "long-march-case-study.md", "name": "长征案例研究", "date": "2026-12-28" },
+    { "md": "liaoning-k12-education-reform-since-2013.md", "name": "辽宁中小学教育改革", "date": "2026-12-28" }
+  ] },
+  { "group": "冷冻食品", "items": [
+    { "md": "japan-frozen-food-meat-tenderizer-compliance.md", "name": "日本冷冻食品嫩肉粉合规", "date": "2026-12-14" },
+    { "md": "frozen-fried-chicken-meat-processing-patents.md", "name": "冷冻炸鸡专利-鸡肉处理", "date": "2026-12-13" },
+    { "md": "frozen-fried-chicken-patents.md", "name": "冷冻炸鸡专利-总报告", "date": "2026-12-13" }
+  ] }
+]

@@ -1,0 +1,50 @@
+# 离线报告
+
+19 篇中文报告，一篇一个 html 文件，图也在文件里，断网能看。内容有半导体、AI、手机、智商、历史教育和冷冻食品。
+
+[▶ 打开目录页](https://guangxianzhu.github.io/GeneralUsing/offline-notes/)
+
+## 在手机上用
+
+三种方式，选一种：
+
+| 方式 | 怎么做 |
+|---|---|
+| 全部下载 | 在目录页点「下载全部」，到「文件」里点一下 zip 解压，点里面的 html 就能看 |
+| 只下几篇 | 在目录页点那一行右边的「下载」 |
+| 不下载文件 | 在目录页点「存进这个浏览器」，等它数完。之后断网也能从目录页点开 |
+
+报告网页里没有程序，iPhone 自带的文件预览也能直接看。在文件预览里，「目录」和报告之间的链接可能点不动，退出来点另一个文件就行。
+
+## 里面有什么
+
+```text
+offline-notes/
+├─ index.html          目录页
+├─ 01-….html ～ 19-….html
+├─ 全部离线报告.zip    网页 + md 原文 + 图片
+├─ md/                 md 原文，图片在 md/images/
+└─ tools/              打包脚本
+```
+
+报告里的数据截至各篇开头写的日期，之后的变化没有跟进。
+
+## 重新打包
+
+改了 `md/` 里的内容后跑一次。需要 Node.js 22.2 以上，不用装包：
+
+```bash
+node tools/build.mjs          # 生成
+node tools/build.mjs --check  # 检查，返回 0 表示已是最新
+```
+
+| 想改什么 | 改哪里 |
+|---|---|
+| 收录哪些报告、文件名、分组、日期 | `tools/catalog.json` |
+| 目录页 | `tools/catalog.html` |
+| 报告页的样式 | `tools/page.html` |
+| mermaid 流程图 | 画成 2 倍大小的 PNG 放进 `tools/mermaid/`，文件名按打包时的提示 |
+
+打包时会检查密钥、本机路径、邮箱、缺图和指向仓库外的链接，发现就停下。
+
+`index.html`、`sw.js`、编号开头的 html 和 zip 都是生成的，不要手改。Markdown 转换用 [marked](https://github.com/markedjs/marked)（MIT 许可），放在 `tools/vendor/`。

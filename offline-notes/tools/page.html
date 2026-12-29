@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{TITLE}}</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f5f7;--card:#fff;--fg:#1b1f24;--sub:#667080;--line:#e2e5ea;--ac:#0b63ce;--code:#eceff3}
+@media(prefers-color-scheme:dark){:root{--bg:#14171b;--card:#1e2329;--fg:#e8ebef;--sub:#98a2b0;--line:#2d343d;--ac:#6fb0ff;--code:#232931}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC",sans-serif}
+a{color:var(--ac);text-decoration:none}
+.bar{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:6px;padding:env(safe-area-inset-top) 14px 0 4px;background:var(--card);border-bottom:1px solid var(--line)}
+.bar a{flex:none;padding:12px 10px;font-weight:600}
+.bar span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--sub);font-size:14px}
+article{max-width:720px;margin:0 auto;padding:18px 16px calc(50px + env(safe-area-inset-bottom));font-size:17px;line-height:1.75;overflow-wrap:break-word}
+article h1{font-size:24px;line-height:1.35;margin:4px 0 16px}
+article h2{font-size:20px;line-height:1.4;margin:34px 0 10px;padding-top:14px;border-top:1px solid var(--line)}
+article h3{font-size:17px;margin:24px 0 8px}
+article p,article ul,article ol,article pre,article blockquote,.tb{margin:0 0 14px}
+article ul,article ol{padding-left:1.4em}
+article li{margin:4px 0}
+article blockquote{padding:2px 14px;border-left:3px solid var(--ac);color:var(--sub)}
+article blockquote>:last-child{margin-bottom:6px}
+article img{display:block;max-width:100%;height:auto;margin:6px auto 14px;border-radius:10px;background:#fff}
+.flow{margin:6px 0 14px;overflow-x:auto;border-radius:10px;background:#fff}
+article .flow img{margin:0 auto}
+article hr{border:0;border-top:1px solid var(--line);margin:26px 0}
+code{padding:2px 5px;border-radius:5px;background:var(--code);font:.86em/1.5 ui-monospace,Menlo,Consolas,"Noto Sans Mono CJK SC",monospace}
+pre{font-size:9px;line-height:1.35;padding:12px 14px;border-radius:10px;background:var(--code);overflow-x:auto}
+pre code{padding:0;background:none;font-size:13px;line-height:1.35}
+.tb{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.55}
+th,td{min-width:5em;padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--card);font-weight:600}
+tr:last-child td{border-bottom:0}
+details{margin:0 0 14px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+summary{cursor:pointer;color:var(--ac);font-weight:600}
+details[open]>summary{margin-bottom:10px}
+.end{display:block;margin-top:36px;padding:14px;border:1px solid var(--ac);border-radius:12px;font-size:16px;font-weight:600;line-height:1.3;text-align:center}
+</style>
+</head>
+<body>
+<div class="bar"><a href="index.html">‹ 目录</a><span>{{TITLE}}</span></div>
+<article>
+{{BODY}}<a class="end" href="index.html">‹ 返回目录</a>
+</article>
+</body>
+</html>
