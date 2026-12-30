@@ -1,6 +1,6 @@
 # 离线报告
 
-21 篇中文报告，一篇一个 html 文件，图也在文件里，断网能看。内容有半导体、AI、手机、智商、历史教育、冷冻食品和思维学习。
+22 篇中文报告，一篇一个 html 文件，图也在文件里，断网能看。内容有半导体、AI、手机、智商、历史教育、冷冻食品、思维学习和中美国力。
 
 [▶ 打开目录页](https://guangxianzhu.github.io/GeneralUsing/offline-notes/)
 
@@ -21,7 +21,7 @@
 ```text
 offline-notes/
 ├─ index.html          目录页
-├─ 01-….html ～ 21-….html
+├─ 01-….html ～ 22-….html
 ├─ 全部离线报告.zip    网页 + md 原文 + 图片
 ├─ md/                 md 原文，图片在 md/images/
 └─ tools/              打包脚本

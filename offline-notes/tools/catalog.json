@@ -33,5 +33,8 @@
   ] },
   { "group": "思维和学习", "items": [
     { "md": "unknown-unknowns-thinking-plan.md", "name": "没想过的问题怎么补-三年思维规划", "date": "2026-12-30" }
+  ] },
+  { "group": "中美国力", "items": [
+    { "md": "us-ai-chip-widen-gap-with-china.md", "name": "美国能靠AI和芯片甩开中国吗", "date": "2026-12-30" }
   ] }
 ]
