@@ -30,5 +30,8 @@
     { "md": "japan-frozen-food-meat-tenderizer-compliance.md", "name": "日本冷冻食品嫩肉粉合规", "date": "2026-12-14" },
     { "md": "frozen-fried-chicken-meat-processing-patents.md", "name": "冷冻炸鸡专利-鸡肉处理", "date": "2026-12-13" },
     { "md": "frozen-fried-chicken-patents.md", "name": "冷冻炸鸡专利-总报告", "date": "2026-12-13" }
+  ] },
+  { "group": "思维和学习", "items": [
+    { "md": "unknown-unknowns-thinking-plan.md", "name": "没想过的问题怎么补-三年思维规划", "date": "2026-12-30" }
   ] }
 ]
