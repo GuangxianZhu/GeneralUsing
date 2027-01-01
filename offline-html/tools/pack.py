@@ -157,19 +157,30 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('src', nargs='?', default=os.path.join(OUT, '..', '..', 'HTML-classroom'))
     ap.add_argument('--only', default='')
+    ap.add_argument('--catalog', action='store_true', help='只按已有网页重新生成 index.html 和 sw.js')
     a = ap.parse_args()
     groups = json.loads(rd(os.path.join(HERE, 'projects.json')))
     jobs = [(i[0], i[1], i[2] if len(i) > 2 else ['index.html']) for g in groups for i in g['items']]
     only = set(filter(None, a.only.split(',')))
     res = {}
-    with ProcessPoolExecutor(2) as ex:
-        fs = [ex.submit(build, *j, a.src) for j in jobs if not only or j[0] in only]
-        for f in fs:
-            r = f.result()
-            res[r['num']] = r
-            print('%s %s  %d 页  %.2f -> %.2f MB' % (r['num'], r['name'], r['pages'], r['raw'] / 1e6, r['size'] / 1e6), flush=True)
-    if only:
-        return
+    if a.catalog:
+        for num, name, _ in jobs:
+            f = '%s-%s.html' % (num, name)
+            p = os.path.join(OUT, f)
+            txt = rd(p)
+            m = re.search(r'var names = (\[[^\n]+\]), sizes = ', txt)
+            pages = len(json.loads(m[1])) if m else 1
+            sz = os.path.getsize(p)
+            res[num] = dict(num=num, name=name, file=f, pages=pages, raw=sz, size=sz)
+    else:
+        with ProcessPoolExecutor(2) as ex:
+            fs = [ex.submit(build, *j, a.src) for j in jobs if not only or j[0] in only]
+            for f in fs:
+                r = f.result()
+                res[r['num']] = r
+                print('%s %s  %d 页  %.2f -> %.2f MB' % (r['num'], r['name'], r['pages'], r['raw'] / 1e6, r['size'] / 1e6), flush=True)
+        if only:
+            return
     rows = []
     for g in groups:
         rows.append('<h2>%s</h2>' % g['group'])
@@ -180,12 +191,13 @@ def main():
                             html.escape(r['file']), r['num'], html.escape(r['name']), max(r['size'] / 1e6, .1),
                             '，%d 页合一' % r['pages'] if r['pages'] > 1 else ''))
     files = [res[j[0]]['file'] for j in jobs]
-    with zipfile.ZipFile(os.path.join(OUT, ZIP), 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-        for f in files:                      # 固定时间戳，内容没变时压缩包也不变
-            zi = zipfile.ZipInfo('离线网页/' + f, (2026, 1, 1, 0, 0, 0))
-            zi.compress_type, zi.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
-            with open(os.path.join(OUT, f), 'rb') as h:
-                z.writestr(zi, h.read())
+    if not a.catalog:
+        with zipfile.ZipFile(os.path.join(OUT, ZIP), 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+            for f in files:                      # 固定时间戳，内容没变时压缩包也不变
+                zi = zipfile.ZipInfo('离线网页/' + f, (2026, 1, 1, 0, 0, 0))
+                zi.compress_type, zi.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+                with open(os.path.join(OUT, f), 'rb') as h:
+                    z.writestr(zi, h.read())
     zs = os.path.getsize(os.path.join(OUT, ZIP))
     t = rd(os.path.join(HERE, 'catalog.html'))
     for k, v in (('__ROWS__', '\n'.join(rows)), ('__COUNT__', str(len(files))),
@@ -194,7 +206,10 @@ def main():
     with open(os.path.join(OUT, 'index.html'), 'w', encoding='utf8', newline='\n') as f:
         f.write(t)
     write_sw(files)
-    print('合计 %.1f -> %.1f MB，zip %.1f MB' % (sum(r['raw'] for r in res.values()) / 1e6, sum(r['size'] for r in res.values()) / 1e6, zs / 1e6))
+    if a.catalog:
+        print('已更新目录页和 sw.js（%d 个项目，zip %.1f MB）' % (len(files), zs / 1e6))
+    else:
+        print('合计 %.1f -> %.1f MB，zip %.1f MB' % (sum(r['raw'] for r in res.values()) / 1e6, sum(r['size'] for r in res.values()) / 1e6, zs / 1e6))
 
 
 if __name__ == '__main__':

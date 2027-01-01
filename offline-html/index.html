@@ -2,13 +2,21 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>离线网页</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="原理演示">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14171b" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<title>原理演示</title>
 <style>
 :root{color-scheme:light dark;--bg:#f4f5f7;--card:#fff;--fg:#1b1f24;--sub:#667080;--line:#e2e5ea;--ac:#0b63ce}
 @media(prefers-color-scheme:dark){:root{--bg:#14171b;--card:#1e2329;--fg:#e8ebef;--sub:#98a2b0;--line:#2d343d;--ac:#6fb0ff}}
 *{box-sizing:border-box}
-body{margin:0 auto;max-width:680px;padding:20px 14px 60px;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,"PingFang SC","Noto Sans SC",sans-serif}
+body{margin:0 auto;max-width:680px;padding:calc(20px + env(safe-area-inset-top)) 14px calc(60px + env(safe-area-inset-bottom));background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,"PingFang SC","Noto Sans SC",sans-serif}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:15px;color:var(--sub);margin:26px 4px 8px;font-weight:600}
 p{margin:0 0 12px;color:var(--sub);font-size:14px}
 .top{display:grid;gap:10px;margin:14px 0}
@@ -19,11 +27,17 @@ h2+.r{border-radius:12px 12px 0 0}.r:has(+h2),.r:last-child{border-radius:0 0 12
 .t{flex:1;min-width:0;display:flex;gap:12px;align-items:center;padding:11px 14px;color:inherit;text-decoration:none}
 .t b{width:24px;color:var(--sub);font-weight:600;font-variant-numeric:tabular-nums}.t small{display:block;color:var(--sub);font-size:12px}
 .d{display:flex;align-items:center;padding:0 16px;color:var(--ac);text-decoration:none;border-left:1px solid var(--line)}
+#viewer{position:fixed;inset:0;z-index:99;display:none;flex-direction:column;background:var(--bg)}
+#viewer.open{display:flex}
+.vbar{flex:none;display:flex;align-items:center;gap:6px;padding:env(safe-area-inset-top) 14px 0 4px;background:var(--card);border-bottom:1px solid var(--line)}
+.vbar button{flex:none;border:0;background:none;color:var(--ac);font:600 16px/1.5 inherit;padding:10px 10px;cursor:pointer}
+.vbar span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--sub);font-size:14px}
+#viewer iframe{flex:1;width:100%;border:0;background:#fff}
 </style>
 </head>
 <body>
-<h1>离线网页</h1>
-<p>41 个项目，每个都是一个独立文件，断网能用。点名字直接打开，点「下载」存成文件。</p>
+<h1>原理演示</h1>
+<p>41 个离线互动网页，每个都是一个独立文件，断网能用。点名字直接打开，点「下载」存成文件。</p>
 <div class="top">
 <a class="big" href="全部离线网页.zip" download="全部离线网页.zip">下载全部（zip，37 MB）</a>
 <button class="big s" id="save">存进这个浏览器，断网再打开</button>
@@ -74,7 +88,35 @@ h2+.r{border-radius:12px 12px 0 0}.r:has(+h2),.r:last-child{border-radius:0 0 12
 <div class="r"><a class="t" href="A-上海迪士尼3D地图.html"><b>A</b><span>上海迪士尼3D地图<small>1.0 MB</small></span></a><a class="d" href="A-上海迪士尼3D地图.html" download="A-上海迪士尼3D地图.html">下载</a></div>
 <div class="r"><a class="t" href="B-从图纸到17张表.html"><b>B</b><span>从图纸到17张表<small>0.6 MB</small></span></a><a class="d" href="B-从图纸到17张表.html" download="B-从图纸到17张表.html">下载</a></div>
 <div class="r"><a class="t" href="C-别墅网页看房.html"><b>C</b><span>别墅网页看房<small>10.3 MB</small></span></a><a class="d" href="C-别墅网页看房.html" download="C-别墅网页看房.html">下载</a></div>
+<div id="viewer" aria-hidden="true"><div class="vbar"><button type="button" id="vback">‹ 目录</button><span id="vtitle"></span></div></div>
 <script>
+// 从手机主屏幕独立打开时没有浏览器返回栏，点项目后在自带顶栏里打开，方便点「‹ 目录」回来
+if (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) {
+  const viewer = document.getElementById('viewer'), vtitle = document.getElementById('vtitle');
+  const close = () => {
+    viewer.classList.remove('open');
+    viewer.setAttribute('aria-hidden', 'true');
+    viewer.querySelector('iframe')?.remove();
+    document.body.style.overflow = '';
+  };
+  document.getElementById('vback').onclick = () => { if (history.state?.view) history.back(); else close(); };
+  addEventListener('popstate', () => { if (viewer.classList.contains('open')) close(); });
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.t');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+    e.preventDefault();
+    viewer.querySelector('iframe')?.remove();
+    const f = document.createElement('iframe');
+    f.allow = 'fullscreen; autoplay; geolocation';
+    f.src = a.getAttribute('href');
+    vtitle.textContent = a.querySelector('span')?.firstChild?.textContent || '';
+    viewer.appendChild(f);
+    viewer.classList.add('open');
+    viewer.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    history.pushState({ view: 1 }, '', '#view');
+  });
+}
 const btn = document.getElementById('save'), sw = navigator.serviceWorker;
 if (!sw || !location.protocol.startsWith('http')) btn.remove();
 else {

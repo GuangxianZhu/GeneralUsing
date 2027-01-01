@@ -2,13 +2,21 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>离线报告</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="报告合集">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14171b" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<title>报告合集</title>
 <style>
 :root{color-scheme:light dark;--bg:#f4f5f7;--card:#fff;--fg:#1b1f24;--sub:#667080;--line:#e2e5ea;--ac:#0b63ce}
 @media(prefers-color-scheme:dark){:root{--bg:#14171b;--card:#1e2329;--fg:#e8ebef;--sub:#98a2b0;--line:#2d343d;--ac:#6fb0ff}}
 *{box-sizing:border-box}
-body{margin:0 auto;max-width:680px;padding:20px 14px 60px;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,"PingFang SC","Noto Sans SC",sans-serif}
+body{margin:0 auto;max-width:680px;padding:calc(20px + env(safe-area-inset-top)) 14px calc(60px + env(safe-area-inset-bottom));background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,"PingFang SC","Noto Sans SC",sans-serif}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:15px;color:var(--sub);margin:26px 4px 8px;font-weight:600}
 p{margin:0 0 12px;color:var(--sub);font-size:14px}
 .top{display:grid;gap:10px;margin:14px 0}
@@ -23,8 +31,8 @@ h2+.r{border-radius:12px 12px 0 0}.r:has(+h2),.r:has(+.src),.r:last-child{border
 </style>
 </head>
 <body>
-<h1>离线报告</h1>
-<p>25 篇报告，每篇一个文件，图也在里面，断网能看。点名字直接打开，点「下载」存成文件。</p>
+<h1>报告合集</h1>
+<p>25 篇离线报告，每篇一个文件，图也在里面，断网能看。点名字直接打开，点「下载」存成文件。</p>
 <div class="top">
 <a class="big" href="全部离线报告.zip" download="全部离线报告.zip">下载全部（zip，10.9 MB）</a>
 <button class="big s" id="save">存进这个浏览器，断网再打开</button>

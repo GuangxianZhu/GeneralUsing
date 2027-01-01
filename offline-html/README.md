@@ -40,13 +40,15 @@ iPhone 自带的文件预览不运行网页程序，直接点 html 看不到 3D�
 pip install numpy
 python3 tools/pack.py                       # 全部重打，约 10 分钟，没改过的模型走缓存
 python3 tools/pack.py --only 01,13          # 只重打这几个，不更新目录页和 zip
+python3 tools/pack.py --catalog             # 只按已有网页重新生成目录页和 sw.js
 python3 tools/pack.py /path/to/HTML-classroom
 ```
 
 | 想改什么 | 改哪里 |
 |---|---|
 | 收录哪些项目、编号、分组 | `tools/projects.json` |
-| 目录页 | `tools/catalog.html` |
+| 目录页、页面名称 | `tools/catalog.html`、`manifest.webmanifest` |
+| 桌面图标 | 改 `tools/icon.svg` 再导成 `icon-180.png`、`icon-192.png`、`icon-512.png`（或直接替换这三张图） |
 | 压缩和还原 | `tools/codec.py`、`tools/decode.js`，两边要一起改 |
 | 多页课程的外壳 | `tools/shell.html`、`tools/frame.js` |
 

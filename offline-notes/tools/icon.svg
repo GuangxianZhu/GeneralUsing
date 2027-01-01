@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#287BFF"/>
+      <stop offset="55%" stop-color="#1151C7"/>
+      <stop offset="100%" stop-color="#0A2E7A"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.22" cy="0.16" r="0.72">
+      <stop offset="0%" stop-color="#7CC2FF" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#7CC2FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#EAF1FB"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFA033"/>
+      <stop offset="100%" stop-color="#EB5A24"/>
+    </linearGradient>
+    <filter id="shadow" x="-15%" y="-12%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#051742" flood-opacity="0.38"/>
+    </filter>
+  </defs>
+
+  <!-- Full-bleed opaque background (iOS clips corners automatically) -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#glow)"/>
+
+  <!-- Subtle stacked back sheet to convey a collection of reports -->
+  <g transform="rotate(-7 256 266)">
+    <rect x="116" y="96" width="268" height="332" rx="30" fill="#FFFFFF" fill-opacity="0.24"/>
+  </g>
+  <g transform="rotate(4 256 266)">
+    <rect x="128" y="94" width="268" height="332" rx="30" fill="#FFFFFF" fill-opacity="0.16"/>
+  </g>
+
+  <!-- Main report page -->
+  <g filter="url(#shadow)">
+    <rect x="122" y="92" width="268" height="336" rx="30" fill="url(#page)"/>
+
+    <!-- Bookmark ribbon on top right -->
+    <path d="M312 92 H356 V190 L334 172 L312 190 Z" fill="url(#ribbon)"/>
+
+    <!-- Title bar & subtitle bars -->
+    <rect x="156" y="136" width="128" height="22" rx="11" fill="#184EA8"/>
+    <rect x="156" y="172" width="102" height="12" rx="6" fill="#9BB3D4"/>
+
+    <!-- Mini chart card (represents data & illustrations inside reports) -->
+    <rect x="156" y="206" width="200" height="96" rx="16" fill="#E3EEFF"/>
+    <rect x="178" y="256" width="28" height="30" rx="7" fill="#5BA0FF"/>
+    <rect x="218" y="236" width="28" height="50" rx="7" fill="#2575FC"/>
+    <rect x="258" y="246" width="28" height="40" rx="7" fill="#1352C4"/>
+    <rect x="298" y="220" width="28" height="66" rx="7" fill="url(#ribbon)"/>
+
+    <!-- Clean body text lines -->
+    <rect x="156" y="326" width="200" height="14" rx="7" fill="#9BB3D4"/>
+    <rect x="156" y="354" width="174" height="14" rx="7" fill="#B6C9E2"/>
+    <rect x="156" y="382" width="132" height="14" rx="7" fill="#C9D8EC"/>
+  </g>
+</svg>

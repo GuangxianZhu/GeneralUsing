@@ -45,7 +45,8 @@ node tools/build.mjs --check  # 检查，返回 0 表示已是最新
 | 想改什么 | 改哪里 |
 |---|---|
 | 收录哪些报告、文件名、分组、日期 | `tools/catalog.json` |
-| 目录页 | `tools/catalog.html` |
+| 目录页、页面名称 | `tools/catalog.html`、`manifest.webmanifest` |
+| 桌面图标 | 改 `tools/icon.svg` 再导成 `icon-180.png`、`icon-192.png`、`icon-512.png`（或直接替换这三张图） |
 | 报告页的样式 | `tools/page.html` |
 | mermaid 流程图 | 画成 2 倍大小的 PNG 放进 `tools/mermaid/`，文件名按打包时的提示 |
 
