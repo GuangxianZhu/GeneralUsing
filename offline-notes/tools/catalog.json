@@ -39,5 +39,8 @@
   ] },
   { "group": "AI 和现实世界", "items": [
     { "md": "ai-in-real-world-2027.md", "name": "2027年AI怎么嵌进现实世界", "date": "2027-01-01" }
+  ] },
+  { "group": "实用攻略", "items": [
+    { "md": "apple-id-gift-card-chatgpt-guide.md", "name": "美区日区AppleID礼品卡订阅ChatGPT攻略", "date": "2027-01-01" }
   ] }
 ]
