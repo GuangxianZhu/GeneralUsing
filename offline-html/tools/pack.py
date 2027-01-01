@@ -143,6 +143,16 @@ def build(num, name, pats, src):
     return dict(num=num, name=name, file=out, title=html.unescape(title.strip()), pages=len(files), raw=raw, size=len(t.encode()))
 
 
+def write_sw(files):
+    """每个文件一个版本号，手机上只重存改过的"""
+    vers = {}
+    for f in files:
+        with open(os.path.join(OUT, f), 'rb') as h:
+            vers[f] = hashlib.sha256(h.read()).hexdigest()[:10]
+    with open(os.path.join(OUT, 'sw.js'), 'w', encoding='utf8', newline='\n') as f:
+        f.write(rd(os.path.join(HERE, 'sw.js')).replace('__FILES__', json.dumps(vers, ensure_ascii=False, indent=1)))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('src', nargs='?', default=os.path.join(OUT, '..', '..', 'HTML-classroom'))
@@ -178,14 +188,12 @@ def main():
                 z.writestr(zi, h.read())
     zs = os.path.getsize(os.path.join(OUT, ZIP))
     t = rd(os.path.join(HERE, 'catalog.html'))
-    for k, v in (('__ROWS__', '\n'.join(rows)), ('__FILES__', json.dumps(files, ensure_ascii=False)), ('__COUNT__', str(len(files))),
+    for k, v in (('__ROWS__', '\n'.join(rows)), ('__COUNT__', str(len(files))),
                  ('__ZIP__', ZIP), ('__ZIPMB__', '%.0f' % (zs / 1e6)), ('__TOTAL__', '%.0f' % (sum(r['size'] for r in res.values()) / 1e6))):
         t = t.replace(k, v)
     with open(os.path.join(OUT, 'index.html'), 'w', encoding='utf8', newline='\n') as f:
         f.write(t)
-    ver = hashlib.sha1(b''.join(hashlib.sha1(open(os.path.join(OUT, f), 'rb').read()).digest() for f in files) + t.encode()).hexdigest()[:10]
-    with open(os.path.join(OUT, 'sw.js'), 'w', encoding='utf8', newline='\n') as f:
-        f.write(rd(os.path.join(HERE, 'sw.js')).replace('__VER__', ver))
+    write_sw(files)
     print('合计 %.1f -> %.1f MB，zip %.1f MB' % (sum(r['raw'] for r in res.values()) / 1e6, sum(r['size'] for r in res.values()) / 1e6, zs / 1e6))
 
 

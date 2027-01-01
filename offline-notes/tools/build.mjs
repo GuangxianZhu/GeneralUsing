@@ -137,10 +137,10 @@ const zipped = zip([
   ...[...usedImages].sort().map((f) => ['离线报告/md/' + f, fs.readFileSync(path.join(MD, f))]),
 ]);
 const index = fillCatalog(catalog.replace(/<!--\/?online-->/g, ''),
-  { COUNT: items.length, ROWS: rows(true), ZIP, ZIPMB: (zipped.length / 1e6).toFixed(1), FILES: JSON.stringify([...made.keys()]) });
-const ver = sha(Buffer.concat([...made.values(), Buffer.from(index)])).slice(0, 10);
+  { COUNT: items.length, ROWS: rows(true), ZIP, ZIPMB: (zipped.length / 1e6).toFixed(1) });
+const vers = Object.fromEntries([...made].map(([f, b]) => [f, sha(b).slice(0, 10)]));   // 每篇一个版本号，手机上只重存改过的
 made.set('index.html', Buffer.from(index));
-made.set('sw.js', Buffer.from(read(path.join(HERE, 'sw.js')).replace('__VER__', ver)));
+made.set('sw.js', Buffer.from(read(path.join(HERE, 'sw.js')).replace('__FILES__', () => JSON.stringify(vers, null, 1))));
 made.set(ZIP, zipped);
 
 const extra = fs.readdirSync(OUT).filter((f) => /^\d\d-.+\.html$/.test(f) && !made.has(f));

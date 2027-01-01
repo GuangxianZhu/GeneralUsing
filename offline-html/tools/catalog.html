@@ -30,21 +30,45 @@ h2+.r{border-radius:12px 12px 0 0}.r:has(+h2),.r:last-child{border-radius:0 0 12
 </div>
 __ROWS__
 <script>
-const FILES = __FILES__, btn = document.getElementById('save');
-if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) btn.remove();
+const btn = document.getElementById('save'), sw = navigator.serviceWorker;
+if (!sw || !location.protocol.startsWith('http')) btn.remove();
 else {
-  navigator.serviceWorker.register('sw.js').catch(() => btn.remove());
+  let busy = false;
+  // 问 sw.js 还有哪些没存。刚更新时它在搬旧缓存，答得慢，每 5 秒再问一次，问满 2 分钟为止
+  const ask = () => new Promise((ok, no) => {
+    let n = 0;
+    const send = async () => {
+      if (n++ > 24) return no();
+      timer = setTimeout(send, 5000);
+      const reg = await sw.ready, ch = new MessageChannel();
+      ch.port1.onmessage = e => { clearTimeout(timer); ok(e.data); };
+      reg.active.postMessage('todo', [ch.port2]);
+    };
+    let timer; send();
+  });
+  const show = ({ total, todo }) => {
+    const n = total - todo.length;
+    btn.disabled = !todo.length;
+    btn.textContent = !todo.length ? `${total} 个都存好了，断网也能从这一页打开` : n ? `已存 ${n} / ${total}，点一下补齐` : '存进这个浏览器，断网再打开';
+  };
+  const refresh = () => { if (!busy) ask().then(s => { if (!busy) show(s); }).catch(() => {}); };
+  sw.register('sw.js').then(refresh, () => btn.remove());
+  sw.addEventListener('controllerchange', refresh);
+  addEventListener('pageshow', e => { if (e.persisted) refresh(); });
   btn.onclick = async () => {
-    btn.disabled = true;
+    busy = btn.disabled = true;
+    btn.textContent = '正在检查…';
     try {
-      await navigator.serviceWorker.ready;
-      if (!navigator.serviceWorker.controller) await new Promise(r => { navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }); setTimeout(r, 3000); });
-      for (let i = 0; i < FILES.length; i++) {
-        btn.textContent = `正在存 ${i + 1} / ${FILES.length}`;
-        const r = await fetch(FILES[i]); if (!r.ok) throw r.status; await r.arrayBuffer();
+      navigator.storage?.persist?.().catch(() => {});   // 请浏览器在空间不够时别先清这里
+      const { total, todo } = await ask();
+      if (!sw.controller) await new Promise(r => { sw.addEventListener('controllerchange', r, { once: true }); setTimeout(r, 3000); });
+      for (let i = 0; i < todo.length; i++) {
+        btn.textContent = `正在存 ${total - todo.length + i + 1} / ${total}`;
+        const r = await fetch(encodeURIComponent(todo[i])); if (!r.ok) throw r.status; await r.arrayBuffer();
       }
-      btn.textContent = '存好了，断网也能从这一页打开';
+      show(await ask());
     } catch (e) { btn.disabled = false; btn.textContent = '中断了，点一下继续'; }
+    busy = false;
   };
 }
 </script>

@@ -1,5 +1,5 @@
 // 离线缓存：先用缓存秒开，同时后台拉新版本，下次打开生效
-const CACHE = 'zd-v26';
+const CACHE = 'zd-v27';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './css/game.css', './fonts/dy.woff2',
   './js/data.js', './js/engine.js', './js/meta.js', './js/rig.js', './js/sprites.js', './js/render.js', './js/audio.js', './js/changelog.js', './js/quiz.js', './js/ui.js',
@@ -24,8 +24,9 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 
+// 同一个网址下还有别的网页，只清自己的旧缓存
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('zd-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', e => {

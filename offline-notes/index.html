@@ -66,21 +66,45 @@ h2+.r{border-radius:12px 12px 0 0}.r:has(+h2),.r:has(+.src),.r:last-child{border
 <div class="r"><a class="t" href="25-日区AppleID礼品卡订阅ChatGPT全攻略.html"><b>25</b><span>日区 Apple ID + 日本礼品卡订阅 ChatGPT 保姆级全攻略<small>1 月 1 日，约 16 分钟，4 张图，0.4 MB</small></span></a><a class="d" href="25-日区AppleID礼品卡订阅ChatGPT全攻略.html" download="25-日区AppleID礼品卡订阅ChatGPT全攻略.html">下载</a></div>
 <p class="src">md 原文和图片在 <a href="https://github.com/GuangxianZhu/GeneralUsing/tree/HEAD/offline-notes/md">md 文件夹</a>，下载全部的 zip 里也有。</p>
 <script>
-const FILES = ["01-28nm训练卡、国产光刻机和禁令之后.html","02-中美AI、芯片和国力差距.html","03-中国AI向华为芯片集结.html","04-国产DUV光刻机现状.html","05-用AI研发EUV光刻机-详细版.html","06-用AI研发EUV光刻机-三分钟版.html","07-RTX5090里面是HBM吗.html","08-AI为什么会顺着你说.html","09-AI画图会取代机械工程师吗.html","10-为什么写RTL总要状态机.html","11-iOS限制帧速率会不会变慢.html","12-PuraXView对比iPhone14ProMax.html","13-智商代表着什么.html","14-图形找规律-套路和练习.html","15-图形找规律-本质在考什么.html","16-长征案例研究.html","17-辽宁中小学教育改革.html","18-日本冷冻食品嫩肉粉合规.html","19-冷冻炸鸡专利-鸡肉处理.html","20-冷冻炸鸡专利-总报告.html","21-没想过的问题怎么补-三年思维规划.html","22-美国能靠AI和芯片甩开中国吗.html","23-2027年AI怎么嵌进现实世界.html","24-美区日区AppleID礼品卡订阅ChatGPT攻略.html","25-日区AppleID礼品卡订阅ChatGPT全攻略.html"], btn = document.getElementById('save');
-if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) btn.remove();
+const btn = document.getElementById('save'), sw = navigator.serviceWorker;
+if (!sw || !location.protocol.startsWith('http')) btn.remove();
 else {
-  navigator.serviceWorker.register('sw.js').catch(() => btn.remove());
+  let busy = false;
+  // 问 sw.js 还有哪些没存。刚更新时它在搬旧缓存，答得慢，每 5 秒再问一次，问满 2 分钟为止
+  const ask = () => new Promise((ok, no) => {
+    let n = 0;
+    const send = async () => {
+      if (n++ > 24) return no();
+      timer = setTimeout(send, 5000);
+      const reg = await sw.ready, ch = new MessageChannel();
+      ch.port1.onmessage = e => { clearTimeout(timer); ok(e.data); };
+      reg.active.postMessage('todo', [ch.port2]);
+    };
+    let timer; send();
+  });
+  const show = ({ total, todo }) => {
+    const n = total - todo.length;
+    btn.disabled = !todo.length;
+    btn.textContent = !todo.length ? `${total} 个都存好了，断网也能从这一页打开` : n ? `已存 ${n} / ${total}，点一下补齐` : '存进这个浏览器，断网再打开';
+  };
+  const refresh = () => { if (!busy) ask().then(s => { if (!busy) show(s); }).catch(() => {}); };
+  sw.register('sw.js').then(refresh, () => btn.remove());
+  sw.addEventListener('controllerchange', refresh);
+  addEventListener('pageshow', e => { if (e.persisted) refresh(); });
   btn.onclick = async () => {
-    btn.disabled = true;
+    busy = btn.disabled = true;
+    btn.textContent = '正在检查…';
     try {
-      await navigator.serviceWorker.ready;
-      if (!navigator.serviceWorker.controller) await new Promise(r => { navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }); setTimeout(r, 3000); });
-      for (let i = 0; i < FILES.length; i++) {
-        btn.textContent = `正在存 ${i + 1} / ${FILES.length}`;
-        const r = await fetch(FILES[i]); if (!r.ok) throw r.status; await r.arrayBuffer();
+      navigator.storage?.persist?.().catch(() => {});   // 请浏览器在空间不够时别先清这里
+      const { total, todo } = await ask();
+      if (!sw.controller) await new Promise(r => { sw.addEventListener('controllerchange', r, { once: true }); setTimeout(r, 3000); });
+      for (let i = 0; i < todo.length; i++) {
+        btn.textContent = `正在存 ${total - todo.length + i + 1} / ${total}`;
+        const r = await fetch(encodeURIComponent(todo[i])); if (!r.ok) throw r.status; await r.arrayBuffer();
       }
-      btn.textContent = '存好了，断网也能从这一页打开';
+      show(await ask());
     } catch (e) { btn.disabled = false; btn.textContent = '中断了，点一下继续'; }
+    busy = false;
   };
 }
 </script>
