@@ -24,9 +24,9 @@ h2+.r{border-radius:12px 12px 0 0}.r:has(+h2),.r:has(+.src),.r:last-child{border
 </head>
 <body>
 <h1>离线报告</h1>
-<p>24 篇报告，每篇一个文件，图也在里面，断网能看。点名字直接打开，点「下载」存成文件。</p>
+<p>25 篇报告，每篇一个文件，图也在里面，断网能看。点名字直接打开，点「下载」存成文件。</p>
 <div class="top">
-<a class="big" href="全部离线报告.zip" download="全部离线报告.zip">下载全部（zip，10.3 MB）</a>
+<a class="big" href="全部离线报告.zip" download="全部离线报告.zip">下载全部（zip，10.9 MB）</a>
 <button class="big s" id="save">存进这个浏览器，断网再打开</button>
 </div>
 <h2>半导体和芯片</h2>
@@ -63,9 +63,10 @@ h2+.r{border-radius:12px 12px 0 0}.r:has(+h2),.r:has(+.src),.r:last-child{border
 <div class="r"><a class="t" href="23-2027年AI怎么嵌进现实世界.html"><b>23</b><span>2027 年，AI 怎么嵌进现实世界：17 个领域逐个看<small>1 月 1 日，约 14 分钟，5 张图，0.7 MB</small></span></a><a class="d" href="23-2027年AI怎么嵌进现实世界.html" download="23-2027年AI怎么嵌进现实世界.html">下载</a></div>
 <h2>实用攻略</h2>
 <div class="r"><a class="t" href="24-美区日区AppleID礼品卡订阅ChatGPT攻略.html"><b>24</b><span>美区 / 日区 Apple ID + 礼品卡订阅 ChatGPT 实操攻略<small>1 月 1 日，约 13 分钟，3 张图，0.9 MB</small></span></a><a class="d" href="24-美区日区AppleID礼品卡订阅ChatGPT攻略.html" download="24-美区日区AppleID礼品卡订阅ChatGPT攻略.html">下载</a></div>
+<div class="r"><a class="t" href="25-日区AppleID礼品卡订阅ChatGPT全攻略.html"><b>25</b><span>日区 Apple ID + 日本礼品卡订阅 ChatGPT 保姆级全攻略<small>1 月 1 日，约 16 分钟，4 张图，0.4 MB</small></span></a><a class="d" href="25-日区AppleID礼品卡订阅ChatGPT全攻略.html" download="25-日区AppleID礼品卡订阅ChatGPT全攻略.html">下载</a></div>
 <p class="src">md 原文和图片在 <a href="https://github.com/GuangxianZhu/GeneralUsing/tree/HEAD/offline-notes/md">md 文件夹</a>，下载全部的 zip 里也有。</p>
 <script>
-const FILES = ["01-28nm训练卡、国产光刻机和禁令之后.html","02-中美AI、芯片和国力差距.html","03-中国AI向华为芯片集结.html","04-国产DUV光刻机现状.html","05-用AI研发EUV光刻机-详细版.html","06-用AI研发EUV光刻机-三分钟版.html","07-RTX5090里面是HBM吗.html","08-AI为什么会顺着你说.html","09-AI画图会取代机械工程师吗.html","10-为什么写RTL总要状态机.html","11-iOS限制帧速率会不会变慢.html","12-PuraXView对比iPhone14ProMax.html","13-智商代表着什么.html","14-图形找规律-套路和练习.html","15-图形找规律-本质在考什么.html","16-长征案例研究.html","17-辽宁中小学教育改革.html","18-日本冷冻食品嫩肉粉合规.html","19-冷冻炸鸡专利-鸡肉处理.html","20-冷冻炸鸡专利-总报告.html","21-没想过的问题怎么补-三年思维规划.html","22-美国能靠AI和芯片甩开中国吗.html","23-2027年AI怎么嵌进现实世界.html","24-美区日区AppleID礼品卡订阅ChatGPT攻略.html"], btn = document.getElementById('save');
+const FILES = ["01-28nm训练卡、国产光刻机和禁令之后.html","02-中美AI、芯片和国力差距.html","03-中国AI向华为芯片集结.html","04-国产DUV光刻机现状.html","05-用AI研发EUV光刻机-详细版.html","06-用AI研发EUV光刻机-三分钟版.html","07-RTX5090里面是HBM吗.html","08-AI为什么会顺着你说.html","09-AI画图会取代机械工程师吗.html","10-为什么写RTL总要状态机.html","11-iOS限制帧速率会不会变慢.html","12-PuraXView对比iPhone14ProMax.html","13-智商代表着什么.html","14-图形找规律-套路和练习.html","15-图形找规律-本质在考什么.html","16-长征案例研究.html","17-辽宁中小学教育改革.html","18-日本冷冻食品嫩肉粉合规.html","19-冷冻炸鸡专利-鸡肉处理.html","20-冷冻炸鸡专利-总报告.html","21-没想过的问题怎么补-三年思维规划.html","22-美国能靠AI和芯片甩开中国吗.html","23-2027年AI怎么嵌进现实世界.html","24-美区日区AppleID礼品卡订阅ChatGPT攻略.html","25-日区AppleID礼品卡订阅ChatGPT全攻略.html"], btn = document.getElementById('save');
 if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) btn.remove();
 else {
   navigator.serviceWorker.register('sw.js').catch(() => btn.remove());
