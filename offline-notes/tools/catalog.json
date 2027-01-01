@@ -43,5 +43,8 @@
   { "group": "实用攻略", "items": [
     { "md": "apple-id-gift-card-chatgpt-guide.md", "name": "美区日区AppleID礼品卡订阅ChatGPT攻略", "date": "2027-01-01" },
     { "md": "jp-apple-id-chatgpt-full-guide.md", "name": "日区AppleID礼品卡订阅ChatGPT全攻略", "date": "2027-01-01" }
+  ] },
+  { "group": "家庭与代际思维", "items": [
+    { "md": "parents-mindset-in-ai-era.md", "name": "AI时代怎么帮父母更新思维方式", "date": "2027-01-02" }
   ] }
 ]

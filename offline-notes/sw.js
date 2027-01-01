@@ -25,7 +25,8 @@ const C = 'offline-notes', FILES = {
  "22-美国能靠AI和芯片甩开中国吗.html": "87182d6fc6",
  "23-2027年AI怎么嵌进现实世界.html": "afb64eb1d9",
  "24-美区日区AppleID礼品卡订阅ChatGPT攻略.html": "ef31cd7f59",
- "25-日区AppleID礼品卡订阅ChatGPT全攻略.html": "07e85771b5"
+ "25-日区AppleID礼品卡订阅ChatGPT全攻略.html": "07e85771b5",
+ "26-AI时代怎么帮父母更新思维方式.html": "b5804c14e0"
 };   // 文件名 → 内容的 sha256 前 10 位
 const DIR = new URL('./', location.href).href;
 const nameOf = url => {   // 目录页记成空字符串
