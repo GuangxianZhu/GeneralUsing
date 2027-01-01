@@ -36,5 +36,8 @@
   ] },
   { "group": "中美国力", "items": [
     { "md": "us-ai-chip-widen-gap-with-china.md", "name": "美国能靠AI和芯片甩开中国吗", "date": "2026-12-30" }
+  ] },
+  { "group": "AI 和现实世界", "items": [
+    { "md": "ai-in-real-world-2027.md", "name": "2027年AI怎么嵌进现实世界", "date": "2027-01-01" }
   ] }
 ]
