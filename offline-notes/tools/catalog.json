@@ -46,5 +46,8 @@
   ] },
   { "group": "家庭与代际思维", "items": [
     { "md": "parents-mindset-in-ai-era.md", "name": "AI时代怎么帮父母更新思维方式", "date": "2027-01-02" }
+  ] },
+  { "group": "航空与机械", "items": [
+    { "md": "airliner-preflight-postflight-guide.md", "name": "客机起飞前和降落后要做哪些检查", "date": "2027-01-02" }
   ] }
 ]
